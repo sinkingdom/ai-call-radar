@@ -16,9 +16,9 @@
 | 배지 인식 | 추천가 · 귀가지원 콜 · 프로 단독배정 · 배정취소 가능 · 무료보험 |
 | 로컬 기록 | 기기 안 `calls.jsonl` 에 최대 1,200건 저장 (서버 없이도 동작) |
 | 익명 핑 | `스팟 · 시각 · 종류 · 실수령 · 앱` 만 서버로 전송. 출발지/도착지 원문은 보내지 않음 |
-| 500m 스팟 | 강남 7개 세부 스팟까지의 거리와 최근 30분 수신 콜 수 표시 |
+| 500m 스팟 | 강남 7개 세부 스팟까지의 거리와 최근 30분 수신 콜 수 표시 (GPS 로 최신 좌표를 계속 받아 갱신) |
 | 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 15분 N건`), 드래그 이동, ✕ 로 닫기 |
-| 웹 대시보드 | 앱 안에서 공유 서버 페이지(예: `http://175.45.201.150:8082`)를 WebView 로 열기 |
+| 웹 대시보드 | 앱 안에서 공유 서버 페이지(예: `http://175.45.201.150:8082`)를 WebView 로 열기. 내 GPS 좌표를 `?lat=&lng=` 로 넘겨 지도가 내 위치에서 열린다 |
 | 근처 콜 알림 | 내 1km 안에서 다른 기사가 잡은 콜을 7초 간격으로 확인해 **음성 없이** 알림 (PRO) |
 | 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **낮 12시 기준 하루**로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산 |
 | 월별 달력·앱별 비교 | 날짜별 콜수·순수익 달력, 카카오T·티맵·콜마너·로지 앱별 수익 비교, 3초 수정(팁·경유·교통비) |
@@ -73,6 +73,28 @@
     에 한해 기기에만 등록하고 화면에 "서버 미연결 · 기기에만 등록" 이라고 표시합니다.
 - 무료 코드 목록은 `TrialManager.LOCAL_CODES` 에서, PRO 전용 기능 검사는 `TrialManager.isPro()` 에서 바꿉니다.
 
+## 내 위치(GPS) 갱신 — v1.0.2
+
+예전에는 `LocationManager.getLastKnownLocation()` 만 읽어서, 기기에 남은 옛 캐시 좌표가 그대로 쓰이거나
+캐시가 비어 있으면 영영 "위치 확인 중" 에 머물렀다. 지금은 `ZoneLocator` 가 직접 위치를 요청한다.
+
+| 상황 | 동작 |
+|---|---|
+| 화면이 보이는 동안(`MainActivity`·`WebDashboardActivity` `onResume`) | GPS·NETWORK 로 **8초 간격** 위치 요청 |
+| 콜이 잡힌 순간(`CallAccessibilityService`) | **4초 간격**으로 90초 동안 더 촘촘히 받아 핑에 최신 좌표를 싣는다 |
+| 화면이 가려지면(`onPause`) | 위치 요청을 즉시 내린다(배터리) |
+| 좌표가 들어오면 | 스팟 거리·내 구역·플로팅 바를 곧바로 다시 그린다(`ZoneLocator.addWatcher`) |
+
+- 캐시 좌표만 있으면 그 좌표를 먼저 쓰고, 능동 요청으로 더 새 좌표가 오면 그쪽으로 바꿉니다.
+- 정확도 2km 보다 나쁜 좌표는 최근 좌표가 있을 때 버립니다.
+- 내 구역 카드에는 `방금 위치` · `12분 전 위치` 처럼 **좌표가 언제 잡힌 것인지** 함께 표시합니다.
+- 강남 7개 스팟에서 3km 넘게 떨어져 있으면 "강남 스팟 밖" 으로 표시하고 가장 가까운 스팟까지의 거리를 보여 줍니다.
+- 웹 지도(`index.html`)는 `?lat=&lng=` 또는 `window.aicallSetMyLocation(lat, lng)` 로 받은 좌표에
+  **내 위치 마커 + 반경 500m 원**을 그리고 그 자리로 중심을 옮깁니다. 좌표가 없으면 브라우저 GPS
+  (`navigator.geolocation`)를 쓰고, 그것도 막혀 있으면 강남 7개 스팟 기준으로 보여 줍니다.
+- 앱의 웹 대시보드는 `WebSettings.setGeolocationEnabled(true)` + `onGeolocationPermissionsShowPrompt`
+  허용으로, 페이지가 직접 GPS 를 물어도 동작합니다.
+
 ## 설치 (갤럭시)
 
 1. GitHub Releases 에서 `AI-Call-Radar-debug.apk` 다운로드
@@ -121,6 +143,25 @@ gradle :app:assembleDebug
 
 - Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / targetSdk 34
 - AndroidX 미사용(프레임워크 API 만) → 의존성 최소, APK 가 가볍습니다.
+
+### 릴리즈 AAB (Google Play 내부 테스트)
+
+업로드 키는 `ai-call-radar-release.jks` (별칭 `ai_call_radar`, RSA 2048-bit, 2054-04-26까지 유효)이고,
+비밀번호는 저장소 밖 `/workspace/.secrets/ai-call-radar-keystore.env` (chmod 600)에만 있습니다.
+키와 비밀번호 파일은 `.gitignore` 로 커밋에서 빠집니다. **키를 잃으면 같은 앱으로 다시 올릴 수 없으니 따로 백업하세요.**
+
+```bash
+export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
+export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
+/workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 3 · versionName 1.0.2)
+```
+
+- 서명 정보는 환경변수(`AICALL_KEYSTORE_FILE`·`AICALL_KEYSTORE_PASSWORD`·`AICALL_KEY_ALIAS`·`AICALL_KEY_PASSWORD`)
+  → `AICALL_KEYSTORE_ENV`(기본 `../.secrets/ai-call-radar-keystore.env`) → `app/keystore.properties` 순으로 읽습니다.
+  키가 없으면 release 빌드는 서명 없이 나오고 경고만 띄웁니다.
+- 플레이 콘솔 이미지(아이콘 512×512, 그래픽 1024×500)는 `python3 tools/make_play_images.py` 로 다시 만듭니다
+  (결과: `downloads/ai-call-radar-512.png`, `downloads/ai-call-radar-feature.png`).
 
 ## 알려진 한계 (v0.1)
 

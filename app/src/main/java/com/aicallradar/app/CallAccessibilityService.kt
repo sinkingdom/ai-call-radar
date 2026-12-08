@@ -101,6 +101,8 @@ class CallAccessibilityService : AccessibilityService() {
         // 다른 콜이 새로 떴으면 직전 카드는 사라진 것으로 본다.
         maybeSendVanished(now)
 
+        // 콜이 잡힌 순간에는 좌표를 조금 더 촘촘히 받아 핑에 최신 위치를 실어 보낸다.
+        ZoneLocator.bumpForCall(this)
         val zone = ZoneLocator.currentZone(this)
         val loc = ZoneLocator.lastLocation(this)
         val record = CallRecord(

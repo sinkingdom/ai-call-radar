@@ -448,18 +448,12 @@
                     style="@style/RowDesc"
                     android:text="제휴(070) → 저단가(칼질) → 일반 → 추천가 → 프리미엄 → 귀가지원" />
 
-                <HorizontalScrollView
+                <!-- 좁은 화면에서 6개 칩이 오른쪽으로 잘리지 않게 두 줄로 감싼다 -->
+                <com.aicallradar.app.FlowLayout
+                    android:id="@+id/typeChips"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/typeChips"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
+                    android:layout_marginTop="4dp" />
             </LinearLayout>
 
             <!-- 500m spots -->

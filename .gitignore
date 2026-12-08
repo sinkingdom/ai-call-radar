@@ -13,3 +13,8 @@ app/build/
 # local junk
 ?/
 .test-home/
+
+# 릴리즈 서명 키·비밀번호 (절대 커밋 금지)
+ai-call-radar-release.jks
+app/keystore.properties
+*.jks

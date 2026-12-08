@@ -54,7 +54,7 @@ class MainActivity : Activity() {
     private lateinit var tvStatsType: TextView
 
     private lateinit var appChips: LinearLayout
-    private lateinit var typeChips: LinearLayout
+    private lateinit var typeChips: FlowLayout
     private lateinit var zoneList: LinearLayout
     private lateinit var callList: LinearLayout
     private lateinit var tvEmpty: TextView
@@ -115,10 +115,22 @@ class MainActivity : Activity() {
         renderChecklist()
         renderTier()
         renderStats()
+
+        // 위치가 새로 들어오면 스팟 거리·내 구역을 바로 다시 그린다.
+        val watcher: () -> Unit = {
+            renderChecklist()
+            renderStats()
+        }
+        locationWatcher = watcher
+        ZoneLocator.addWatcher(watcher)
     }
+
+    private var locationWatcher: (() -> Unit)? = null
 
     override fun onResume() {
         super.onResume()
+        // 화면을 보는 동안 GPS·NETWORK 로 최신 좌표를 주기적으로 받는다(8초 간격).
+        ZoneLocator.startVisible(this)
         renderChips()
         renderChecklist()
         renderTier()
@@ -132,7 +144,14 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        ZoneLocator.stopVisible()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        locationWatcher?.let { ZoneLocator.removeWatcher(it) }
+        locationWatcher = null
+        super.onDestroy()
     }
 
     // ---------------------------------------------------------------- bind
@@ -156,6 +175,7 @@ class MainActivity : Activity() {
 
         appChips = findViewById(R.id.appChips)
         typeChips = findViewById(R.id.typeChips)
+        typeChips.rowGap = dp(6)
         zoneList = findViewById(R.id.zoneList)
         callList = findViewById(R.id.callList)
         tvEmpty = findViewById(R.id.tvEmpty)
@@ -300,7 +320,12 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCATION) {
+            // 방금 허용했으면 그 자리에서 최신 좌표를 요청한다.
+            ZoneLocator.startVisible(this)
+        }
         renderChecklist()
+        renderStats()
     }
 
     // -------------------------------------------------------------- chips
@@ -426,20 +451,37 @@ class MainActivity : Activity() {
     }
 
     private fun renderZoneHero(last30: List<CallRecord>, last15: Int) {
-        val zone = ZoneLocator.currentZone(this)
         val loc = ZoneLocator.lastLocation(this)
+        val nearest = loc?.let { ZoneCatalog.nearest(it.first, it.second) }
+        val zone = nearest?.takeIf { it.second <= 3000.0 }?.first
         if (zone != null && loc != null) {
             val distance = ZoneCatalog.distanceMeters(loc.first, loc.second, zone)
             val count = last30.count { it.zoneId == zone.id }
             tvZoneName.text = zone.name
-            tvZoneDesc.text = fmtDistance(distance) + " · 최근 15분 " + last15 + "건 · 30분 " + count + "건"
+            tvZoneDesc.text = fmtDistance(distance) + " · 최근 15분 " + last15 + "건 · 30분 " + count + "건" + freshnessSuffix()
+        } else if (nearest != null) {
+            tvZoneName.text = "강남 스팟 밖"
+            tvZoneDesc.text = "가장 가까운 " + nearest.first.name + " " + fmtDistance(nearest.second) +
+                " · 최근 15분 " + last15 + "건" + freshnessSuffix()
         } else {
             tvZoneName.text = "위치 확인 중"
-            tvZoneDesc.text = if (hasLocation()) {
-                "위치를 아직 받지 못했습니다. 잠시 후 다시 확인하세요"
-            } else {
-                "위치 권한을 허용하면 내 스팟이 표시됩니다"
+            tvZoneDesc.text = when {
+                !hasLocation() -> "위치 권한을 허용하면 내 스팟이 표시됩니다"
+                ZoneLocator.lastFixAt() > 0L -> "좌표를 받았지만 스팟 계산 전입니다. 잠시 후 다시 확인하세요"
+                else -> "GPS 좌표를 요청하는 중입니다. 5~10초만 기다려 주세요"
             }
+        }
+    }
+
+    /** 좌표가 언제 잡힌 것인지 — 오래된 캐시 좌표면 화면에서도 알 수 있게. */
+    private fun freshnessSuffix(): String {
+        val at = ZoneLocator.lastFixAt()
+        if (at <= 0L) return ""
+        val age = System.currentTimeMillis() - at
+        return when {
+            age < 60_000L -> " · 방금 위치"
+            age < 60L * 60_000L -> " · " + (age / 60_000L) + "분 전 위치"
+            else -> " · " + (age / (60L * 60_000L)) + "시간 전 위치"
         }
     }
 
