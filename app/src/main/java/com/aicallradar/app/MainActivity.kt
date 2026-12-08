@@ -467,6 +467,7 @@ class MainActivity : Activity() {
             tvZoneName.text = "위치 확인 중"
             tvZoneDesc.text = when {
                 !hasLocation() -> "위치 권한을 허용하면 내 스팟이 표시됩니다"
+                !ZoneLocator.isLocationEnabled(this) -> "휴대폰 위치(GPS)가 꺼져 있습니다. 설정 → 위치에서 켜 주세요"
                 ZoneLocator.lastFixAt() > 0L -> "좌표를 받았지만 스팟 계산 전입니다. 잠시 후 다시 확인하세요"
                 else -> "GPS 좌표를 요청하는 중입니다. 5~10초만 기다려 주세요"
             }

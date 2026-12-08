@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -73,6 +74,25 @@ object ZoneLocator {
         val fine = c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
         return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** 휴대폰의 위치 서비스 자체가 켜져 있는지(꺼져 있으면 좌표를 절대 받을 수 없다). */
+    fun isLocationEnabled(c: Context): Boolean {
+        val lm = try {
+            c.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lm.isLocationEnabled
+            } else {
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** 화면이 보이기 시작할 때. 권한이 있으면 주기 위치 요청을 건다. */
