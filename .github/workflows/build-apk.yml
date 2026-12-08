@@ -1,0 +1,62 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Assemble debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/AI-Call-Radar-debug.apk
+          ls -lh out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Call-Radar-debug.apk
+          path: out/AI-Call-Radar-debug.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (v0.1-test)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1-test
+          name: AI 콜레이더 v0.1-test
+          prerelease: true
+          body: |
+            AI 콜레이더 안드로이드 테스트 빌드 (debug APK)
+
+            - 500m 순번·공백 레이더, 콜 수신 알림, 플로팅 바
+            - 접근성 서비스로 기사 앱 화면을 읽기만 함 (자동 수락·매크로 없음)
+            - 설치: 갤럭시에서 아래 APK 다운로드 → '출처를 알 수 없는 앱' 허용 → 설치
+          files: out/AI-Call-Radar-debug.apk
+          fail_on_unmatched_files: true

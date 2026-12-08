@@ -1,0 +1,75 @@
+package com.aicallradar.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import com.aicallradar.app.data.CallRecord
+import java.text.NumberFormat
+import java.util.Locale
+
+object Notifier {
+    const val CH_SERVICE = "radar_service"
+    const val CH_ALERT = "call_alert"
+    const val SERVICE_NOTI_ID = 42
+
+    private var alertSeq = 1000
+
+    fun ensureChannels(c: Context) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(
+            NotificationChannel(CH_SERVICE, "레이더 상시 실행", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "플로팅 바가 켜져 있는 동안 표시되는 알림"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_ALERT, "콜 수신·공백 알림", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "500m 반경 콜 수신과 공백 스팟 알림"
+                enableVibration(true)
+            }
+        )
+    }
+
+    private fun pendingMain(c: Context): PendingIntent =
+        PendingIntent.getActivity(
+            c,
+            0,
+            Intent(c, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    fun serviceNotification(c: Context): Notification =
+        Notification.Builder(c, CH_SERVICE)
+            .setSmallIcon(R.drawable.ic_radar)
+            .setContentTitle("AI 콜레이더 실행 중")
+            .setContentText("500m 순번·공백 레이더가 켜져 있습니다")
+            .setContentIntent(pendingMain(c))
+            .setOngoing(true)
+            .build()
+
+    fun showCaptured(c: Context, r: CallRecord) {
+        ensureChannels(c)
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val won = NumberFormat.getNumberInstance(Locale.KOREA)
+        val route = buildString {
+            append(if (r.origin.isEmpty()) "출발지 확인 중" else r.origin)
+            append(" → ")
+            append(if (r.destination.isEmpty()) "도착지 확인 중" else r.destination)
+        }
+        val badges = if (r.badges.isEmpty()) "" else "\n" + r.badges.joinToString(" · ")
+        val body = "$route\n" + r.appLabel() + " · " + r.typeLabel() +
+            " · 실수령 " + won.format(r.netFare) + "원" +
+            (if (r.isCash) " (현금 -20%)" else "") + badges
+        val n = Notification.Builder(c, CH_ALERT)
+            .setSmallIcon(R.drawable.ic_radar)
+            .setContentTitle("🚨 " + r.typeLabel() + " 콜 · 실수령 " + won.format(r.netFare) + "원")
+            .setContentText(route)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentIntent(pendingMain(c))
+            .setAutoCancel(true)
+            .build()
+        nm.notify(alertSeq++, n)
+    }
+}

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/zoneDot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="●"
+        android:textColor="@color/accent"
+        android:textSize="11sp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="7dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/zoneName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="스팟"
+            android:textColor="@color/text"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/zoneDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0m · 30분 콜 0건"
+            android:textColor="@color/muted"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/zoneCalls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="0건"
+        android:textColor="@color/text"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>

@@ -1,0 +1,594 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="18dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="28dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_logo"
+                android:gravity="center"
+                android:text="📡"
+                android:textSize="18sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AI 콜레이더"
+                    android:textColor="@color/text"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="500m 순번 · 공백 푸시"
+                    android:textColor="@color/muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvTier"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_good"
+                android:paddingLeft="10dp"
+                android:paddingTop="5dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="5dp"
+                android:text="PRO 무료 체험 D-7"
+                android:textColor="@color/good"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Setup checklist -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="레이더 준비 상태" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:text="1. 접근성 서비스" />
+
+                    <TextView
+                        style="@style/RowDesc"
+                        android:text="기사 앱 화면의 콜 정보를 읽는 단계" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/stA11y"
+                    style="@style/StatusText"
+                    android:text="꺼짐" />
+
+                <TextView
+                    android:id="@+id/btnA11y"
+                    style="@style/Chip"
+                    android:background="@drawable/bg_chip_off"
+                    android:text="설정" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:text="2. 위치 권한" />
+
+                    <TextView
+                        style="@style/RowDesc"
+                        android:text="내 반경 500m 스팟 계산에 사용" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/stLoc"
+                    style="@style/StatusText"
+                    android:text="꺼짐" />
+
+                <TextView
+                    android:id="@+id/btnLoc"
+                    style="@style/Chip"
+                    android:background="@drawable/bg_chip_off"
+                    android:text="허용" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:text="3. 다른 앱 위에 표시" />
+
+                    <TextView
+                        style="@style/RowDesc"
+                        android:text="플로팅 바를 띄우는 권한" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/stOverlay"
+                    style="@style/StatusText"
+                    android:text="꺼짐" />
+
+                <TextView
+                    android:id="@+id/btnOverlay"
+                    style="@style/Chip"
+                    android:background="@drawable/bg_chip_off"
+                    android:text="설정" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp"
+                android:paddingBottom="2dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:text="4. 알림" />
+
+                    <TextView
+                        style="@style/RowDesc"
+                        android:text="콜 수신·공백 알림 표시" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/stNoti"
+                    style="@style/StatusText"
+                    android:text="꺼짐" />
+
+                <TextView
+                    android:id="@+id/btnNoti"
+                    style="@style/Chip"
+                    android:background="@drawable/bg_chip_off"
+                    android:text="허용" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Radar summary -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="내 500m 레이더" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvZoneName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="위치 확인 중"
+                        android:textColor="@color/text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvZoneDesc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="위치 권한을 허용하면 내 스팟이 표시됩니다"
+                        android:textColor="@color/muted"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tvToday"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="오늘 수신 콜 0건 · 평균 실수령 0원"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="10dp"
+                    android:background="@drawable/bg_pill_good"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingLeft="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingRight="14dp"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:id="@+id/tvRankNum"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0건"
+                        android:textColor="@color/good"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="최근 15분"
+                        android:textColor="@color/muted"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvStatsApp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="앱별 · 카카오T 0 · 티맵 0 · 콜마너 0 · 로지 0"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvStatsType"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="카카오T 종류 · 제휴 0 · 저단가 0 · 일반 0 · 추천가 0 · 프리미엄 0 · 귀가 0"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- PRO tier -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="PRO 이용권" />
+
+            <TextView
+                android:id="@+id/tvTierLine"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="PRO 무료 체험 D-7"
+                android:textColor="@color/good"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvTierDesc"
+                style="@style/RowDesc"
+                android:text="설치 후 7일 동안 PRO 기능을 무료로 씁니다" />
+
+            <TextView
+                style="@style/RowTitle"
+                android:layout_marginTop="12dp"
+                android:text="지인 무료 코드" />
+
+            <TextView
+                style="@style/RowDesc"
+                android:text="사장님이 알려 준 코드를 넣으면 기간 제한 없이 PRO가 열립니다" />
+
+            <EditText
+                android:id="@+id/etVip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input"
+                android:hint="예: ZERO-VIP"
+                android:imeOptions="actionDone"
+                android:inputType="textCapCharacters"
+                android:padding="10dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textColorHint="@color/muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnVip"
+                style="@style/Chip"
+                android:layout_width="match_parent"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_btn_ghost"
+                android:text="코드 등록" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="PRO · 실시간 순위 · 플로팅 바 · 500m 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
+                android:textColor="@color/muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- App / type filter -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="내가 쓰는 콜 앱" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/appChips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                style="@style/RowTitle"
+                android:layout_marginTop="12dp"
+                android:text="카카오T 콜 종류 필터" />
+
+            <TextView
+                style="@style/RowDesc"
+                android:text="제휴(070) → 저단가(칼질) → 일반 → 추천가 → 프리미엄 → 귀가지원" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/typeChips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
+
+        <!-- 500m spots -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="내 주변 500m 스팟" />
+
+            <TextView
+                style="@style/RowDesc"
+                android:layout_marginBottom="6dp"
+                android:text="콜은 반경 500m 안에서만 잡힙니다. 30분 수신 기록 기준입니다." />
+
+            <LinearLayout
+                android:id="@+id/zoneList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- Recent calls -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="최근 수신 콜" />
+
+            <TextView
+                android:id="@+id/tvEmpty"
+                style="@style/RowDesc"
+                android:text="아직 수신 기록이 없습니다. 접근성 서비스를 켜고 기사 앱을 열어 두면 자동으로 기록됩니다." />
+
+            <LinearLayout
+                android:id="@+id/callList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- Settings -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="레이더 설정" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="8dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:text="플로팅 바" />
+
+                    <TextView
+                        style="@style/RowDesc"
+                        android:text="지도·기사 앱 위에 얇은 레이더 바를 띄웁니다" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swFloat"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/RowTitle"
+                android:layout_marginTop="6dp"
+                android:text="공유 서버 주소" />
+
+            <EditText
+                android:id="@+id/etServer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input"
+                android:hint="http://175.45.201.150:8082"
+                android:imeOptions="actionDone"
+                android:inputType="textUri"
+                android:padding="10dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textColorHint="@color/muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnSaveServer"
+                style="@style/Chip"
+                android:layout_width="match_parent"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_btn_ghost"
+                android:text="서버 주소 저장" />
+
+            <TextView
+                style="@style/RowTitle"
+                android:layout_marginTop="14dp"
+                android:text="감시할 기사 앱 패키지" />
+
+            <TextView
+                style="@style/RowDesc"
+                android:text="쉼표로 여러 개. 기본값은 카카오T 드라이버입니다." />
+
+            <EditText
+                android:id="@+id/etPackages"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input"
+                android:hint="com.kakao.taxi.driver"
+                android:imeOptions="actionDone"
+                android:inputType="text"
+                android:padding="10dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textColorHint="@color/muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnSavePackages"
+                style="@style/Chip"
+                android:layout_width="match_parent"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_btn_ghost"
+                android:text="패키지 저장" />
+
+            <TextView
+                android:id="@+id/tvDeviceId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="익명 기기 ID"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvPingStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="서버 전송: 대기"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Web dashboard -->
+        <TextView
+            android:id="@+id/btnWeb"
+            style="@style/Chip"
+            android:layout_width="match_parent"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_btn_ghost"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:text="웹 대시보드 열기 (실시간 공유 지도)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="AI 콜레이더는 화면을 읽어 알려 주기만 합니다.\n콜 수락·자동 클릭·매크로 기능은 넣지 않았습니다."
+            android:textColor="@color/muted"
+            android:textSize="10sp" />
+    </LinearLayout>
+</ScrollView>
