@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -42,8 +44,20 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "768m"
+            // 실행 환경에 따라 user.home 이 "?" 로 잡혀 Robolectric 캐시를 못 만드는 문제를 피한다.
+            val cacheHome = File(rootProject.projectDir, ".test-home")
+            if (!cacheHome.exists()) cacheHome.mkdirs()
+            it.systemProperty("user.home", cacheHome.absolutePath)
+        }
+    }
 }
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.12.2")
 }

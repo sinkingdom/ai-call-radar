@@ -186,6 +186,12 @@ class FloatingBarService : Service() {
     }
 
     private fun refresh() {
+        if (!TrialManager.isPro(this)) {
+            // 이용권이 끝났으면 플로팅 바도 내린다
+            Prefs.setFloatEnabled(this, false)
+            stopSelf()
+            return
+        }
         val now = System.currentTimeMillis()
         val records = CallLogStore.recent(this, 200)
         var last15 = 0
