@@ -24,7 +24,6 @@ import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.CallTypeSpans
-import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.TrialManager
