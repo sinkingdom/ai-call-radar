@@ -22,10 +22,18 @@ class CallAccessibilityService : AccessibilityService() {
         private const val TAG = "CallRadarA11y"
         private const val THROTTLE_MS = 700L
         private const val DEDUPE_WINDOW_MS = 5L * 60L * 1000L
+
+        /** 콜 카드가 이 시간 안에 사라지면 '빠진 콜(vanished)' 로 본다. */
+        private const val VANISH_WINDOW_MS = 10_000L
     }
 
     private var lastParseAt = 0L
     private val recentFps = LinkedHashMap<String, Long>()
+
+    /** 지금 화면에 보이는 콜 카드(마지막으로 본 콜) — 사라짐 판정용. */
+    private var visibleFp: String? = null
+    private var visibleRecord: CallRecord? = null
+    private var visibleAt = 0L
 
     /** 화면을 다시 그려도 같은 콜을 반복 알림하지 않는다(5분). */
     private fun isDuplicate(fp: String, now: Long): Boolean {
@@ -39,6 +47,8 @@ class CallAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Log.i(TAG, "connected · packages=" + Prefs.packages(this))
         Notifier.ensureChannels(this)
+        // 근처 콜 알림 폴러는 PRO · 알림 켜짐일 때만 실제로 돈다.
+        NearbyPoller.ensureStarted(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -65,13 +75,27 @@ class CallAccessibilityService : AccessibilityService() {
             Log.w(TAG, "screen read failed", t)
             return
         }
-        val parsed = CallParser.parse(texts) ?: return
-        if (isDuplicate(parsed.fp, now)) return
+        val parsed = CallParser.parse(texts)
+        if (parsed == null) {
+            // 콜 카드가 사라졌으면(10초 안) 다른 기사에게 알릴 'vanished' 신호를 보낸다.
+            maybeSendVanished(now)
+            return
+        }
 
         val app = appForPackage(pkg)
         if (!Prefs.enabledApps(this).contains(app.id)) return
 
+        if (parsed.fp == visibleFp) {
+            // 같은 콜 카드가 아직 화면에 보인다 — 사라짐 시계만 갱신한다.
+            visibleAt = now
+            return
+        }
+
+        // 다른 콜이 새로 떴으면 직전 카드는 사라진 것으로 본다.
+        maybeSendVanished(now)
+
         val zone = ZoneLocator.currentZone(this)
+        val loc = ZoneLocator.lastLocation(this)
         val record = CallRecord(
             id = now.toString() + "-" + parsed.fp,
             receivedAt = now,
@@ -89,13 +113,48 @@ class CallAccessibilityService : AccessibilityService() {
             zoneId = zone?.id ?: "unknown",
             raw = texts.joinToString(" | ").take(400)
         )
+
+        visibleFp = parsed.fp
+        visibleRecord = record
+        visibleAt = now
+
+        // 같은 콜을 5분 안에 다시 그려도 기록·알림은 한 번만.
+        if (isDuplicate(parsed.fp, now)) return
+
         CallLogStore.append(this, record)
-        PingClient.sendPing(this, record, Prefs.ensureDeviceId(this))
+        PingClient.sendPing(
+            this,
+            record,
+            Prefs.ensureDeviceId(this),
+            eventType = "seen",
+            lat = loc?.first,
+            lng = loc?.second
+        )
 
         val wanted = app != CallApp.KAKAO || Prefs.kakaoTypes(this).contains(parsed.type.id)
         if (wanted && Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
         }
+    }
+
+    /** 화면에서 콜 카드가 사라졌을 때 10초 안이면 'vanished' 핑을 보낸다(로컬 기록·알림 없음). */
+    private fun maybeSendVanished(now: Long) {
+        val record = visibleRecord
+        val at = visibleAt
+        visibleFp = null
+        visibleRecord = null
+        visibleAt = 0L
+        if (record == null) return
+        if (now - at > VANISH_WINDOW_MS) return
+        PingClient.sendPing(
+            this,
+            record,
+            Prefs.ensureDeviceId(this),
+            eventType = "vanished",
+            lat = null,
+            lng = null,
+            tsMs = now
+        )
     }
 
     override fun onInterrupt() {

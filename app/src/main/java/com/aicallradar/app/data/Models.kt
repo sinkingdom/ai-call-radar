@@ -4,13 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** 콜 종류 — 화면 필터 순서와 동일하게 정의한다. */
-enum class CallType(val id: String, val label: String) {
-    PARTNER("partner", "제휴(070)"),
-    LOW("low", "저단가(칼질)"),
-    NORMAL("normal", "일반"),
-    REC("rec", "추천가"),
-    VIP("vip", "프리미엄"),
-    HOME("home", "귀가지원");
+enum class CallType(val id: String, val label: String, val short: String) {
+    PARTNER("partner", "제휴(070)", "제휴"),
+    LOW("low", "저단가(칼질)", "저단가"),
+    NORMAL("normal", "일반", "일반"),
+    REC("rec", "추천가", "추천가"),
+    VIP("vip", "프리미엄", "프리미엄"),
+    HOME("home", "귀가지원", "귀가지원");
 
     companion object {
         val order: List<CallType> = listOf(PARTNER, LOW, NORMAL, REC, VIP, HOME)

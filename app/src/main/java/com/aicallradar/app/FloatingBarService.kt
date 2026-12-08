@@ -80,6 +80,8 @@ class FloatingBarService : Service() {
         addBar()
         handler.post(tick)
         isRunning = true
+        // 근처 콜 알림 폴러 — PRO · 알림 켜짐일 때만 돈다.
+        NearbyPoller.ensureStarted(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY

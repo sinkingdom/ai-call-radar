@@ -23,6 +23,8 @@ import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.CallTypeSpans
+import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.TrialManager
@@ -112,6 +114,8 @@ class MainActivity : Activity() {
         renderStats()
         handler.removeCallbacks(tick)
         handler.post(tick)
+        // 앱을 보고 있는 동안에도 내 주변 콜 알림이 돌게 한다(PRO · 알림 켜짐일 때만).
+        if (Prefs.pushEnabled(this)) NearbyPoller.ensureStarted(this)
     }
 
     override fun onPause() {
@@ -426,8 +430,7 @@ class MainActivity : Activity() {
         for (r in recent) {
             val row = inflater.inflate(R.layout.item_call, callList, false)
             val typeView = row.findViewById<TextView>(R.id.itemType)
-            typeView.text = r.typeLabel()
-            typeView.setTextColor(getColor(typeColor(r.type)))
+            typeView.text = CallTypeSpans.inAppLabel(r.type, r.typeLabel())
             row.findViewById<TextView>(R.id.itemRoute).text =
                 (if (r.origin.isEmpty()) "출발지 ?" else r.origin) + " → " +
                     (if (r.destination.isEmpty()) "도착지 ?" else r.destination)
@@ -438,15 +441,6 @@ class MainActivity : Activity() {
             row.findViewById<TextView>(R.id.itemFare).text = won(r.netFare)
             callList.addView(row)
         }
-    }
-
-    private fun typeColor(type: String): Int = when (CallType.fromId(type)) {
-        CallType.PARTNER -> R.color.hot
-        CallType.LOW -> R.color.muted
-        CallType.REC -> R.color.accent
-        CallType.VIP -> R.color.warn
-        CallType.HOME -> R.color.good
-        CallType.NORMAL -> R.color.text
     }
 
     // ------------------------------------------------------------ settings

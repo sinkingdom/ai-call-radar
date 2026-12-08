@@ -78,8 +78,7 @@ class CallParserTest {
     }
 
     @Test
-    fun sameCallProducesSameFingerprint() {
-        val a = CallParser.parse(
+    fun sameCallProducesSameFingerprint() {        val a = CallParser.parse(
             listOf("콜", "출발 서울 강남구 선릉로 1", "도착 서울 송파구 잠실동 2", "11,000원")
         )
         val b = CallParser.parse(
@@ -88,5 +87,32 @@ class CallParserTest {
         assertNotNull(a)
         assertNotNull(b)
         assertEquals(a!!.fp, b!!.fp)
+    }
+
+    @Test
+    fun parsesPaymentTypeAndKoreanCallTypeLabel() {
+        val point = CallParser.parse(
+            listOf("콜", "출발 서울 강남구 역삼동", "도착 서울 성남시 분당구", "45,000P", "프리미엄")
+        )
+        assertNotNull(point)
+        point!!
+        assertEquals(CallType.VIP, point.type)
+        assertEquals("P", point.paymentType)
+        assertEquals("프리미엄", point.callTypeLabel)
+
+        val cash = CallParser.parse(
+            listOf("콜", "출발 서울 강남구 대치동", "도착 서울 성남시 분당구", "38,000원", "현금")
+        )
+        assertNotNull(cash)
+        cash!!
+        assertTrue(cash.isCash)
+        assertEquals("현금", cash.paymentType)
+        assertEquals("일반", cash.callTypeLabel)
+
+        val partner = CallParser.parse(
+            listOf("콜", "출발 서울 강남구 삼성동", "도착 서울 강남구 대치동", "070-1234-5678", "9,300원")
+        )
+        assertNotNull(partner)
+        assertEquals("제휴", partner!!.callTypeLabel)
     }
 }

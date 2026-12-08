@@ -23,7 +23,11 @@ object CallParser {
         val netFare: Int,
         val type: CallType,
         val badges: List<String>,
-        val fp: String
+        val fp: String,
+        /** "P"(선결제) 또는 "현금" */
+        val paymentType: String,
+        /** 서버·알림에 쓰는 짧은 한글 라벨: 제휴·저단가·일반·추천가·프리미엄·귀가지원 */
+        val callTypeLabel: String
     )
 
     fun parse(texts: List<String>): Parsed? {
@@ -49,7 +53,8 @@ object CallParser {
         val badges = collectBadges(joined)
         val net = if (cash) (fare * 0.8).toInt() else fare
         val fp = Integer.toHexString((origin + "|" + destination + "|" + fare + "|" + type.id).hashCode())
-        return Parsed(origin, destination, fare, cash, net, type, badges, fp)
+        val paymentType = if (cash) "현금" else "P"
+        return Parsed(origin, destination, fare, cash, net, type, badges, fp, paymentType, type.short)
     }
 
     private fun findFare(joined: String): Int? {

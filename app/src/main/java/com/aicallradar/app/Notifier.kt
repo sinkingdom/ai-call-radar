@@ -7,13 +7,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.CallTypeSpans
+import com.aicallradar.app.data.CallTypeStyle
+import com.aicallradar.app.data.NearbyCall
 import java.text.NumberFormat
 import java.util.Locale
 
 object Notifier {
     const val CH_SERVICE = "radar_service"
     const val CH_ALERT = "call_alert"
+    const val CH_NEARBY = "nearby_call"
     const val SERVICE_NOTI_ID = 42
+    private const val NEARBY_ID_BASE = 20000
 
     private var alertSeq = 1000
 
@@ -27,6 +32,12 @@ object Notifier {
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT, "콜 수신·공백 알림", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "500m 반경 콜 수신과 공백 스팟 알림"
+                enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_NEARBY, "근처 콜 포착", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "내 주변에서 다른 기사가 잡은 콜이 뜰 때 알려 줍니다 (음성 안내 없음)"
                 enableVibration(true)
             }
         )
@@ -71,5 +82,27 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         nm.notify(alertSeq++, n)
+    }
+
+    /**
+     * 근처 다른 기사의 콜 알림 — 음성(TTS) 없이 일반 알림만 띄운다.
+     * 제목 앞 점 이모지와 알림 강조 색(setColor, setColorized(false))은 콜 종류별로 다르다.
+     */
+    fun showNearby(c: Context, call: NearbyCall) {
+        ensureChannels(c)
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val color = CallTypeStyle.colorInt(call.typeId)
+        val body = call.body()
+        val n = Notification.Builder(c, CH_NEARBY)
+            .setSmallIcon(R.drawable.ic_radar)
+            .setContentTitle(CallTypeSpans.notificationTitle(call))
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setColor(color)
+            .setColorized(false)
+            .setContentIntent(pendingMain(c))
+            .setAutoCancel(true)
+            .build()
+        nm.notify(NEARBY_ID_BASE + (call.fp.hashCode() and 0x0FFF), n)
     }
 }
