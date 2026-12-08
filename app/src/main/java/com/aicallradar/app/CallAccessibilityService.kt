@@ -21,12 +21,19 @@ class CallAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "CallRadarA11y"
         private const val THROTTLE_MS = 700L
-        private const val DEDUPE_MS = 20_000L
+        private const val DEDUPE_WINDOW_MS = 5L * 60L * 1000L
     }
 
     private var lastParseAt = 0L
-    private var lastFp = ""
-    private var lastFpAt = 0L
+    private val recentFps = LinkedHashMap<String, Long>()
+
+    /** 화면을 다시 그려도 같은 콜을 반복 알림하지 않는다(5분). */
+    private fun isDuplicate(fp: String, now: Long): Boolean {
+        recentFps.entries.removeAll { now - it.value > DEDUPE_WINDOW_MS }
+        if (recentFps.containsKey(fp)) return true
+        recentFps[fp] = now
+        return false
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -59,9 +66,7 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
         val parsed = CallParser.parse(texts) ?: return
-        if (parsed.fp == lastFp && now - lastFpAt < DEDUPE_MS) return
-        lastFp = parsed.fp
-        lastFpAt = now
+        if (isDuplicate(parsed.fp, now)) return
 
         val app = appForPackage(pkg)
         if (!Prefs.enabledApps(this).contains(app.id)) return
