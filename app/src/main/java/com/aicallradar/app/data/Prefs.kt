@@ -89,4 +89,20 @@ object Prefs {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toSet()
+
+    // ------------------------------------------------------------ 운행일지
+
+    /** 건당 보험료(원). 기본 0원 — 쓰는 사람만 넣는다. */
+    fun insurancePerRide(c: Context): Int = sp(c).getInt("log_insurance", 0)
+
+    fun setInsurancePerRide(c: Context, value: Int) {
+        sp(c).edit().putInt("log_insurance", value.coerceIn(0, 100000)).apply()
+    }
+
+    /** 배정 완료 화면을 운행일지에 자동 기록할지. */
+    fun logbookEnabled(c: Context): Boolean = sp(c).getBoolean("logbook_enabled", true)
+
+    fun setLogbookEnabled(c: Context, value: Boolean) {
+        sp(c).edit().putBoolean("logbook_enabled", value).apply()
+    }
 }

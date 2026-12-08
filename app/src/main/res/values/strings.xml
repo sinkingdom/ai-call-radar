@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">AI 콜레이더</string>
     <string name="accessibility_label">AI 콜레이더 콜 수신 감지</string>
-    <string name="accessibility_description">기사용 앱(카카오T 드라이버 등) 화면에 뜬 콜의 출발지·도착지·요금·콜 종류와 수신 시각을 읽어 로컬에 기록하고 500m 레이더에 표시합니다. 화면을 대신 눌러 주거나 자동으로 콜을 수락하는 기능은 없습니다. 읽은 내용은 이 기기 밖으로 원문 전송되지 않으며, 서버에는 익명 스팟·시각 정보만 보냅니다.</string>
+    <string name="accessibility_description">기사용 앱(카카오T 드라이버 등) 화면에 뜬 콜의 출발지·도착지·요금·콜 종류와 수신 시각을 읽어 로컬에 기록하고 500m 레이더에 표시합니다. 콜을 수락해 배정이 완료되면 같은 화면을 읽어 운행일지(가계부)에 한 건을 기기에만 저장합니다. 화면을 대신 눌러 주거나 자동으로 콜을 수락하는 기능은 없습니다. 읽은 내용은 이 기기 밖으로 원문 전송되지 않으며, 서버에는 익명 스팟·시각 정보만 보냅니다.</string>
 </resources>

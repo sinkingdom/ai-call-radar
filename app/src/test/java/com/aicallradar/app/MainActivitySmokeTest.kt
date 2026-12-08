@@ -2,7 +2,9 @@ package com.aicallradar.app
 
 import android.app.Activity
 import android.content.Context
+import android.view.View
 import android.widget.TextView
+import com.aicallradar.app.data.DrivingLogRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -25,6 +27,7 @@ class MainActivitySmokeTest {
     @Before
     fun reset() {
         prefs().edit().clear().commit()
+        DrivingLogRepository.resetForTest(RuntimeEnvironment.getApplication())
     }
 
     private fun launch(): Activity =
@@ -77,5 +80,59 @@ class MainActivitySmokeTest {
         assertEquals("BASIC (무료)", text(activity, R.id.tvTier))
         // 코드 등록 UI 가 살아 있는지
         assertNotNull(activity.findViewById<TextView>(R.id.btnVip))
+    }
+
+    // ------------------------------------------------------------- 운행일지
+
+    @Test
+    fun radarTabIsShownFirstAndLogTabIsHidden() {
+        val activity = launch()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.pageRadar).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.pageLog).visibility)
+    }
+
+    @Test
+    fun logbookTabStartsWithZeroEarnings() {
+        val activity = launch()
+        activity.findViewById<TextView>(R.id.tabLog).performClick()
+
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.pageLog).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.pageRadar).visibility)
+        assertEquals("0원", text(activity, R.id.tvLogNet))
+        assertEquals("0건", text(activity, R.id.tvLogCount))
+        assertTrue(text(activity, R.id.tvLogShift).contains("12:00 ~"))
+        assertNotNull(activity.findViewById<View>(R.id.logCalendar))
+        assertNotNull(activity.findViewById<View>(R.id.logAppCompare))
+    }
+
+    @Test
+    fun logbookTabShowTodaysRideCount() {
+        val activity = launch()
+        activity.findViewById<TextView>(R.id.tabLog).performClick()
+        val shift = text(activity, R.id.tvLogShift)
+        assertTrue(shift.contains("기준 오늘"))
+    }
+
+    @Test
+    fun logbookShowsTodaysNetEarnings() {
+        val ctx = RuntimeEnvironment.getApplication()
+        DrivingLogRepository.appendIfNew(
+            ctx,
+            com.aicallradar.app.data.RideEntry(
+                id = "smoke-1",
+                acceptedAt = System.currentTimeMillis(),
+                app = "kakao",
+                origin = "역삼동",
+                destination = "판교",
+                fare = 30000,
+                tip = 3000,
+                fp = "smoke-fp"
+            )
+        )
+        val activity = launch()
+        activity.findViewById<TextView>(R.id.tabLog).performClick()
+        assertEquals("33,000원", text(activity, R.id.tvLogNet))
+        assertEquals("1건", text(activity, R.id.tvLogCount))
+        assertTrue(text(activity, R.id.tvLogFare).contains("30,000원"))
     }
 }

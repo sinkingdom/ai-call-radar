@@ -7,10 +7,13 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.ZoneLocator
 import com.aicallradar.app.parse.CallParser
+import com.aicallradar.app.parse.RideParser
 
 /**
  * 기사 앱 화면을 "읽기만" 하는 서비스.
@@ -76,6 +79,10 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
         val parsed = CallParser.parse(texts)
+
+        // 배정 완료(수락된) 화면이면 운행일지에 자동으로 한 줄 남긴다. (읽기만 한다)
+        maybeLogRide(texts, pkg, now)
+
         if (parsed == null) {
             // 콜 카드가 사라졌으면(10초 안) 다른 기사에게 알릴 'vanished' 신호를 보낸다.
             maybeSendVanished(now)
@@ -134,6 +141,38 @@ class CallAccessibilityService : AccessibilityService() {
         val wanted = app != CallApp.KAKAO || Prefs.kakaoTypes(this).contains(parsed.type.id)
         if (wanted && Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
+        }
+    }
+
+    /**
+     * 배정 완료 화면 → 운행일지 자동 기록.
+     * 같은 콜의 화면이 여러 번 다시 그려져도 지문(fp)이 같으면 한 건만 남는다(2시간 창).
+     */
+    private fun maybeLogRide(texts: List<String>, pkg: String, now: Long) {
+        if (!Prefs.logbookEnabled(this)) return
+        val appId = RideParser.appForPackage(pkg)
+        if (!Prefs.enabledApps(this).contains(appId)) return
+        val ride = try {
+            RideParser.parse(texts, appId, now)
+        } catch (t: Throwable) {
+            Log.w(TAG, "ride parse failed", t)
+            null
+        } ?: return
+        val entry = RideEntry(
+            id = "ride-" + now + "-" + ride.fp,
+            acceptedAt = now,
+            app = ride.app,
+            origin = ride.origin,
+            destination = ride.destination,
+            fare = ride.fare,
+            payment = ride.payment,
+            commissionPct = ride.commissionPct,
+            insurance = Prefs.insurancePerRide(this),
+            fp = ride.fp,
+            auto = true
+        )
+        if (DrivingLogRepository.appendIfNew(this, entry)) {
+            Log.i(TAG, "ride logged: " + ride.origin + " → " + ride.destination + " " + ride.fare)
         }
     }
 

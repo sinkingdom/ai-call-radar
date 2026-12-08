@@ -1,0 +1,147 @@
+package com.aicallradar.app
+
+import com.aicallradar.app.data.CallApp
+import com.aicallradar.app.data.RidePayment
+import com.aicallradar.app.parse.RideParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 배정 완료(수락된) 화면 자동 기록 — 실제 카카오T 화면 캡처(2026-12-08)의 텍스트 순서로 검증한다.
+ * 콜 제안(수락/거절) 화면은 아직 잡지 않은 콜이므로 일지에 넣지 않는다.
+ */
+class RideParserTest {
+
+    /** IMG_8764 — 삼평동 GS25 → 서초동 마제스타시티, 카드|확정 35,200P */
+    private val assignedKakao = listOf(
+        "배정 완료", "배정취소", "메뉴",
+        "삼평동", "GS25 판교에미지점", "∨",
+        "서울 서초구 서초동", "마제스타시티힐스테이트서리풀아파트",
+        "카드 | 확정", "35,200", "P",
+        "고객", "운영센터", "고객과 만날 장소 길찾기",
+        "고객에게 위치정보가 공유됩니다.", "밀어서 고객에게 도착알림"
+    )
+
+    /** IMG_8765 — T 전화 배정 완료, 무료보험, 카드|확정 24,000P */
+    private val assignedTPhone = listOf(
+        "배정취소", "T 전화 배정 완료", "메뉴",
+        "배정취소 가능 잔여 시간 : 48초",
+        "성남시분당구 삼평동 672-4", "∨", "용인시수지구 풍덕천동 동부아파트",
+        "무료보험", "카드 | 확정", "24,000", "P",
+        "고객", "상황실", "메모", "고객과 만날 장소 길찾기",
+        "출발지에 도착하시면 도착완료 해주세요.", "밀어서 고객에게 도착완료"
+    )
+
+    /** IMG_8700 — 배정 완료, 청계동 동탄역 → 강남구 개포동, 35,200P */
+    private val assignedTongtan = listOf(
+        "배정취소", "배정 완료", "메뉴",
+        "청계동", "동탄역 그랜비아스타", "∨",
+        "서울 강남구 개포동", "서울 강남구 개포로 264",
+        "카드 | 확정", "35,200", "P",
+        "고객과 통화", "고객과 메시지", "고객과 만날 장소 길찾기"
+    )
+
+    @Test
+    fun parsesAssignedScreenIntoARide() {
+        val ride = RideParser.parse(assignedKakao, CallApp.KAKAO.id, 0L)
+        assertNotNull(ride)
+        ride!!
+        assertEquals(35200, ride.fare)
+        assertEquals(RidePayment.PREPAID, ride.payment)
+        assertEquals(0, ride.commissionPct)
+        assertEquals("삼평동 GS25 판교에미지점", ride.origin)
+        assertEquals("서울 서초구 서초동 마제스타시티힐스테이트서리풀아파트", ride.destination)
+    }
+
+    @Test
+    fun keepsFreeInsuranceBadgeAndSkipsCountdownText() {
+        val ride = RideParser.parse(assignedTPhone, CallApp.KAKAO.id, 0L)!!
+        assertEquals(24000, ride.fare)
+        assertEquals("성남시분당구 삼평동 672-4", ride.origin)
+        assertEquals("용인시수지구 풍덕천동 동부아파트", ride.destination)
+        assertTrue(ride.badges.contains("무료보험"))
+    }
+
+    @Test
+    fun parsesTongtanToGaepo() {
+        val ride = RideParser.parse(assignedTongtan, CallApp.KAKAO.id, 0L)!!
+        assertEquals(35200, ride.fare)
+        assertEquals("청계동 동탄역 그랜비아스타", ride.origin)
+        assertEquals("서울 강남구 개포동 서울 강남구 개포로 264", ride.destination)
+    }
+
+    @Test
+    fun cashRideGetsTwentyPercentCommission() {
+        val screen = listOf(
+            "배정 완료", "배정취소", "메뉴",
+            "역삼동", "테헤란로 123", "∨",
+            "잠실동", "잠실주공5단지",
+            "현금", "12,500원", "고객"
+        )
+        val ride = RideParser.parse(screen, CallApp.KAKAO.id, 0L)!!
+        assertEquals(12500, ride.fare)
+        assertEquals(RidePayment.CASH, ride.payment)
+        assertEquals(20, ride.commissionPct)
+    }
+
+    @Test
+    fun tmapPrepaidIsFreeOfCommissionAndLogiTakesTwentyPercent() {
+        assertEquals(0, RideParser.parse(assignedKakao, CallApp.TMAP.id, 0L)!!.commissionPct)
+        assertEquals(20, RideParser.parse(assignedKakao, CallApp.LOGI.id, 0L)!!.commissionPct)
+        assertEquals(20, RideParser.parse(assignedKakao, CallApp.COLMA.id, 0L)!!.commissionPct)
+    }
+
+    @Test
+    fun offerPopupWithRejectButtonIsNotLogged() {
+        val offer = listOf(
+            "종료", "성동구 성수동2가", "5km", "거리순",
+            "541m", "중랑구 신내동 신내동 산…", "16,000", "현금", "오픈콜 | 29분",
+            "출발", "성수동2가 CU 성수에이스타워점",
+            "도착", "서울 강남구 대치동 서울 강남구 선릉로82길 41",
+            "약 15분 운행", "실제 수익", "카드 | 확정 | 18,400", "콜받도착",
+            "거절", "1초 뒤 자동수락"
+        )
+        assertNull(RideParser.parse(offer, CallApp.KAKAO.id, 0L))
+    }
+
+    @Test
+    fun offerWithoutAssignmentMarkIsNotLogged() {
+        val offer = listOf(
+            "콜 대기", "콜 수요 지도", "리스트", "설정",
+            "출발", "용산동1가 전창기념관", "도착", "경기 수원 팔달구 우만동 월드메르디앙아파트",
+            "약 36분 운행", "실제 수익", "카드 | 확정 | 41,600", "추천가",
+            "닫기", "수락"
+        )
+        assertNull(RideParser.parse(offer, CallApp.KAKAO.id, 0L))
+    }
+
+    @Test
+    fun screenWithoutFareIsIgnored() {
+        val screen = listOf("배정 완료", "배정취소", "메뉴", "삼평동", "∨", "서초동", "고객")
+        assertNull(RideParser.parse(screen, CallApp.KAKAO.id, 0L))
+    }
+
+    @Test
+    fun screenWithoutAddressesIsIgnored() {
+        val screen = listOf("배정 완료", "배정취소", "메뉴", "카드 | 확정", "35,200", "P", "고객")
+        assertNull(RideParser.parse(screen, CallApp.KAKAO.id, 0L))
+    }
+
+    @Test
+    fun sameScreenProducesTheSameFingerprint() {
+        val a = RideParser.parse(assignedKakao, CallApp.KAKAO.id, 1L)!!
+        val b = RideParser.parse(assignedKakao, CallApp.KAKAO.id, 999999L)!!
+        assertEquals(a.fp, b.fp)
+    }
+
+    @Test
+    fun packageBecomesCallAppId() {
+        assertEquals(CallApp.KAKAO.id, RideParser.appForPackage("com.kakao.taxi.driver"))
+        assertEquals(CallApp.TMAP.id, RideParser.appForPackage("com.skt.tmap.driver"))
+        assertEquals(CallApp.COLMA.id, RideParser.appForPackage("com.colma.driver"))
+        assertEquals(CallApp.LOGI.id, RideParser.appForPackage("com.logi.driver"))
+    }
+}

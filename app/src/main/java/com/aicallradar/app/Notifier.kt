@@ -86,23 +86,22 @@ object Notifier {
 
     /**
      * 근처 다른 기사의 콜 알림 — 음성(TTS) 없이 일반 알림만 띄운다.
-     * 제목 앞 점 이모지와 알림 강조 색(setColor, setColorized(false))은 콜 종류별로 다르다.
+     * 제목의 등급 글자만 종류별 색으로 칠하고, 앞에 붙이던 점 이모지는 쓰지 않는다.
      */
     fun showNearby(c: Context, call: NearbyCall) {
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val color = CallTypeStyle.colorInt(call.typeId)
+        val color = CallTypeStyle.notificationColorInt(call.typeId)
         val body = call.body()
-        val n = Notification.Builder(c, CH_NEARBY)
+        val builder = Notification.Builder(c, CH_NEARBY)
             .setSmallIcon(R.drawable.ic_radar)
             .setContentTitle(CallTypeSpans.notificationTitle(call))
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
-            .setColor(color)
             .setColorized(false)
             .setContentIntent(pendingMain(c))
             .setAutoCancel(true)
-            .build()
-        nm.notify(NEARBY_ID_BASE + (call.fp.hashCode() and 0x0FFF), n)
+        if (color != null) builder.setColor(color)
+        nm.notify(NEARBY_ID_BASE + (call.fp.hashCode() and 0x0FFF), builder.build())
     }
 }

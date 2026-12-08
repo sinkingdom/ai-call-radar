@@ -6,7 +6,7 @@ import java.util.Locale
 
 /**
  * 서버 `GET /api/recent-calls` 가 돌려준 "내 주변 다른 기기의 콜" 한 건.
- * 알림 문구는 [NearbyCallFormat] 이 만들고, 색·이모지는 [CallTypeStyle] 이 정한다.
+ * 알림 문구는 [NearbyCallFormat] 이 만들고, 색은 [CallTypeStyle] 이 정한다.
  */
 data class NearbyCall(
     val fp: String,
@@ -88,11 +88,11 @@ object NearbyCallFormat {
         else -> ((m + 5) / 10) * 10
     }
 
-    /** 제목: `🟡 320m 근방 · 프리미엄 콜 포착` */
+    /** 제목: `320m 근방 · 프리미엄 콜 포착` (등급명만 색이 입혀진다 — 점 이모지 없음) */
     fun title(distanceM: Int, typeId: String, callTypeLabel: String = ""): String {
         val id = if (CallType.order.any { it.id == typeId }) typeId else CallTypeStyle.idForLabel(callTypeLabel)
         val label = callTypeLabel.ifBlank { CallType.fromId(id).short }
-        return CallTypeStyle.emoji(id) + " " + roundedDistanceMeters(distanceM) + "m 근방 · " + label + " 콜 포착"
+        return roundedDistanceMeters(distanceM).toString() + "m 근방 · " + label + " 콜 포착"
     }
 
     /** 요금: `45,000P` 또는 `38,000원(현금)` */

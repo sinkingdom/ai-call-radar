@@ -74,15 +74,26 @@ class MainActivity : Activity() {
     private lateinit var etVip: EditText
     private lateinit var btnVip: TextView
 
+    private lateinit var tabRadar: TextView
+    private lateinit var tabLog: TextView
+    private lateinit var pageRadar: LinearLayout
+    private lateinit var pageLog: LinearLayout
+    private lateinit var logbook: LogbookPanel
+    private var logTabSelected = false
+
     private val handler = Handler(Looper.getMainLooper())
     private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
 
     private val tick = object : Runnable {
         override fun run() {
-            renderChecklist()
-            renderTier()
-            renderStats()
+            if (logTabSelected) {
+                logbook.refreshAll()
+            } else {
+                renderChecklist()
+                renderTier()
+                renderStats()
+            }
             tvPingStatus.text = "서버 전송: " + PingClient.lastStatus
             handler.postDelayed(this, 4000L)
         }
@@ -98,6 +109,7 @@ class MainActivity : Activity() {
         setupChecklist()
         setupSettings()
         setupTier()
+        setupTabs()
 
         renderChips()
         renderChecklist()
@@ -111,6 +123,7 @@ class MainActivity : Activity() {
         renderChecklist()
         renderTier()
         renderStats()
+        logbook.refreshAll(force = true)
         handler.removeCallbacks(tick)
         handler.post(tick)
         // 앱을 보고 있는 동안에도 내 주변 콜 알림이 돌게 한다(PRO · 알림 켜짐일 때만).
@@ -161,6 +174,40 @@ class MainActivity : Activity() {
         tvTierDesc = findViewById(R.id.tvTierDesc)
         etVip = findViewById(R.id.etVip)
         btnVip = findViewById(R.id.btnVip)
+
+        tabRadar = findViewById(R.id.tabRadar)
+        tabLog = findViewById(R.id.tabLog)
+        pageRadar = findViewById(R.id.pageRadar)
+        pageLog = findViewById(R.id.pageLog)
+    }
+
+    // ----------------------------------------------------------- tabs
+
+    private fun setupTabs() {
+        logbook = LogbookPanel(this)
+        logbook.setup()
+        tabRadar.setOnClickListener { selectTab(log = false) }
+        tabLog.setOnClickListener { selectTab(log = true) }
+        selectTab(log = false)
+    }
+
+    private fun selectTab(log: Boolean) {
+        logTabSelected = log
+        pageRadar.visibility = if (log) View.GONE else View.VISIBLE
+        pageLog.visibility = if (log) View.VISIBLE else View.GONE
+        styleTab(tabRadar, !log)
+        styleTab(tabLog, log)
+        if (log) {
+            logbook.refreshAll(force = true)
+        } else {
+            renderChecklist()
+            renderStats()
+        }
+    }
+
+    private fun styleTab(tab: TextView, on: Boolean) {
+        tab.setTextColor(getColor(if (on) R.color.accent else R.color.muted))
+        tab.background = getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_card)
     }
 
     // ---------------------------------------------------------- checklist
