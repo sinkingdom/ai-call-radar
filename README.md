@@ -19,6 +19,19 @@
 | 500m 스팟 | 강남 7개 세부 스팟까지의 거리와 최근 30분 수신 콜 수 표시 |
 | 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 15분 N건`), 드래그 이동, ✕ 로 닫기 |
 | 웹 대시보드 | 앱 안에서 공유 서버 페이지(예: `http://175.45.201.150:8082`)를 WebView 로 열기 |
+| PRO 이용권 | 설치 후 **7일 무료 체험(PRO 무료 체험 D-7 ~ D-1)**, 지인 무료 코드 등록 시 영구 PRO |
+
+## PRO 이용권 (7일 체험 · 지인 무료 코드)
+
+- 앱을 처음 열면 `trial_start_at` 이 기기에 기록되고, 그때부터 **7일간 PRO 기능**(실시간 순위·플로팅 바·500m 빈 스팟 알림)이 열립니다.
+  배지가 `PRO 무료 체험 D-7` → `D-1` 로 줄고, 8일째부터 자동으로 `BASIC (무료)` 로 바뀝니다.
+- 사장님이 지인에게 주는 **무료 코드**를 넣으면 기간 제한 없이 `PRO (지인 무료)` 가 됩니다.
+  - 앱은 `POST {서버}/api/redeem-code` 로 `{"code":"...","device_id":"aid-<ANDROID_ID>"}` 를 보내고
+    `{"ok":true}` 를 받으면 등록, `{"ok":false,"reason":"already_used"|"invalid"}` 면 사유를 보여 줍니다.
+    → **1코드 = 1기기** 제한은 서버가 코드별 사용 기기를 기억해야 실제로 강제됩니다.
+  - 서버가 아직 `/api/redeem-code` 를 지원하지 않거나 꺼져 있으면, 기본 코드 `ZERO-VIP` · `SINKINGDOM-PRO`
+    에 한해 기기에만 등록하고 화면에 "서버 미연결 · 기기에만 등록" 이라고 표시합니다.
+- 무료 코드 목록은 `TrialManager.LOCAL_CODES` 에서, PRO 전용 기능 검사는 `TrialManager.isPro()` 에서 바꿉니다.
 
 ## 설치 (갤럭시)
 
@@ -43,8 +56,16 @@
 
 ## 빌드
 
-GitHub Actions 가 `main` 브랜치 push 마다 debug APK 를 만들어
-Artifact 와 Release `v0.1-test` 에 올립니다. 로컬에서 빌드하려면 JDK 17 + Android SDK 34:
+**지금 받을 수 있는 APK**: [Releases · v0.1-test](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-debug.apk)
+
+GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
+`.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
+
+```bash
+mkdir -p .github/workflows
+cp ci/build-apk.yml .github/workflows/build-apk.yml
+git add .github/workflows/build-apk.yml && git commit -m "CI: APK 빌드" && git push
+```
 
 ```bash
 gradle :app:assembleDebug

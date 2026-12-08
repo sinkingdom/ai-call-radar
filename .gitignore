@@ -12,6 +12,3 @@ app/build/
 
 # local junk
 ?/
-
-# CI workflow: GitHub App 권한(workflows) 없어 로컬 보관. 권한 허용 후 git add -f
-.github/workflows/
