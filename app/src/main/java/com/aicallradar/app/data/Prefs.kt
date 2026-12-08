@@ -20,8 +20,8 @@ object Prefs {
     fun ensureDeviceId(c: Context): String {
         val s = sp(c)
         val existing = s.getString("device_id", null)
-        if (!existing.isNullOrBlank() && existing.startsWith("aid-")) return existing
-        // 코드 1회용(1대 기기) 확인에 쓰는 기기 식별자. 앱 서명키 단위로 고정된다.
+        if (!existing.isNullOrBlank()) return existing
+        // 지인 코드 1회용(1대 기기) 확인용. 안드로이드 ID(앱 서명키 단위로 고정)를 그대로 쓴다.
         val androidId = try {
             android.provider.Settings.Secure.getString(
                 c.contentResolver,
@@ -31,10 +31,9 @@ object Prefs {
             null
         }
         val id = if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
-            "aid-" + androidId
+            androidId
         } else {
-            val fallback = existing ?: ("dev-" + UUID.randomUUID().toString().replace("-", "").take(12))
-            fallback
+            "dev-" + UUID.randomUUID().toString().replace("-", "").take(12)
         }
         s.edit().putString("device_id", id).apply()
         return id

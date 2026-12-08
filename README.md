@@ -26,7 +26,7 @@
 - 앱을 처음 열면 `trial_start_at` 이 기기에 기록되고, 그때부터 **7일간 PRO 기능**(실시간 순위·플로팅 바·500m 빈 스팟 알림)이 열립니다.
   배지가 `PRO 무료 체험 D-7` → `D-1` 로 줄고, 8일째부터 자동으로 `BASIC (무료)` 로 바뀝니다.
 - 사장님이 지인에게 주는 **무료 코드**를 넣으면 기간 제한 없이 `PRO (지인 무료)` 가 됩니다.
-  - 앱은 `POST {서버}/api/redeem-code` 로 `{"code":"...","device_id":"aid-<ANDROID_ID>"}` 를 보내고
+  - 앱은 `POST {서버}/api/redeem-code` 로 `{"code":"...","device_id":"<ANDROID_ID>"}` 를 보내고
     `{"ok":true}` 를 받으면 등록, `{"ok":false,"reason":"already_used"|"invalid"}` 면 사유를 보여 줍니다.
     → **1코드 = 1기기** 제한은 서버가 코드별 사용 기기를 기억해야 실제로 강제됩니다.
   - 서버가 아직 `/api/redeem-code` 를 지원하지 않거나 꺼져 있으면, 기본 코드 `ZERO-VIP` · `SINKINGDOM-PRO`
