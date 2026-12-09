@@ -70,13 +70,12 @@ class CallsPanel(private val activity: Activity) {
         tvEmpty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
 
         var lastDay = ""
+        val perDay = all.groupingBy { dayFmt.format(Date(it.receivedAt)) }.eachCount()
         for (record in all) {
             val day = dayFmt.format(Date(record.receivedAt))
             if (day != lastDay) {
                 lastDay = day
-                list.addView(dayHeader(record.receivedAt, all.count {
-                    dayFmt.format(Date(it.receivedAt)) == day
-                }))
+                list.addView(dayHeader(record.receivedAt, perDay[day] ?: 0))
             }
             list.addView(callRow(record))
         }
@@ -85,10 +84,11 @@ class CallsPanel(private val activity: Activity) {
     // ------------------------------------------------------------------ rows
 
     private fun dayHeader(at: Long, count: Int): TextView {
-        val label = if (ShiftClock.shiftDate(at) == ShiftClock.shiftDate(System.currentTimeMillis())) {
-            "오늘 (" + ShiftClock.label(ShiftClock.shiftDate(at)) + ")"
-        } else {
-            dayFmt.format(Date(at)) + " · " + ShiftClock.label(ShiftClock.shiftDate(at))
+        val now = System.currentTimeMillis()
+        val label = when (dayFmt.format(Date(at))) {
+            dayFmt.format(Date(now)) -> "오늘"
+            dayFmt.format(Date(now - 24L * 60L * 60L * 1000L)) -> "어제"
+            else -> dayFmt.format(Date(at))
         }
         return TextView(ctx).apply {
             text = label + " · " + count + "건"
