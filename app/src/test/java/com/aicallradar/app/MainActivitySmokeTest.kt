@@ -33,6 +33,9 @@ class MainActivitySmokeTest {
     private fun launch(): Activity =
         Robolectric.buildActivity(MainActivity::class.java).setup().get()
 
+    private fun launchSettings(): Activity =
+        Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+
     private fun text(activity: Activity, id: Int): String =
         (activity.findViewById<TextView>(id).text ?: "").toString()
 
@@ -41,7 +44,8 @@ class MainActivitySmokeTest {
         val activity = launch()
         assertNotNull(activity.findViewById<TextView>(R.id.tvTier))
         assertEquals("PRO 무료 체험 D-7", text(activity, R.id.tvTier))
-        assertTrue(text(activity, R.id.tvTierLine).contains("7일 남음"))
+        val settings = launchSettings()
+        assertTrue(text(settings, R.id.tvTierLine).contains("7일 남음"))
     }
 
     @Test
@@ -70,7 +74,8 @@ class MainActivitySmokeTest {
             .commit()
         val activity = launch()
         assertEquals("PRO (지인 무료)", text(activity, R.id.tvTier))
-        assertTrue(text(activity, R.id.tvTierDesc).contains("ZERO-VIP"))
+        val settings = launchSettings()
+        assertTrue(text(settings, R.id.tvTierDesc).contains("ZERO-VIP"))
     }
 
     @Test
@@ -78,8 +83,42 @@ class MainActivitySmokeTest {
         prefs().edit().putLong("trial_start_at", System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L).commit()
         val activity = launch()
         assertEquals("BASIC (무료)", text(activity, R.id.tvTier))
-        // 코드 등록 UI 가 살아 있는지
-        assertNotNull(activity.findViewById<TextView>(R.id.btnVip))
+        // 코드 등록 UI 는 ⚙️ 설정 화면에 살아 있어야 한다
+        assertNotNull(launchSettings().findViewById<TextView>(R.id.btnVip))
+    }
+
+    // ------------------------------------------------------------- 첫 화면 = 지도
+
+    @Test
+    fun firstScreenIsTheLiveMapWithBottomTabs() {
+        val activity = launch()
+        assertNotNull(activity.findViewById<View>(R.id.webView))
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.pageRadar).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tabRadar).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tabLog).visibility)
+        assertNotNull(activity.findViewById<View>(R.id.btnSettings))
+        assertNotNull(activity.findViewById<View>(R.id.tvTodayNet))
+        assertNotNull(activity.findViewById<View>(R.id.tvWatchStatus))
+    }
+
+    @Test
+    fun settingsScreenKeepsOnlyTheThingsADriverTurnsOn() {
+        val settings = launchSettings()
+        // 필수 권한 4종 · 플로팅 바 · PRO 코드만 남는다
+        assertNotNull(settings.findViewById<View>(R.id.btnA11y))
+        assertNotNull(settings.findViewById<View>(R.id.btnLoc))
+        assertNotNull(settings.findViewById<View>(R.id.btnOverlay))
+        assertNotNull(settings.findViewById<View>(R.id.btnNoti))
+        assertNotNull(settings.findViewById<View>(R.id.swFloat))
+        assertNotNull(settings.findViewById<View>(R.id.btnVip))
+    }
+
+    @Test
+    fun serverPackageAndDeviceIdFieldsAreGone() {
+        val settings = launchSettings()
+        for (id in listOf("etServer", "etPackages", "tvDeviceId", "btnSaveServer", "btnSavePackages")) {
+            assertEquals(0, settings.resources.getIdentifier(id, "id", settings.packageName))
+        }
     }
 
     // ------------------------------------------------------------- 운행일지

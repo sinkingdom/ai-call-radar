@@ -1,101 +1,89 @@
 package com.aicallradar.app
 
-import android.Manifest
 import android.app.Activity
-import android.app.NotificationManager
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.Switch
+import android.webkit.GeolocationPermissions
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.TextView
-import android.widget.Toast
-import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
-import com.aicallradar.app.data.CallRecord
-import com.aicallradar.app.data.CallType
-import com.aicallradar.app.data.CallTypeSpans
-import com.aicallradar.app.data.PingClient
+import com.aicallradar.app.data.DashboardUrl
+import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.RideTotals
+import com.aicallradar.app.data.ShiftClock
 import com.aicallradar.app.data.TrialManager
 import com.aicallradar.app.data.ZoneCatalog
 import com.aicallradar.app.data.ZoneLocator
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
+/**
+ * AI 콜레이더 첫 화면 — 앱을 열면 바로 실시간 레이더 지도가 뜬다.
+ *
+ * 위에서부터: 헤더(AI 콜레이더 · PRO 뱃지 · ⚙️) → 권한 안내 배너(꺼졌을 때만)
+ * → 오늘 순수익·실시간 감시 상태 요약 바 → 지도(WebView) 또는 운행일지 → 하단 레이더/운행일지 바.
+ *
+ * 설정 항목(권한·플로팅 바·PRO 코드)은 [SettingsActivity] 로 모두 옮겼다.
+ */
 class MainActivity : Activity() {
 
-    private lateinit var stA11y: TextView
-    private lateinit var btnA11y: TextView
-    private lateinit var stLoc: TextView
-    private lateinit var btnLoc: TextView
-    private lateinit var stOverlay: TextView
-    private lateinit var btnOverlay: TextView
-    private lateinit var stNoti: TextView
-    private lateinit var btnNoti: TextView
+    private lateinit var tvTier: TextView
+    private lateinit var permBanner: View
+    private lateinit var tvPermBanner: TextView
 
+    private lateinit var tvWatchStatus: TextView
     private lateinit var tvZoneName: TextView
     private lateinit var tvZoneDesc: TextView
+    private lateinit var tvTodayNet: TextView
     private lateinit var tvToday: TextView
-    private lateinit var tvRankNum: TextView
-    private lateinit var tvStatsApp: TextView
-    private lateinit var tvStatsType: TextView
 
-    private lateinit var appChips: LinearLayout
-    private lateinit var typeChips: FlowLayout
-    private lateinit var zoneList: LinearLayout
-    private lateinit var callList: LinearLayout
-    private lateinit var tvEmpty: TextView
-
-    private lateinit var swFloat: Switch
-    private lateinit var etServer: EditText
-    private lateinit var btnSaveServer: TextView
-    private lateinit var etPackages: EditText
-    private lateinit var btnSavePackages: TextView
-    private lateinit var tvDeviceId: TextView
-    private lateinit var tvPingStatus: TextView
-    private lateinit var btnWeb: TextView
-
-    private lateinit var tvTier: TextView
-    private lateinit var tvTierLine: TextView
-    private lateinit var tvTierDesc: TextView
-    private lateinit var etVip: EditText
-    private lateinit var btnVip: TextView
-
+    private lateinit var pageRadar: View
+    private lateinit var pageLog: View
     private lateinit var tabRadar: TextView
     private lateinit var tabLog: TextView
-    private lateinit var pageRadar: LinearLayout
-    private lateinit var pageLog: LinearLayout
+
+    private lateinit var web: WebView
+    private lateinit var tvMapLoading: TextView
+    private lateinit var mapError: View
+    private lateinit var tvMapError: TextView
+
     private lateinit var logbook: LogbookPanel
     private var logTabSelected = false
 
+    private var pageReady = false
+    private var mapFailed = false
+    private var pushedLat = Double.NaN
+    private var pushedLng = Double.NaN
+    private var locationWatcher: (() -> Unit)? = null
+
     private val handler = Handler(Looper.getMainLooper())
     private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
-    private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
 
     private val tick = object : Runnable {
         override fun run() {
             if (logTabSelected) {
                 logbook.refreshAll()
             } else {
-                renderChecklist()
-                renderTier()
-                renderStats()
+                renderHeader()
+                renderSummary()
             }
-            tvPingStatus.text = "서버 전송: " + PingClient.lastStatus
-            handler.postDelayed(this, 4000L)
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private val mapTimeout = Runnable {
+        if (!pageReady && !isFinishing) {
+            showMapError("응답이 늦어요. 네트워크를 확인하고 다시 시도해 주세요")
         }
     }
 
@@ -106,99 +94,108 @@ class MainActivity : Activity() {
         Prefs.ensureDeviceId(this)
 
         bindViews()
-        setupChecklist()
-        setupSettings()
-        setupTier()
+        setupHeader()
         setupTabs()
+        setupMap()
 
-        renderChips()
-        renderChecklist()
-        renderTier()
-        renderStats()
+        renderHeader()
+        renderSummary()
+        updatePermissionBanner()
 
-        // 위치가 새로 들어오면 스팟 거리·내 구역을 바로 다시 그린다.
+        // 위치가 새로 들어오면 요약 바와 지도 마커를 바로 다시 그린다.
         val watcher: () -> Unit = {
-            renderChecklist()
-            renderStats()
+            renderSummary()
+            pushLocation(force = false)
         }
         locationWatcher = watcher
         ZoneLocator.addWatcher(watcher)
     }
 
-    private var locationWatcher: (() -> Unit)? = null
-
     override fun onResume() {
         super.onResume()
         // 화면을 보는 동안 GPS·NETWORK 로 최신 좌표를 주기적으로 받는다(8초 간격).
         ZoneLocator.startVisible(this)
-        renderChips()
-        renderChecklist()
-        renderTier()
-        renderStats()
+        renderHeader()
+        renderSummary()
+        updatePermissionBanner()
         logbook.refreshAll(force = true)
         handler.removeCallbacks(tick)
         handler.post(tick)
+        try {
+            web.onResume()
+        } catch (_: Exception) {
+        }
+        if (mapFailed) loadMap()
+        pushLocation(force = true)
         // 앱을 보고 있는 동안에도 내 주변 콜 알림이 돌게 한다(PRO · 알림 켜짐일 때만).
         if (Prefs.pushEnabled(this)) NearbyPoller.ensureStarted(this)
     }
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(mapTimeout)
         ZoneLocator.stopVisible()
+        try {
+            web.onPause()
+        } catch (_: Exception) {
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
         locationWatcher?.let { ZoneLocator.removeWatcher(it) }
         locationWatcher = null
+        handler.removeCallbacks(mapTimeout)
+        try {
+            web.destroy()
+        } catch (_: Exception) {
+        }
         super.onDestroy()
+    }
+
+    override fun onBackPressed() {
+        if (logTabSelected) {
+            selectTab(log = false)
+            return
+        }
+        super.onBackPressed()
     }
 
     // ---------------------------------------------------------------- bind
 
     private fun bindViews() {
-        stA11y = findViewById(R.id.stA11y)
-        btnA11y = findViewById(R.id.btnA11y)
-        stLoc = findViewById(R.id.stLoc)
-        btnLoc = findViewById(R.id.btnLoc)
-        stOverlay = findViewById(R.id.stOverlay)
-        btnOverlay = findViewById(R.id.btnOverlay)
-        stNoti = findViewById(R.id.stNoti)
-        btnNoti = findViewById(R.id.btnNoti)
+        tvTier = findViewById(R.id.tvTier)
+        permBanner = findViewById(R.id.permBanner)
+        tvPermBanner = findViewById(R.id.tvPermBanner)
 
+        tvWatchStatus = findViewById(R.id.tvWatchStatus)
         tvZoneName = findViewById(R.id.tvZoneName)
         tvZoneDesc = findViewById(R.id.tvZoneDesc)
+        tvTodayNet = findViewById(R.id.tvTodayNet)
         tvToday = findViewById(R.id.tvToday)
-        tvRankNum = findViewById(R.id.tvRankNum)
-        tvStatsApp = findViewById(R.id.tvStatsApp)
-        tvStatsType = findViewById(R.id.tvStatsType)
 
-        appChips = findViewById(R.id.appChips)
-        typeChips = findViewById(R.id.typeChips)
-        typeChips.rowGap = dp(6)
-        zoneList = findViewById(R.id.zoneList)
-        callList = findViewById(R.id.callList)
-        tvEmpty = findViewById(R.id.tvEmpty)
-
-        swFloat = findViewById(R.id.swFloat)
-        etServer = findViewById(R.id.etServer)
-        btnSaveServer = findViewById(R.id.btnSaveServer)
-        etPackages = findViewById(R.id.etPackages)
-        btnSavePackages = findViewById(R.id.btnSavePackages)
-        tvDeviceId = findViewById(R.id.tvDeviceId)
-        tvPingStatus = findViewById(R.id.tvPingStatus)
-        btnWeb = findViewById(R.id.btnWeb)
-
-        tvTier = findViewById(R.id.tvTier)
-        tvTierLine = findViewById(R.id.tvTierLine)
-        tvTierDesc = findViewById(R.id.tvTierDesc)
-        etVip = findViewById(R.id.etVip)
-        btnVip = findViewById(R.id.btnVip)
-
-        tabRadar = findViewById(R.id.tabRadar)
-        tabLog = findViewById(R.id.tabLog)
         pageRadar = findViewById(R.id.pageRadar)
         pageLog = findViewById(R.id.pageLog)
+        tabRadar = findViewById(R.id.tabRadar)
+        tabLog = findViewById(R.id.tabLog)
+
+        web = findViewById(R.id.webView)
+        tvMapLoading = findViewById(R.id.tvMapLoading)
+        mapError = findViewById(R.id.mapError)
+        tvMapError = findViewById(R.id.tvMapError)
+        findViewById<TextView>(R.id.btnMapRetry).setOnClickListener { loadMap() }
+    }
+
+    private fun setupHeader() {
+        val openSettings = View.OnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        findViewById<View>(R.id.btnSettings).setOnClickListener(openSettings)
+        permBanner.setOnClickListener(openSettings)
+        // PRO 뱃지를 눌러도 설정(이용권 상태)으로 간다.
+        tvTier.setOnClickListener(openSettings)
+        // 오늘 순수익을 누르면 운행일지로 바로 넘어간다.
+        findViewById<View>(R.id.hudToday).setOnClickListener { selectTab(log = true) }
     }
 
     // ----------------------------------------------------------- tabs
@@ -220,256 +217,94 @@ class MainActivity : Activity() {
         if (log) {
             logbook.refreshAll(force = true)
         } else {
-            renderChecklist()
-            renderStats()
+            renderSummary()
+            pushLocation(force = true)
         }
     }
 
     private fun styleTab(tab: TextView, on: Boolean) {
         tab.setTextColor(getColor(if (on) R.color.accent else R.color.muted))
-        tab.background = getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_card)
+        tab.background = if (on) getDrawable(R.drawable.bg_chip_on) else null
     }
 
-    // ---------------------------------------------------------- checklist
+    // --------------------------------------------------------------- header
 
-    private fun setupChecklist() {
-        btnA11y.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } catch (e: Exception) {
-                toast("접근성 설정을 열 수 없습니다")
-            }
+    private fun renderHeader() {
+        val status = TrialManager.status(this)
+        tvTier.text = status.badge
+        val colorRes = when (status.tier) {
+            TrialManager.Tier.VIP -> R.color.accent
+            TrialManager.Tier.TRIAL -> R.color.good
+            TrialManager.Tier.BASIC -> R.color.muted
         }
-        btnLoc.setOnClickListener {
-            requestPermissions(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
-                REQ_LOCATION
-            )
-        }
-        btnOverlay.setOnClickListener { openOverlaySettings() }
-        btnNoti.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATION)
-            } else {
-                openNotificationSettings()
-            }
+        tvTier.setTextColor(getColor(colorRes))
+        tvTier.background = getDrawable(if (status.isPro) R.drawable.bg_pill_good else R.drawable.bg_chip_off)
+    }
+
+    private fun updatePermissionBanner() {
+        val missing = AppPermissions.missingLabels(this)
+        if (missing.isEmpty()) {
+            permBanner.visibility = View.GONE
+        } else {
+            permBanner.visibility = View.VISIBLE
+            tvPermBanner.text = "권한 설정이 필요해요 (" + missing.joinToString("·") + ") · 켜기 →"
         }
     }
 
-    private fun openOverlaySettings() {
-        try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + packageName)
-                )
-            )
-        } catch (e: Exception) {
-            toast("설정 화면을 열 수 없습니다")
-        }
-    }
+    // -------------------------------------------------------------- summary
 
-    private fun openNotificationSettings() {
-        try {
-            startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            )
-        } catch (e: Exception) {
-            toast("알림 설정을 열 수 없습니다")
-        }
-    }
-
-    private fun isAccessibilityOn(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        return enabled.contains(packageName) && enabled.contains("CallAccessibilityService")
-    }
-
-    private fun hasLocation(): Boolean =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-    private fun hasOverlay(): Boolean = Settings.canDrawOverlays(this)
-
-    private fun hasNotification(): Boolean {
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        return nm.areNotificationsEnabled()
-    }
-
-    private fun renderChecklist() {
-        setStatus(stA11y, isAccessibilityOn(), "켜짐", "꺼짐")
-        setStatus(stLoc, hasLocation(), "허용", "꺼짐")
-        setStatus(stOverlay, hasOverlay(), "허용", "꺼짐")
-        setStatus(stNoti, hasNotification(), "허용", "꺼짐")
-    }
-
-    private fun setStatus(view: TextView, on: Boolean, onText: String, offText: String) {
-        view.text = if (on) onText else offText
-        view.setTextColor(getColor(if (on) R.color.good else R.color.hot))
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_LOCATION) {
-            // 방금 허용했으면 그 자리에서 최신 좌표를 요청한다.
-            ZoneLocator.startVisible(this)
-        }
-        renderChecklist()
-        renderStats()
-    }
-
-    // -------------------------------------------------------------- chips
-
-    private fun renderChips() {
-        val apps = Prefs.enabledApps(this)
-        appChips.removeAllViews()
-        for (app in CallApp.values()) {
-            val chip = makeChip(app.label, apps.contains(app.id))
-            chip.setOnClickListener {
-                val current = HashSet(Prefs.enabledApps(this))
-                if (current.contains(app.id)) {
-                    if (current.size <= 1) {
-                        toast("콜 앱은 최소 1개는 켜 두어야 합니다")
-                        return@setOnClickListener
-                    }
-                    current.remove(app.id)
-                } else {
-                    current.add(app.id)
-                }
-                Prefs.setEnabledApps(this, current)
-                renderChips()
-                renderStats()
-            }
-            appChips.addView(chip, chipParams())
-        }
-
-        val types = Prefs.kakaoTypes(this)
-        typeChips.removeAllViews()
-        for (type in CallType.order) {
-            val chip = makeChip(type.label, types.contains(type.id))
-            chip.setOnClickListener {
-                val current = HashSet(Prefs.kakaoTypes(this))
-                if (current.contains(type.id)) {
-                    if (current.size <= 1) {
-                        toast("콜 종류는 최소 1개는 켜 두어야 합니다")
-                        return@setOnClickListener
-                    }
-                    current.remove(type.id)
-                } else {
-                    current.add(type.id)
-                }
-                Prefs.setKakaoTypes(this, current)
-                renderChips()
-                renderStats()
-            }
-            typeChips.addView(chip, chipParams())
-        }
-    }
-
-    private fun makeChip(label: String, on: Boolean): TextView {
-        val chip = TextView(this)
-        chip.text = label
-        chip.textSize = 12f
-        chip.gravity = Gravity.CENTER
-        chip.setPadding(dp(12), dp(7), dp(12), dp(7))
-        chip.setTextColor(getColor(if (on) R.color.accent else R.color.muted))
-        chip.background = getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
-        chip.isClickable = true
-        return chip
-    }
-
-    private fun chipParams(): LinearLayout.LayoutParams {
-        val p = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        p.marginEnd = dp(6)
-        return p
-    }
-
-    // -------------------------------------------------------------- stats
-
-    private fun isVisible(r: CallRecord): Boolean {
-        if (!Prefs.enabledApps(this).contains(r.app)) return false
-        if (r.app == CallApp.KAKAO.id && !Prefs.kakaoTypes(this).contains(r.type)) return false
-        return true
-    }
-
-    private fun renderStats() {
+    private fun renderSummary() {
         val now = System.currentTimeMillis()
-        val todayStart = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
 
-        val all = CallLogStore.recent(this, 600)
-        val today = all.filter { it.receivedAt >= todayStart && isVisible(it) }
-        val last15 = today.count { now - it.receivedAt <= 15L * 60L * 1000L }
-        val last30 = today.filter { now - it.receivedAt <= 30L * 60L * 1000L }
-        val avg = if (today.isEmpty()) 0 else today.sumOf { it.netFare } / today.size
+        renderWatchStatus()
+        renderZoneLine(now)
 
-        tvToday.text = "오늘 수신 콜 " + today.size + "건 · 평균 실수령 " + won(avg)
-        tvRankNum.text = last15.toString() + "건"
-
-        val byApp = StringBuilder("앱별")
-        for (app in CallApp.values()) {
-            val count = today.count { it.app == app.id }
-            byApp.append(" · ").append(app.label).append(" ").append(count)
+        val today = ShiftClock.shiftDate(now)
+        val totals = RideTotals.of(DrivingLogRepository.byShift(this, today))
+        tvTodayNet.text = "오늘 순수익 " + won(totals.net)
+        tvToday.text = if (totals.count > 0) {
+            "콜 " + totals.count + "건 · 평균 " + won(totals.net / totals.count)
+        } else {
+            "콜 0건"
         }
-        tvStatsApp.text = byApp.toString()
-
-        val byType = StringBuilder("카카오T 종류")
-        for (type in CallType.order) {
-            val label = when (type) {
-                CallType.PARTNER -> "제휴"
-                CallType.LOW -> "저단가"
-                CallType.NORMAL -> "일반"
-                CallType.REC -> "추천가"
-                CallType.VIP -> "프리미엄"
-                CallType.HOME -> "귀가"
-            }
-            val count = today.count { it.type == type.id }
-            byType.append(" · ").append(label).append(" ").append(count)
-        }
-        tvStatsType.text = byType.toString()
-
-        renderZoneHero(last30, last15)
-        renderZoneList(last30)
-        renderCalls(all.filter { isVisible(it) })
     }
 
-    private fun renderZoneHero(last30: List<CallRecord>, last15: Int) {
+    /** 지금 감시가 실제로 돌고 있는지 — 꺼진 것이 있으면 그 이유를 먼저 보여 준다. */
+    private fun renderWatchStatus() {
+        val a11y = AppPermissions.accessibility(this)
+        val hasLoc = AppPermissions.location(this)
+        val gpsOn = ZoneLocator.isLocationEnabled(this)
+        val (text, color) = when {
+            !a11y && !hasLoc -> "● 접근성·위치 권한이 꺼져 있어요" to R.color.warn
+            !a11y -> "● 접근성 서비스가 꺼져 있어요" to R.color.warn
+            !hasLoc -> "● 위치 권한이 꺼져 있어요" to R.color.warn
+            !gpsOn -> "● 휴대폰 위치(GPS)가 꺼져 있어요" to R.color.warn
+            else -> "● 실시간 감시 중" to R.color.accent
+        }
+        tvWatchStatus.text = text
+        tvWatchStatus.setTextColor(getColor(color))
+    }
+
+    private fun renderZoneLine(now: Long) {
+        val last15 = CallLogStore.recent(this, 200)
+            .count { now - it.receivedAt <= 15L * 60L * 1000L }
+
         val loc = ZoneLocator.lastLocation(this)
         val nearest = loc?.let { ZoneCatalog.nearest(it.first, it.second) }
         val zone = nearest?.takeIf { it.second <= 3000.0 }?.first
-        if (zone != null && loc != null) {
+        if (loc != null && zone != null) {
             val distance = ZoneCatalog.distanceMeters(loc.first, loc.second, zone)
-            val count = last30.count { it.zoneId == zone.id }
-            tvZoneName.text = zone.name
-            tvZoneDesc.text = fmtDistance(distance) + " · 최근 15분 " + last15 + "건 · 30분 " + count + "건" + freshnessSuffix()
+            tvZoneName.text = zone.name + " · " + fmtDistance(distance)
+            tvZoneDesc.text = "반경 500m · 15분 " + last15 + "건" + freshnessSuffix()
         } else if (nearest != null) {
-            tvZoneName.text = "강남 스팟 밖"
-            tvZoneDesc.text = "가장 가까운 " + nearest.first.name + " " + fmtDistance(nearest.second) +
-                " · 최근 15분 " + last15 + "건" + freshnessSuffix()
+            tvZoneName.text = "강남 스팟 밖 · " + nearest.first.name + " " + fmtDistance(nearest.second)
+            tvZoneDesc.text = "반경 500m · 15분 " + last15 + "건"
         } else {
             tvZoneName.text = "위치 확인 중"
             tvZoneDesc.text = when {
-                !hasLocation() -> "위치 권한을 허용하면 내 스팟이 표시됩니다"
-                !ZoneLocator.isLocationEnabled(this) -> "휴대폰 위치(GPS)가 꺼져 있습니다. 설정 → 위치에서 켜 주세요"
-                ZoneLocator.lastFixAt() > 0L -> "좌표를 받았지만 스팟 계산 전입니다. 잠시 후 다시 확인하세요"
-                else -> "GPS 좌표를 요청하는 중입니다. 5~10초만 기다려 주세요"
+                !AppPermissions.location(this) -> "위치를 허용하면 내 500m 레이더가 표시됩니다"
+                !ZoneLocator.isLocationEnabled(this) -> "휴대폰 위치(GPS)를 켜 주세요"
+                else -> "GPS 좌표를 받는 중입니다. 잠시만 기다려 주세요"
             }
         }
     }
@@ -486,155 +321,122 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderZoneList(last30: List<CallRecord>) {
-        zoneList.removeAllViews()
-        val loc = ZoneLocator.lastLocation(this)
-        val inflater = LayoutInflater.from(this)
-        val ordered = if (loc != null) {
-            ZoneCatalog.zones
-                .map { it to ZoneCatalog.distanceMeters(loc.first, loc.second, it) }
-                .sortedBy { it.second }
-        } else {
-            ZoneCatalog.zones.map { it to -1.0 }
-        }
-        for ((zone, distance) in ordered.take(4)) {
-            val row = inflater.inflate(R.layout.item_zone, zoneList, false)
-            row.findViewById<TextView>(R.id.zoneName).text = zone.name
-            val count = last30.count { it.zoneId == zone.id }
-            row.findViewById<TextView>(R.id.zoneDesc).text =
-                if (distance >= 0) fmtDistance(distance) + " · 30분 콜 " + count + "건"
-                else "위치 권한 필요"
-            val calls = row.findViewById<TextView>(R.id.zoneCalls)
-            calls.text = count.toString() + "건"
-            calls.setTextColor(getColor(if (count > 0) R.color.hot else R.color.muted))
-            zoneList.addView(row)
-        }
-    }
+    // ------------------------------------------------------------------ map
 
-    private fun renderCalls(records: List<CallRecord>) {
-        callList.removeAllViews()
-        val recent = records.take(8)
-        tvEmpty.visibility = if (recent.isEmpty()) View.VISIBLE else View.GONE
-        val inflater = LayoutInflater.from(this)
-        for (r in recent) {
-            val row = inflater.inflate(R.layout.item_call, callList, false)
-            val typeView = row.findViewById<TextView>(R.id.itemType)
-            typeView.text = CallTypeSpans.inAppLabel(r.type, r.typeLabel())
-            row.findViewById<TextView>(R.id.itemRoute).text =
-                (if (r.origin.isEmpty()) "출발지 ?" else r.origin) + " → " +
-                    (if (r.destination.isEmpty()) "도착지 ?" else r.destination)
-            var meta = timeFmt.format(Date(r.receivedAt)) + " · " + r.appLabel()
-            if (r.isCash) meta += " · 현금 -20%"
-            if (r.badges.isNotEmpty()) meta += " · " + r.badges.joinToString(" ")
-            row.findViewById<TextView>(R.id.itemMeta).text = meta
-            row.findViewById<TextView>(R.id.itemFare).text = won(r.netFare)
-            callList.addView(row)
-        }
-    }
-
-    // ------------------------------------------------------------ settings
-
-    private fun setupSettings() {
-        etServer.setText(Prefs.serverUrl(this))
-        etPackages.setText(Prefs.packagesRaw(this))
-        tvDeviceId.text = "익명 기기 ID: " + Prefs.ensureDeviceId(this)
-        tvPingStatus.text = "서버 전송: " + PingClient.lastStatus
-
-        btnSaveServer.setOnClickListener {
-            val value = etServer.text.toString().trim()
-            Prefs.setServerUrl(this, value)
-            toast(if (value.isEmpty()) "서버 주소를 비웠습니다 (로컬 저장만)" else "서버 주소를 저장했습니다")
+    private fun setupMap() {
+        web.setBackgroundColor(0xFF0B0F17.toInt())
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.cacheMode = WebSettings.LOAD_DEFAULT
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        // 페이지의 navigator.geolocation 도 받아 준다(내 위치에서 지도가 열리도록).
+        s.setGeolocationEnabled(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            s.safeBrowsingEnabled = true
         }
 
-        btnSavePackages.setOnClickListener {
-            val value = etPackages.text.toString().trim()
-            val normalized = if (value.isEmpty()) Prefs.DEFAULT_PACKAGES else value
-            Prefs.setPackagesRaw(this, normalized)
-            etPackages.setText(normalized)
-            toast("감시할 앱 패키지를 저장했습니다")
-        }
-
-        swFloat.isChecked = Prefs.floatEnabled(this) && hasOverlay() && TrialManager.isPro(this)
-        swFloat.setOnCheckedChangeListener { _, checked ->
-            if (checked && !TrialManager.isPro(this)) {
-                swFloat.isChecked = false
-                toast("플로팅 바는 PRO 기능입니다. 무료 체험 중이거나 지인 코드를 등록하면 쓸 수 있어요")
-                return@setOnCheckedChangeListener
-            }
-            if (checked && !hasOverlay()) {
-                swFloat.isChecked = false
-                toast("'다른 앱 위에 표시' 권한을 먼저 허용해 주세요")
-                openOverlaySettings()
-                return@setOnCheckedChangeListener
-            }
-            Prefs.setFloatEnabled(this, checked)
-            if (checked) {
-                FloatingBarService.start(this)
-            } else {
-                FloatingBarService.stop(this)
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: GeolocationPermissions.Callback?
+            ) {
+                callback?.invoke(origin, true, false)
             }
         }
 
-        btnWeb.setOnClickListener {
-            val base = Prefs.serverUrl(this).trim()
-            if (base.isEmpty()) {
-                toast("공유 서버 주소를 먼저 입력하세요")
-                return@setOnClickListener
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pageReady = true
+                mapFailed = false
+                handler.removeCallbacks(mapTimeout)
+                tvMapLoading.visibility = View.GONE
+                mapError.visibility = View.GONE
+                applyRadarHud()
+                pushLocation(force = true)
             }
-            startActivity(Intent(this, WebDashboardActivity::class.java))
-        }
-    }
 
-    // ---------------------------------------------------------------- PRO
-
-    private fun setupTier() {
-        renderTier()
-        btnVip.setOnClickListener {
-            val code = etVip.text.toString().trim()
-            if (code.isEmpty()) {
-                toast("코드를 입력해 주세요")
-                return@setOnClickListener
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request == null || request.isForMainFrame) {
+                    showMapError("네트워크 연결을 확인하고 다시 시도해 주세요")
+                }
             }
-            btnVip.isEnabled = false
-            btnVip.text = "확인 중…"
-            TrialManager.redeemAsync(this, code) { result ->
-                btnVip.isEnabled = true
-                btnVip.text = "코드 등록"
-                when (result) {
-                    is TrialManager.RedeemResult.Ok -> {
-                        etVip.setText("")
-                        toast(
-                            if (result.verifiedByServer) "PRO 지인 무료가 열렸습니다"
-                            else "PRO 지인 무료로 열렸습니다 (서버 미연결 · 기기에만 등록)"
-                        )
-                        renderTier()
-                        renderStats()
-                    }
 
-                    is TrialManager.RedeemResult.Failed -> toast(result.message)
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                if (request == null || request.isForMainFrame) {
+                    showMapError("레이더 서버가 응답하지 않아요 (HTTP " + (errorResponse?.statusCode ?: 0) + ")")
                 }
             }
         }
+
+        loadMap()
     }
 
-    private fun renderTier() {
-        val status = TrialManager.status(this)
-        tvTier.text = status.badge
-        tvTierLine.text = status.title
-        tvTierDesc.text = status.detail
-        val colorRes = when (status.tier) {
-            TrialManager.Tier.VIP -> R.color.accent
-            TrialManager.Tier.TRIAL -> R.color.good
-            TrialManager.Tier.BASIC -> R.color.muted
+    private fun loadMap() {
+        val base = Prefs.serverUrl(this).trim().trimEnd('/')
+        if (base.isEmpty()) {
+            showMapError("레이더 서버 주소가 설정되지 않았습니다")
+            return
         }
-        tvTier.setTextColor(getColor(colorRes))
-        tvTierLine.setTextColor(getColor(colorRes))
-        tvTier.background = getDrawable(if (status.isPro) R.drawable.bg_pill_good else R.drawable.bg_chip_off)
+        pageReady = false
+        mapFailed = false
+        mapError.visibility = View.GONE
+        tvMapLoading.visibility = View.VISIBLE
+        handler.removeCallbacks(mapTimeout)
+        handler.postDelayed(mapTimeout, MAP_TIMEOUT_MS)
+
+        // 앱이 이미 알고 있는 좌표를 붙여 연다(캐시 좌표라도 없으면 지도는 기본 강남 중심으로 뜬다).
+        val loc = ZoneLocator.lastLocation(this)
+        web.loadUrl(DashboardUrl.build(base, loc?.first, loc?.second))
+    }
+
+    private fun showMapError(message: String) {
+        mapFailed = true
+        pageReady = false
+        tvMapLoading.visibility = View.GONE
+        tvMapError.text = message
+        mapError.visibility = View.VISIBLE
+    }
+
+    /**
+     * 앱 안에서 여는 지도는 '레이더 HUD' 화면이라 웹 페이지의 자체 헤더·탭·콜 앱 칩은 감춘다.
+     * 콜 앱 선택은 카카오T 하나로 고정한다(티맵·로지·콜마너 항목은 화면에서 뺀다).
+     */
+    private fun applyRadarHud() {
+        try {
+            web.evaluateJavascript(RADAR_HUD_JS, null)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 현재 좌표를 페이지의 `aicallSetMyLocation(lat, lng)` 로 넘긴다. */
+    private fun pushLocation(force: Boolean) {
+        if (!pageReady) return
+        val loc = ZoneLocator.lastLocation(this) ?: return
+        if (!force && !pushedLat.isNaN() && !pushedLng.isNaN()) {
+            val moved = Math.abs(loc.first - pushedLat) + Math.abs(loc.second - pushedLng)
+            if (moved < 0.00005) return // 5m 미만 변화는 다시 그리지 않는다
+        }
+        pushedLat = loc.first
+        pushedLng = loc.second
+        val js = "window.aicallSetMyLocation&&window.aicallSetMyLocation(" +
+            loc.first + "," + loc.second + ");"
+        try {
+            web.evaluateJavascript(js, null)
+        } catch (_: Exception) {
+        }
     }
 
     // ------------------------------------------------------------- helpers
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun won(value: Int): String = wonFmt.format(value) + "원"
 
@@ -642,12 +444,25 @@ class MainActivity : Activity() {
         if (meters < 1000) meters.toInt().toString() + "m"
         else String.format(Locale.KOREA, "%.1fkm", meters / 1000)
 
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
-
     companion object {
-        private const val REQ_LOCATION = 10
-        private const val REQ_NOTIFICATION = 11
+        private const val TICK_MS = 4000L
+        private const val MAP_TIMEOUT_MS = 12_000L
+
+        /** 앱 안 지도에서는 페이지의 자체 헤더·탭·콜 앱 칩을 감추고 카카오T만 남긴다. */
+        private const val RADAR_HUD_JS = """
+(function(){
+  try {
+    if (!document.getElementById('aicallHudStyle')) {
+      var st = document.createElement('style');
+      st.id = 'aicallHudStyle';
+      st.textContent = 'header,.tabs,.app-bar{display:none!important}.wrap{padding-top:6px!important}';
+      document.head.appendChild(st);
+    }
+    try { localStorage.setItem('aicall_apps', '["kakao"]'); } catch (e) {}
+    if (typeof selectedApps !== 'undefined') { selectedApps = ['kakao']; }
+    if (typeof render === 'function') { render(); }
+  } catch (e) {}
+})();
+"""
     }
 }

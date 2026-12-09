@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 콜레이더 HUD 요약 바 — 다크 네이비 위에 시안 테두리를 얇게 얹는다. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:endColor="#131A26"
+        android:startColor="#0F2233" />
+    <stroke
+        android:width="1dp"
+        android:color="#5538BDF8" />
+    <corners android:radius="16dp" />
+</shape>

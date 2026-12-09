@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 남긴다.
+  필수 권한 4종 · 플로팅 바 ON/OFF · PRO 코드 입력. (서버 주소·패키지·기기 ID 는 앱이 알아서 쓴다)
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingTop="14dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/btnBack"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center"
+            android:text="←"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="설정"
+            android:textColor="@color/text"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvTierBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_pill_good"
+            android:paddingLeft="9dp"
+            android:paddingTop="4dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="4dp"
+            android:text="PRO 무료 체험 D-7"
+            android:textColor="@color/good"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="4dp"
+            android:paddingRight="16dp"
+            android:paddingBottom="26dp">
+
+            <!-- ============== 레이더 권한 4종 ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="레이더 권한" />
+
+                <TextView
+                    style="@style/RowDesc"
+                    android:layout_marginBottom="2dp"
+                    android:text="아래 4가지를 켜야 콜 감지·지도·알림이 모두 동작합니다." />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="1. 접근성 서비스" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="기사 앱 화면의 콜 정보를 읽는 단계" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/stA11y"
+                        style="@style/StatusText"
+                        android:text="꺼짐" />
+
+                    <TextView
+                        android:id="@+id/btnA11y"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="설정" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="2. 위치 권한" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="내 반경 500m 스팟·지도 중심 계산에 사용" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/stLoc"
+                        style="@style/StatusText"
+                        android:text="꺼짐" />
+
+                    <TextView
+                        android:id="@+id/btnLoc"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="허용" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="3. 다른 앱 위에 표시" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="플로팅 바를 띄우는 권한" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/stOverlay"
+                        style="@style/StatusText"
+                        android:text="꺼짐" />
+
+                    <TextView
+                        android:id="@+id/btnOverlay"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="설정" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="4. 알림" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="콜 수신·공백 알림 표시" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/stNoti"
+                        style="@style/StatusText"
+                        android:text="꺼짐" />
+
+                    <TextView
+                        android:id="@+id/btnNoti"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="허용" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ============== 레이더 ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="레이더" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="플로팅 바" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="지도·기사 앱 위에 얇은 레이더 바를 띄웁니다" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swFloat"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ============== PRO 이용권 ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="PRO 이용권" />
+
+                <TextView
+                    android:id="@+id/tvTierLine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="PRO 무료 체험 D-7"
+                    android:textColor="@color/good"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvTierDesc"
+                    style="@style/RowDesc"
+                    android:text="설치 후 7일 동안 PRO 기능을 무료로 씁니다" />
+
+                <TextView
+                    style="@style/RowTitle"
+                    android:layout_marginTop="12dp"
+                    android:text="지인 무료 코드" />
+
+                <TextView
+                    style="@style/RowDesc"
+                    android:text="사장님이 알려 준 코드를 넣으면 기간 제한 없이 PRO가 열립니다" />
+
+                <EditText
+                    android:id="@+id/etVip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="예: ZERO-VIP"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapCharacters"
+                    android:padding="10dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text"
+                    android:textColorHint="@color/muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/btnVip"
+                    style="@style/Chip"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_btn_ghost"
+                    android:text="코드 등록" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="PRO · 실시간 순위 · 플로팅 바 · 500m 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
+                    android:textColor="@color/muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="AI 콜레이더는 화면을 읽어 알려 주기만 합니다.\n콜 수락·자동 클릭·매크로 기능은 넣지 않았습니다."
+                android:textColor="@color/muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

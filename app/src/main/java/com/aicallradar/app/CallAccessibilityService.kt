@@ -90,7 +90,6 @@ class CallAccessibilityService : AccessibilityService() {
         }
 
         val app = appForPackage(pkg)
-        if (!Prefs.enabledApps(this).contains(app.id)) return
 
         if (parsed.fp == visibleFp) {
             // 같은 콜 카드가 아직 화면에 보인다 — 사라짐 시계만 갱신한다.
@@ -140,7 +139,7 @@ class CallAccessibilityService : AccessibilityService() {
             lng = loc?.second
         )
 
-        val wanted = app != CallApp.KAKAO || Prefs.kakaoTypes(this).contains(parsed.type.id)
+        val wanted = Prefs.kakaoTypes(this).contains(parsed.type.id)
         if (wanted && Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
         }
@@ -153,7 +152,6 @@ class CallAccessibilityService : AccessibilityService() {
     private fun maybeLogRide(texts: List<String>, pkg: String, now: Long) {
         if (!Prefs.logbookEnabled(this)) return
         val appId = RideParser.appForPackage(pkg)
-        if (!Prefs.enabledApps(this).contains(appId)) return
         val ride = try {
             RideParser.parse(texts, appId, now)
         } catch (t: Throwable) {

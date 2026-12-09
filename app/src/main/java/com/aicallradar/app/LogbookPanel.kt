@@ -174,7 +174,8 @@ class LogbookPanel(private val activity: Activity) {
 
     private fun renderApps(todays: List<RideEntry>) {
         appCompare.removeAllViews()
-        val totals: List<AppTotal> = AppTotal.of(todays)
+        // 지금은 카카오T 한 앱만 쓴다 — 티맵·로지·콜마너 줄은 화면에서 뺀다.
+        val totals: List<AppTotal> = AppTotal.of(todays).filter { it.app == CallApp.KAKAO.id }
         val max = totals.maxOfOrNull { it.net } ?: 0
         for (row in totals) {
             val line = LinearLayout(ctx).apply {
@@ -561,29 +562,14 @@ class LogbookPanel(private val activity: Activity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(6), dp(18), 0)
         }
-        var app = CallApp.KAKAO.id
+        val app = CallApp.KAKAO.id
         var payment = RidePayment.PREPAID
-
-        val appRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        box.addView(labelView("콜 앱"))
-        val appChips = ArrayList<TextView>()
-        for (a in CallApp.values()) {
-            val chip = dialogChip(a.label, a.id == app) { id ->
-                app = id
-                for (c in appChips) c.setTextColor(color(R.color.muted))
-                appChips.firstOrNull { it.text == CallApp.fromId(id).label }
-                    ?.setTextColor(color(R.color.accent))
-            }
-            appChips.add(chip)
-            appRow.addView(chip)
-        }
-        box.addView(appRow)
 
         val payRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         box.addView(labelView("결제"))
         val payChips = ArrayList<TextView>()
         for (p in listOf(RidePayment.PREPAID, RidePayment.CASH)) {
-            val chip = dialogChip(RidePayment.label(p), p == payment) { _ ->
+            val chip = dialogChip(RidePayment.label(p), p == payment) {
                 payment = p
                 for (c in payChips) c.setTextColor(color(R.color.muted))
                 payChips.firstOrNull { it.text == RidePayment.label(p) }?.setTextColor(color(R.color.accent))
@@ -670,7 +656,7 @@ class LogbookPanel(private val activity: Activity) {
         return input
     }
 
-    private fun dialogChip(label: String, selected: Boolean, onPick: (String) -> Unit): TextView =
+    private fun dialogChip(label: String, selected: Boolean, onPick: () -> Unit): TextView =
         TextView(ctx).apply {
             text = label
             textSize = 12f
@@ -684,15 +670,7 @@ class LogbookPanel(private val activity: Activity) {
             )
             p.marginEnd = dp(6)
             layoutParams = p
-            val id = when (label) {
-                CallApp.KAKAO.label -> CallApp.KAKAO.id
-                CallApp.TMAP.label -> CallApp.TMAP.id
-                CallApp.COLMA.label -> CallApp.COLMA.id
-                CallApp.LOGI.label -> CallApp.LOGI.id
-                "현금" -> RidePayment.CASH
-                else -> RidePayment.PREPAID
-            }
-            setOnClickListener { onPick(id) }
+            setOnClickListener { onPick() }
         }
 
     // --------------------------------------------------------------- helpers

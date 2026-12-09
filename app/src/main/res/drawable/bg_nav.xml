@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 하단 레이더/운행일지 전환 바 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0E1520" />
+    <stroke
+        android:width="1dp"
+        android:color="#1FFFFFFF" />
+    <corners android:radius="16dp" />
+</shape>
