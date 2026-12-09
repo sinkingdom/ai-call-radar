@@ -37,6 +37,8 @@ class SettingsActivity : Activity() {
     private lateinit var etVip: EditText
     private lateinit var btnVip: TextView
 
+    private var bindingSwitch = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -53,8 +55,11 @@ class SettingsActivity : Activity() {
         super.onResume()
         renderChecklist()
         renderTier()
+        // 화면에 다시 돌아올 때마다 스위치 리스너가 서비스를 또 띄우지 않게 값만 맞춘다.
+        bindingSwitch = true
         swFloat.isChecked = Prefs.floatEnabled(this) && AppPermissions.overlay(this) &&
             TrialManager.isPro(this)
+        bindingSwitch = false
     }
 
     private fun bindViews() {
@@ -114,6 +119,7 @@ class SettingsActivity : Activity() {
 
     private fun setupFloat() {
         swFloat.setOnCheckedChangeListener { _, checked ->
+            if (bindingSwitch) return@setOnCheckedChangeListener
             if (checked && !TrialManager.isPro(this)) {
                 swFloat.isChecked = false
                 toast("플로팅 바는 PRO 기능입니다. 무료 체험 중이거나 지인 코드를 등록하면 쓸 수 있어요")
