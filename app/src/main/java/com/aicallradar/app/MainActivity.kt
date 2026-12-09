@@ -461,6 +461,14 @@ class MainActivity : Activity() {
     try { localStorage.setItem('aicall_apps', '["kakao"]'); } catch (e) {}
     if (typeof selectedApps !== 'undefined') { selectedApps = ['kakao']; }
     if (typeof render === 'function') { render(); }
+    // 지도 화면의 안내 문구에 남은 티맵·로지·콜마너 언급도 감준다.
+    var nodes = document.querySelectorAll('.ai-alert div');
+    for (var i = 0; i < nodes.length; i++) {
+      var t = nodes[i].textContent || '';
+      if (t.length < 120 && (t.indexOf('로지') >= 0 || t.indexOf('콜마너') >= 0 || t.indexOf('티맵') >= 0)) {
+        nodes[i].style.display = 'none';
+      }
+    }
   } catch (e) {}
 })();
 """
