@@ -53,7 +53,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:text="수신 시간차 순위 · 실시간 레이더"
+                android:text="AI 콜 분석 · 실시간 레이더"
                 android:textColor="@color/muted"
                 android:textSize="10sp" />
         </LinearLayout>
