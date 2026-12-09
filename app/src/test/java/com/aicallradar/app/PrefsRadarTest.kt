@@ -92,6 +92,17 @@ class PrefsRadarTest {
         assertEquals(listOf("kakao", "tmap", "colma", "logi"), Prefs.enabledAppIds())
     }
 
+    // ------------------------------------------------------- 플로팅 바 동네
+
+    @Test
+    fun lastDongIsKeptForTheFloatingBar() {
+        assertEquals(null, Prefs.lastDong(ctx))
+        Prefs.setLastDong(ctx, "  역삼동 ")
+        assertEquals("역삼동", Prefs.lastDong(ctx))
+        Prefs.setLastDong(ctx, "")
+        assertEquals(null, Prefs.lastDong(ctx))
+    }
+
     // ------------------------------------------------------------ 받을 콜 등급
 
     /** v1.0.8 — 카카오T 여섯 등급이 모두 기본 허용이다(제휴·저단가·귀가지원 포함). */

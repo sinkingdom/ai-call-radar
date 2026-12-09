@@ -105,6 +105,18 @@ object Prefs {
         return kakaoTypes(c).contains(typeId)
     }
 
+    /**
+     * 마지막으로 찾아 둔 동네 이름 — 플로팅 바가 지오코딩을 아직 못 받았을 때
+     * `현위치` 대신 보여 준다(기기를 껐다 켜도 남는다).
+     */
+    fun lastDong(c: Context): String? = sp(c).getString("last_dong", null)
+
+    fun setLastDong(c: Context, value: String?) {
+        val v = value?.trim().orEmpty()
+        if (v.isEmpty()) sp(c).edit().remove("last_dong").apply()
+        else sp(c).edit().putString("last_dong", v).apply()
+    }
+
     fun floatEnabled(c: Context): Boolean = sp(c).getBoolean("float_enabled", false)
 
     fun setFloatEnabled(c: Context, value: Boolean) {

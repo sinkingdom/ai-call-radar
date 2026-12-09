@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,6 +16,8 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aicallradar.app.data.CallLogStore
+import com.aicallradar.app.data.DongGeocoder
+import com.aicallradar.app.data.FloatingBarText
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.TrialManager
 import com.aicallradar.app.data.ZoneLocator
@@ -108,8 +109,8 @@ class FloatingBarService : Service() {
         val labelView = TextView(this).apply {
             setTextColor(resources.getColor(R.color.text, theme))
             textSize = 12f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            // 동네·반경·앱별 건수·등급이 한 줄에 다 안 들어갈 때 앱이 잘려 나가지 않도록 두 줄까지 받는다.
+            maxLines = 2
         }
         labelView.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
@@ -196,13 +197,46 @@ class FloatingBarService : Service() {
         }
         val now = System.currentTimeMillis()
         val records = CallLogStore.recent(this, 200)
-        var last15 = 0
-        for (r in records) {
-            if (now - r.receivedAt <= 15L * 60L * 1000L) last15++
+        // 켜 둔 콜 앱만 앱별로 센다 — 꺼 둔 앱은 0 으로도 보이지 않는다.
+        val enabled = Prefs.enabledApps(this)
+        val counts = FloatingBarText.counts(records, enabled, now, FloatingBarText.WINDOW_MS)
+        val dong = FloatingBarText.dongOrDefault(currentDong(), Prefs.lastDong(this))
+        label?.text = FloatingBarText.label(
+            dong = dong,
+            enabled = enabled,
+            counts = counts,
+            radius = Prefs.radiusLabel(this),
+            tier = compactTier()
+        )
+    }
+
+    /** 바에 넣을 짧은 등급 이름 — 긴 배지(`PRO 무료 체험 D-6`)는 앱별 건수를 밀어낸다. */
+    private fun compactTier(): String = when (TrialManager.status(this).tier) {
+        TrialManager.Tier.TRIAL -> "무료 체험"
+        TrialManager.Tier.VIP -> "지인 무료"
+        TrialManager.Tier.BASIC -> "BASIC"
+    }
+
+    /**
+     * 지금 서 있는 동네 이름. 기기에 남은 좌표로 [DongGeocoder] 캐시를 먼저 보고,
+     * 캐시가 비었으면 조회를 걸어 둔다(결과가 오면 그때 다시 그린다). 없으면 null.
+     */
+    private fun currentDong(): String? {
+        val loc = try {
+            ZoneLocator.lastLocation(this)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val (lat, lon) = loc
+        val known = DongGeocoder.current(lat, lon)
+        if (known != null) {
+            if (known != Prefs.lastDong(this)) Prefs.setLastDong(this, known)
+            return known
         }
-        val zoneName = ZoneLocator.currentZone(this)?.name ?: "내 구역"
-        val tier = TrialManager.status(this).badge
-        label?.text = "📍 " + zoneName + " · 🔥 " + Prefs.radiusLabel(this) + " 최근 15분 " + last15 + "건 · " + tier
+        DongGeocoder.request(this, lat, lon) {
+            handler.post { refresh() }
+        }
+        return null
     }
 
     private fun openMain() {
