@@ -294,4 +294,13 @@ class CallParserTest {
         assertNull(CallApp.ofPackage("com.skt.tmap.lead"))
         assertNull(CallApp.ofPackage("com.android.chrome"))
     }
+
+    /** 제휴 표시명 — 카카오T 만 070 번호를 곁들인다. */
+    @Test
+    fun partnerLabelOnlyMentionsThePhoneNumberForKakao() {
+        assertEquals("제휴(070)", CallType.PARTNER.labelFor("kakao"))
+        assertEquals("제휴", CallType.PARTNER.labelFor("tmap"))
+        assertEquals("티맵콜", CallType.TMAPCALL.labelFor("tmap"))
+        assertEquals("법인", CallType.CORP.labelFor("colma"))
+    }
 }

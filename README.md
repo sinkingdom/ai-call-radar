@@ -166,12 +166,13 @@
 - **약관 및 안내**: 공지사항·이용안내 `/guide`, 서비스 이용약관 `/terms`, 개인정보 처리방침 `/privacy`,
   위치정보 이용약관 `/location-terms` — 누르면 공유 서버의 해당 페이지를 브라우저로 연다
   (`Prefs.serverUrl` 기준이라 서버 주소를 바꿔도 링크가 같이 움직인다).
-- 공유 서버 주소(`http://175.45.201.150:8082`), 감시할 앱 패키지(`com.kakao.taxi.driver`),
+- 공유 서버 주소(`http://175.45.201.150:8082`), 감시할 앱 패키지(카카오T·티맵 대리·로지·콜마너 계열),
   익명 기기 ID 는 **화면에 두지 않는다.** 앱이 기본값과 자동 생성 ID 로만 동작한다.
 
 ## 빌드
 
-**지금 받을 수 있는 APK**: [Releases · v0.1-test](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-debug.apk)
+**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v106.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v106.apk)
+(v1.0.6 · versionCode 7 — 카카오T·티맵 대리·로지·콜마너 콜 인식)
 
 GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
 `.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
@@ -218,6 +219,14 @@ export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 - 서명 정보는 환경변수(`AICALL_KEYSTORE_FILE`·`AICALL_KEYSTORE_PASSWORD`·`AICALL_KEY_ALIAS`·`AICALL_KEY_PASSWORD`)
   → `AICALL_KEYSTORE_ENV`(기본 `../.secrets/ai-call-radar-keystore.env`) → `app/keystore.properties` 순으로 읽습니다.
   키가 없으면 release 빌드는 서명 없이 나오고 경고만 띄웁니다.
+
+### 서명 키 (v1.0.6 기준)
+
+- **릴리즈 키** `ai-call-radar-release.jks` (CN=AI Call Radar, 2026-12-09 생성) — Google Play 업로드용 AAB 와 배포용 APK.
+- v1.0.5 까지 나눠 준 APK 는 **디버그 키**(CN=Android Debug)로 서명됐습니다. 서명이 달라 릴리즈 키 APK 는
+  그 위에 덮어 설치되지 않습니다.
+  - 이미 디버그 키 앱이 있는 기기를 그대로 업데이트하려면 `:app:assembleDebug` 로 빌드한 APK,
+  - 릴리즈 키로 옮기려면 앱을 지우고 새로 설치합니다(기기 안 `calls.jsonl`·`driving_log.jsonl` 도 함께 지워짐).
 - 플레이 콘솔 이미지(아이콘 512×512, 그래픽 1024×500)는 `python3 tools/make_play_images.py` 로 다시 만듭니다
   (결과: `downloads/ai-call-radar-512.png`, `downloads/ai-call-radar-feature.png`).
 
