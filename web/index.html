@@ -942,8 +942,8 @@
       <div class="rank-head">
         <div>
           <div class="rank-loc" id="myLocLabel">내 반경 500m · 위치 확인 중</div>
-          <div class="rank-main" id="myStatusMain">실수신 0건 · 수집 대기 중</div>
-          <div class="rank-sub" id="myStatusSub">콜 수신이 쌓이면 자동으로 채워집니다</div>
+          <div class="rank-main" id="myStatusMain">최근 10분 실수신 0건</div>
+          <div class="rank-sub" id="myStatusSub">수집 대기 중 · 콜이 쌓이면 자동으로 채워집니다</div>
         </div>
         <div class="rank-badge">
           <div class="rank-num mono" id="myRankNum">—</div>
@@ -1017,8 +1017,8 @@
 
       <div class="call-bar">
         <div class="seg" id="callWindowSeg">
-          <button class="seg-btn on" data-w="5" onclick="setCallWindow(5)">5분</button>
-          <button class="seg-btn" data-w="10" onclick="setCallWindow(10)">10분</button>
+          <button class="seg-btn" data-w="5" onclick="setCallWindow(5)">5분</button>
+          <button class="seg-btn on" data-w="10" onclick="setCallWindow(10)">10분</button>
           <button class="seg-btn" data-w="30" onclick="setCallWindow(30)">30분</button>
         </div>
         <button class="big-toggle" id="bigOnlyBtn" onclick="toggleBigOnly()" aria-pressed="false">
@@ -1325,12 +1325,16 @@ function toggleKakaoType(id) {
 }
 
 /* ===== 실수신 데이터(/api/summary) — 가상 수치는 표시하지 않는다 ===== */
-const NO_DATA_LABEL = '실수신 0건 · 수집 대기 중';
-const NO_DATA_SUB = '콜 수신이 쌓이면 자동으로 채워집니다';
+/* 집계 창은 서버 /api/summary 의 short_min(최근 10분)과 같다. 2026-12-10 15분 → 10분. */
+const SUMMARY_WIN_MIN = 10;
+const WIN_TXT = `최근 ${SUMMARY_WIN_MIN}분`;
+const NO_DATA_LABEL = `${WIN_TXT} 실수신 0건 · 수집 대기 중`;      // 요약 카드·문구용(창 이름 포함)
+const NO_DATA_LABEL_SHORT = '실수신 0건 · 수집 대기 중';          // 좁은 자리(플로팅 바·앱 알약)용
+const NO_DATA_SUB = '콜이 쌓이면 자동으로 채워집니다';
 
 let liveSummary = null;   // 서버 요약 원본
 let liveSpots = {};       // spot id → 서버 집계 항목
-let liveNear = null;      // 내 좌표 반경 500m 서버 집계(RECENT 15분)
+let liveNear = null;      // 내 좌표 반경 500m 서버 집계(RECENT 최근 10분)
 let liveAt = 0;           // 마지막 수신 시각
 let liveError = false;
 
@@ -1420,9 +1424,9 @@ function zoneStats(z) {
 
 function appBreakdown(z) {
   const r = realFor(z);
-  if (!r) return NO_DATA_LABEL;
+  if (!r) return NO_DATA_LABEL_SHORT;
   const calls15 = r.calls_15m || 0;
-  if (!calls15) return `실수신 0건 (수집 대기 중)`;
+  if (!calls15) return `${WIN_TXT} 실수신 0건`;
   const byApp = r.by_app_15m || {};
   const parts = APPS.filter(a => selectedApps.includes(a.id)).map(a => `${a.label} ${byApp[a.id] || 0}건`);
   return parts.join(' · ');
@@ -1441,7 +1445,7 @@ function appRankPills(z) {
 function appRankText(z) {
   const st = zoneStats(z);
   if (!st.hasData) return NO_DATA_LABEL;
-  return `실수신 15분 콜 ${st.calls}건 · 기기 ${st.drivers}대`;
+  return `${WIN_TXT} 콜 ${st.calls}건 · 기기 ${st.drivers}대`;
 }
 
 function showTab(id, el) {
@@ -1535,10 +1539,13 @@ function render() {
   const subEl = document.getElementById('myStatusSub');
   if (cs.hasData) {
     mainEl.textContent = cs.ahead > 0 ? `앞순위 추정 기사 ${cs.ahead}명` : '앞순위 기사 없음(실수신 기준)';
-    subEl.textContent = `실수신 15분 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
+    subEl.textContent = `${WIN_TXT} 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
   } else {
-    mainEl.textContent = NO_DATA_LABEL;
-    subEl.textContent = cs.drivers > 0 ? `기기 ${cs.drivers}대 수신 · 콜은 아직 없음` : NO_DATA_SUB;
+    // 0건일 때도 어느 창의 숫자인지 보이게 — `최근 10분 실수신 0건` / `수집 대기 중`
+    mainEl.textContent = `${WIN_TXT} 실수신 0건`;
+    subEl.textContent = cs.drivers > 0
+      ? `수집 대기 중 · ${WIN_TXT} 기기 ${cs.drivers}대 수신 · 콜은 아직 없음`
+      : `수집 대기 중 · ${NO_DATA_SUB}`;
   }
   document.getElementById('myAppRanks').innerHTML = appRankPills(cur);
   const rankEl = document.getElementById('myRankNum');
@@ -1602,7 +1609,7 @@ function render() {
       ? (ringMode ? `콜${st.calls}·기기${st.drivers}` : `콜 ${st.calls} · 기기 ${st.drivers}`)
       : (z.id === '__me' && !refIsMe() ? '내 자리로' : '수집 대기');
     const rank = st.rank ? `${st.rank}순위` : '';
-    const tip = `${label} · ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '수집 대기'}${rank ? ' · ' + rank : ''}`;
+    const tip = `${label} · ${WIN_TXT} ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '실수신 0건'}${rank ? ' · ' + rank : ''}`;
     if (ringMode) {
       return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
         <b>${name}</b><span>${counts}</span>
@@ -1634,11 +1641,11 @@ function render() {
     .sort((a, b) => b.st.score - a.st.score)
     .slice(0, 2)
     .forEach(({ z, st }) => feed.push({
-      t: `최근 15분 · ${z.name}(500m) 실수신 콜 ${st.calls}건`,
+      t: `최근 ${SUMMARY_WIN_MIN}분 · ${z.name}(500m) 실수신 콜 ${st.calls}건`,
       b: `기기 ${st.drivers}대 · 대기 ${st.wait}`
     }));
   if (!feed.length) {
-    feed.push({ t: '실수신 데이터 수집 중', b: '앱이 보낸 콜 수신이 15/30분 창에 쌓이면 여기에 표시됩니다' });
+    feed.push({ t: '실수신 데이터 수집 중', b: `앱이 보낸 콜 수신이 ${SUMMARY_WIN_MIN}/30분 창에 쌓이면 여기에 표시됩니다` });
   }
   document.getElementById('pushFeed').innerHTML = feed
     .map(f => `<div class="feed-item"><div class="feed-time">${f.t}</div><div>${f.b}</div></div>`).join('');
@@ -1649,7 +1656,7 @@ function render() {
       fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short} ${cs.rank}순위(추정)</strong>`
         + (best ? ` · <strong style="color:var(--hot)">🔥 ${best.z.short}</strong>(콜${best.st.calls}/기기${best.st.drivers})` : '');
     } else {
-      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short}</strong> · ${NO_DATA_LABEL}`;
+      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short}</strong> · ${NO_DATA_LABEL_SHORT}`;
     }
   }
 }
@@ -2450,13 +2457,13 @@ function renderLiveStrip(data) {
   const spots = Array.isArray(data && data.spots) ? data.spots : [];
   const rows = spots.filter(s => (s.calls_30m || 0) > 0 || (s.drivers_15m || 0) > 0);
   if (!near && !rows.length) {
-    text.textContent = `실수신 0건 · 수집 대기 중${liveError ? ' (서버 연결 재시도 중)' : ''}`;
+    text.textContent = `${NO_DATA_LABEL}${liveError ? ' (서버 연결 재시도 중)' : ''}`;
     strip.hidden = false;
     return;
   }
   const parts = [];
   if (near) {
-    parts.push(`${refIsMe() ? '내 반경' : '지도 중심'} ${fmtRadius(near.radius_m || radarRadius)} 콜 ${near.calls_15m || 0}건 · 기기 ${near.drivers_15m || 0}대`);
+    parts.push(`${refIsMe() ? '내 반경' : '지도 중심'} ${fmtRadius(near.radius_m || radarRadius)} · ${WIN_TXT} 콜 ${near.calls_15m || 0}건 · 기기 ${near.drivers_15m || 0}대`);
   }
   // 구역별 줄은 보고 있는 반경 안의 콜만(서버 near 집계)으로 채운다.
   const nearSpots = near && Array.isArray(near.spots)
@@ -2521,7 +2528,7 @@ const CALL_GRADES = {
 const CALL_APPS = { kakao: '카카오T', tmap: '티맵', colma: '콜마너', logi: '로지' };
 const CALL_FRESH_MS = 5 * 60 * 1000;
 
-let callWin = 5;
+let callWin = 10;        // 실시간 콜 기본 시간 창 — 요약 카드와 같은 최근 10분(2026-12-10 5분 → 10분)
 let callBig = false;
 let callTab = 'live';
 let callRows = [];
@@ -2533,9 +2540,23 @@ let callBusy = false;
 let callError = false;
 let kcallOverlays = [];
 
+/* 저장값 → 시간 창. 기본은 최근 10분.
+   예전 기본값(5분)이 남아 있거나 저장값이 없으면 한 번만 10분으로 옮기고(migrated 표시),
+   사용자가 직접 고른 10/30분은 그대로, 5분을 다시 고른 뒤에는 그 5분을 지킨다. */
+function resolveCallWindow(raw, migrated) {
+  if (migrated !== '1' && (raw === null || raw === undefined || raw === '5')) return 10;
+  const w = parseInt(raw || '10', 10);
+  return [5, 10, 30].includes(w) ? w : 10;
+}
+
 (function loadCallPrefs() {
-  const w = parseInt(localStorage.getItem('aicall_call_window') || '5', 10);
-  if ([5, 10, 30].includes(w)) callWin = w;
+  const MIG = 'aicall_call_win_default10';
+  const migrated = localStorage.getItem(MIG);
+  callWin = resolveCallWindow(localStorage.getItem('aicall_call_window'), migrated);
+  if (migrated !== '1') {
+    if (callWin === 10) localStorage.setItem('aicall_call_window', '10');
+    localStorage.setItem(MIG, '1');
+  }
   callBig = localStorage.getItem('aicall_call_big') === '1';
 })();
 
