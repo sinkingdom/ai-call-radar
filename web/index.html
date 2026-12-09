@@ -2169,7 +2169,11 @@ function setMyLocation(lat, lng, opts) {
   /* 실제로 자리를 옮겼으면(80m+) 그 자리를 새 기준으로 삼는다. 지도를 다른 곳에 옮겨 두었거나
      방향 칩을 눌러 고정해 둔 상태였어도, 4방향 원·동네 이름·집계를 새 위치 기준으로 다시 그린다. */
   const movedReal = firstFix || movedGps > 80;
-  if (movedReal) unpinRingAnchor();
+  if (movedReal) {
+    unpinRingAnchor();
+    followMe = true;        // 자리를 옮겼으면 다시 내 위치를 따라간다(버튼 표시도 함께)
+    updateLocateBtn();
+  }
   const followRadar = movedReal || followMe;   // 지도가 내 위치를 따라가는 중에만 원 중심도 따라온다
   myLoc = { lat: la, lng: ln, at: Date.now() };
 
