@@ -198,9 +198,10 @@
 
 ## 빌드
 
-**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v108.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v108.apk)
-(v1.0.8 · versionCode 9 — 카카오T 여섯 등급(제휴·저단가·귀가지원 포함) 기본 허용, 요금 옆 `P` 가 그림인 화면의
-`41,600` 같은 쉼표 금액도 요금으로 읽음, 첫 실행 권한 온보딩, targetSdk 36, 디버그 키로 빌드해 v1.0.7 위에 덮어 설치)
+**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v109.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v109.apk)
+(v1.0.9 · versionCode 10 — 상단 위치 줄이 강남 밖에서도 "강남 스팟 밖 · 삼성역·무역센터 6.5km" 대신
+지금 있는 구·동("강동구 천호동") + 반경을 표시. Geocoder 로 150m 움직일 때만 다시 조회하고 응답 전·오프라인은
+"내 주변 · 반경 500m". 디버그 키로 빌드해 v1.0.8 위에 덮어 설치)
 
 GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
 `.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
@@ -231,7 +232,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 9 · versionName 1.0.8)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 10 · versionName 1.0.9)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
@@ -256,7 +257,7 @@ export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 - v1.0.5 까지 나눠 준 APK 는 **디버그 키**(CN=Android Debug)로 서명됐습니다. 서명이 달라 릴리즈 키 APK 는
   그 위에 덮어 설치되지 않습니다.
   - **v1.0.7 APK 는 다시 디버그 키(`47c0d4…`)로 빌드했습니다.** 이미 디버그 키 앱(v1.0.5)이 있는 기기에 그대로
-    덮어 설치됩니다. Play Store 업로드용 AAB 만 릴리즈 키로 서명합니다(versionCode 9 · 1.0.8 · targetSdk 36, `jarsigner -verify` 통과).
+    덮어 설치됩니다. Play Store 업로드용 AAB 만 릴리즈 키로 서명합니다(versionCode 10 · 1.0.9 · targetSdk 36, `jarsigner -verify` 통과).
   - 릴리즈 키로 옮기려면 앱을 지우고 새로 설치합니다(기기 안 `calls.jsonl`·`driving_log.jsonl` 도 함께 지워짐).
 - 플레이 콘솔 이미지(아이콘 512×512, 그래픽 1024×500)는 `python3 tools/make_play_images.py` 로 다시 만듭니다
   (결과: `downloads/ai-call-radar-512.png`, `downloads/ai-call-radar-feature.png`).

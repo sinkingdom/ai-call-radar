@@ -25,6 +25,7 @@ import android.widget.Toast
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.DashboardUrl
+import com.aicallradar.app.data.DongGeocoder
 import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideTotals
@@ -582,22 +583,29 @@ class MainActivity : Activity() {
             .count { now - it.receivedAt <= 15L * 60L * 1000L }
 
         val loc = ZoneLocator.lastLocation(this)
-        val nearest = loc?.let { ZoneCatalog.nearest(it.first, it.second) }
-        val zone = nearest?.takeIf { it.second <= 3000.0 }?.first
-        if (loc != null && zone != null) {
-            val distance = ZoneCatalog.distanceMeters(loc.first, loc.second, zone)
-            tvZoneName.text = zone.name + " · " + fmtDistance(distance)
-            tvZoneDesc.text = "반경 500m · 15분 " + last15 + "건" + freshnessSuffix()
-        } else if (nearest != null) {
-            tvZoneName.text = "강남 스팟 밖 · " + nearest.first.name + " " + fmtDistance(nearest.second)
-            tvZoneDesc.text = "반경 500m · 15분 " + last15 + "건"
-        } else {
+        val radius = Prefs.radiusLabel(this)
+        if (loc == null) {
             tvZoneName.text = "위치 확인 중"
             tvZoneDesc.text = when {
-                !AppPermissions.location(this) -> "위치를 허용하면 내 500m 레이더가 표시됩니다"
+                !AppPermissions.location(this) -> "위치를 허용하면 내 " + radius + " 레이더가 표시됩니다"
                 !ZoneLocator.isLocationEnabled(this) -> "휴대폰 위치(GPS)를 켜 주세요"
                 else -> "GPS 좌표를 받는 중입니다. 잠시만 기다려 주세요"
             }
+            return
+        }
+
+        // 강남 스팟 밖에서도 "강남 스팟 밖 · 삼성역·무역센터 6.5km" 대신 지금 있는 구·동 이름을 보여 준다.
+        val dong = DongGeocoder.current(loc.first, loc.second)
+        tvZoneName.text = (dong ?: "내 주변") + " · 반경 " + radius
+
+        // 가까운 스팟(500m 이내)일 때만 둘째 줄에 스팟 이름과 거리를 곁들인다.
+        val spot = ZoneCatalog.nearest(loc.first, loc.second)?.takeIf { it.second <= SPOT_LABEL_LIMIT_M }
+        val spotPrefix = if (spot != null) spot.first.name + " " + fmtDistance(spot.second) + " · " else ""
+        tvZoneDesc.text = spotPrefix + "15분 " + last15 + "건" + freshnessSuffix()
+
+        // 이름은 백그라운드로 조회해 두고, 도착하면 이 줄을 다시 그린다.
+        DongGeocoder.request(this, loc.first, loc.second) {
+            if (!isFinishing && !isDestroyed) renderSummary()
         }
     }
 
@@ -785,5 +793,8 @@ class MainActivity : Activity() {
     companion object {
         private const val TICK_MS = 4000L
         private const val MAP_TIMEOUT_MS = 12_000L
+
+        /** 둘째 줄에 스팟 이름을 곁들이는 거리 한도 — 이 안에 있을 때만 '한티역 사거리 320m' 처럼 보여 준다. */
+        private const val SPOT_LABEL_LIMIT_M = 500.0
     }
 }
