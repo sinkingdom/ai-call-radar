@@ -101,8 +101,8 @@ class MainActivitySmokeTest {
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tabRadar).visibility)
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tabLog).visibility)
         assertNotNull(activity.findViewById<View>(R.id.btnSettings))
-        assertNotNull(activity.findViewById<View>(R.id.tvTodayNet))
-        assertNotNull(activity.findViewById<View>(R.id.tvWatchStatus))
+        // 상단 '오늘 순수익' 요약 바는 웹의 첫 통합 카드로 일원화하며 없앴다(운행일지 탭에 그대로 있다).
+        assertEquals(0, activity.resources.getIdentifier("tvTodayNet", "id", activity.packageName))
     }
 
     @Test

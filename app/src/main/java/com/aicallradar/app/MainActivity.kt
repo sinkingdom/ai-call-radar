@@ -23,24 +23,19 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.aicallradar.app.data.CallApp
-import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.DashboardUrl
-import com.aicallradar.app.data.DongGeocoder
-import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
-import com.aicallradar.app.data.RideTotals
-import com.aicallradar.app.data.ShiftClock
 import com.aicallradar.app.data.TrialManager
-import com.aicallradar.app.data.ZoneCatalog
 import com.aicallradar.app.data.ZoneLocator
-import java.text.NumberFormat
-import java.util.Locale
 
 /**
  * AI 콜레이더 첫 화면 — 앱을 열면 바로 실시간 레이더 지도가 뜬다.
  *
- * 위에서부터: 헤더(AI 콜레이더 · PRO 뱃지 · ⚙️) → 권한 안내 배너(꺼졌을 때만)
- * → 오늘 순수익·실시간 감시 상태 요약 바 → 지도(WebView) / 수신 콜 / 운행일지 → 하단 3탭 바.
+ * 위에서부터: 헤더(AI 콜레이더 · PRO 뱃지 · ⚙️) → 권한·GPS 배너(꺼졌을 때만)
+ * → 지도(WebView) / 수신 콜 / 운행일지 → 하단 3탭 바.
+ *
+ * 동네·반경·실수신 순번(추정)·추천 스팟은 웹의 첫 통합 카드 하나가 맡는다 — 예전 상단의
+ * '오늘 순수익·감시 상태' 요약 바는 운행일지와 중복이라 없앴다(오늘 순수익은 운행일지 탭에 있다).
  *
  * 설정 항목(권한·플로팅 바·PRO 코드·약관)은 [SettingsActivity] 로 모두 옮겼다.
  *
@@ -53,12 +48,6 @@ class MainActivity : Activity() {
     private lateinit var tvTier: TextView
     private lateinit var permBanner: View
     private lateinit var tvPermBanner: TextView
-
-    private lateinit var tvWatchStatus: TextView
-    private lateinit var tvZoneName: TextView
-    private lateinit var tvZoneDesc: TextView
-    private lateinit var tvTodayNet: TextView
-    private lateinit var tvToday: TextView
 
     private lateinit var pageRadar: View
     private lateinit var pageCalls: View
@@ -96,7 +85,6 @@ class MainActivity : Activity() {
     private var continuingPermissions = false
 
     private val handler = Handler(Looper.getMainLooper())
-    private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -105,7 +93,7 @@ class MainActivity : Activity() {
                 Tab.CALLS -> callsPanel.refreshAll()
                 Tab.RADAR -> {
                     renderHeader()
-                    renderSummary()
+                    updatePermissionBanner()
                 }
             }
             handler.postDelayed(this, TICK_MS)
@@ -132,15 +120,13 @@ class MainActivity : Activity() {
         setupMap()
 
         renderHeader()
-        renderSummary()
         handlePermissionState()
 
         // 첫 실행·미허용 상태면 잠시 뒤 권한 안내 다이얼로그를 띄운다('나중에'를 누른 동안은 조용).
         handler.postDelayed({ showPermissionDialog() }, 500L)
 
-        // 위치가 새로 들어오면 요약 바와 지도 마커를 바로 다시 그린다.
+        // 위치가 새로 들어오면 지도의 내 위치 마커를 바로 다시 그린다.
         val watcher: () -> Unit = {
-            renderSummary()
             pushLocation(force = false)
         }
         locationWatcher = watcher
@@ -152,7 +138,7 @@ class MainActivity : Activity() {
         // 화면을 보는 동안 GPS·NETWORK 로 최신 좌표를 주기적으로 받는다(8초 간격).
         ZoneLocator.startVisible(this)
         renderHeader()
-        renderSummary()
+        updatePermissionBanner()
         // 권한 설정에서 돌아왔으면 가람막·다이얼로그·지도를 바로 다시 맞춘다.
         handlePermissionState()
         logbook.refreshAll(force = true)
@@ -219,12 +205,6 @@ class MainActivity : Activity() {
         permBanner = findViewById(R.id.permBanner)
         tvPermBanner = findViewById(R.id.tvPermBanner)
 
-        tvWatchStatus = findViewById(R.id.tvWatchStatus)
-        tvZoneName = findViewById(R.id.tvZoneName)
-        tvZoneDesc = findViewById(R.id.tvZoneDesc)
-        tvTodayNet = findViewById(R.id.tvTodayNet)
-        tvToday = findViewById(R.id.tvToday)
-
         pageRadar = findViewById(R.id.pageRadar)
         pageCalls = findViewById(R.id.pageCalls)
         pageLog = findViewById(R.id.pageLog)
@@ -247,8 +227,6 @@ class MainActivity : Activity() {
         permBanner.setOnClickListener(openSettings)
         // PRO 뱃지를 눌러도 설정(이용권 상태)으로 간다.
         tvTier.setOnClickListener(openSettings)
-        // 오늘 순수익을 누르면 운행일지로 바로 넘어간다.
-        findViewById<View>(R.id.hudToday).setOnClickListener { selectTab(Tab.LOG) }
     }
 
     // ----------------------------------------------------------- tabs
@@ -276,7 +254,7 @@ class MainActivity : Activity() {
             Tab.LOG -> logbook.refreshAll(force = true)
             Tab.CALLS -> callsPanel.refreshAll(force = true)
             Tab.RADAR -> {
-                renderSummary()
+                updatePermissionBanner()
                 pushLocation(force = true)
             }
         }
@@ -301,13 +279,29 @@ class MainActivity : Activity() {
         tvTier.background = getDrawable(if (status.isPro) R.drawable.bg_pill_good else R.drawable.bg_chip_off)
     }
 
+    /**
+     * 얇은 배너 하나로 '지금 레이더가 못 도는 이유'만 알린다.
+     *  - 권한이 빠졌으면 그 이름을, 권한은 다 켜졌는데 GPS 만 꺼졌으면 그것을 알린다.
+     *  - 둘 다 정상이면 배너를 숨긴다 — 동네·반경·순번·추천 스팟은 웹의 첫 통합 카드가 맡는다.
+     */
     private fun updatePermissionBanner() {
-        val missing = AppPermissions.missingLabels(this)
-        if (missing.isEmpty()) {
+        val notice = RadarBanner.notice(
+            AppPermissions.missingLabels(this),
+            !ZoneLocator.isLocationEnabled(this)
+        )
+        if (notice == null) {
             permBanner.visibility = View.GONE
         } else {
             permBanner.visibility = View.VISIBLE
-            tvPermBanner.text = "권한 설정이 필요해요 (" + missing.joinToString("·") + ") · 켜기 →"
+            tvPermBanner.text = notice
+        }
+    }
+
+    private fun openLocationSettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        } catch (_: Exception) {
+            Toast.makeText(this, "휴대폰 설정에서 위치를 켜 주세요", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -347,8 +341,14 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        // 상단 배너를 누르면 언제든 권한 안내를 다시 연다(⚙️ 설정은 헤더에 그대로 있다).
-        permBanner.setOnClickListener { showPermissionDialog(force = true) }
+        // 배너를 누르면: 권한이 빠졌으면 권한 안내를, GPS 만 꺼졌으면 휴대폰 위치 설정을 연다.
+        permBanner.setOnClickListener {
+            if (AppPermissions.missingLabels(this).isEmpty() && !ZoneLocator.isLocationEnabled(this)) {
+                openLocationSettings()
+            } else {
+                showPermissionDialog(force = true)
+            }
+        }
     }
 
     /**
@@ -544,83 +544,6 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    // -------------------------------------------------------------- summary
-
-    private fun renderSummary() {
-        val now = System.currentTimeMillis()
-
-        renderWatchStatus()
-        renderZoneLine(now)
-
-        val today = ShiftClock.shiftDate(now)
-        val totals = RideTotals.of(DrivingLogRepository.byShift(this, today))
-        tvTodayNet.text = "오늘 순수익 " + won(totals.net)
-        tvToday.text = if (totals.count > 0) {
-            "콜 " + totals.count + "건 · 평균 " + won(totals.net / totals.count)
-        } else {
-            "콜 0건"
-        }
-    }
-
-    /** 지금 감시가 실제로 돌고 있는지 — 꺼진 것이 있으면 그 이유를 먼저 보여 준다. */
-    private fun renderWatchStatus() {
-        val a11y = AppPermissions.accessibility(this)
-        val hasLoc = AppPermissions.location(this)
-        val gpsOn = ZoneLocator.isLocationEnabled(this)
-        val (text, color) = when {
-            !a11y && !hasLoc -> "● 접근성·위치 권한이 꺼져 있어요" to R.color.warn
-            !a11y -> "● 접근성 서비스가 꺼져 있어요" to R.color.warn
-            !hasLoc -> "● 위치 권한이 꺼져 있어요" to R.color.warn
-            !gpsOn -> "● 휴대폰 위치(GPS)가 꺼져 있어요" to R.color.warn
-            else -> "● 실시간 감시 중" to R.color.accent
-        }
-        tvWatchStatus.text = text
-        tvWatchStatus.setTextColor(getColor(color))
-    }
-
-    private fun renderZoneLine(now: Long) {
-        val last15 = CallLogStore.recent(this, 200)
-            .count { now - it.receivedAt <= 15L * 60L * 1000L }
-
-        val loc = ZoneLocator.lastLocation(this)
-        val radius = Prefs.radiusLabel(this)
-        if (loc == null) {
-            tvZoneName.text = "위치 확인 중"
-            tvZoneDesc.text = when {
-                !AppPermissions.location(this) -> "위치를 허용하면 내 " + radius + " 레이더가 표시됩니다"
-                !ZoneLocator.isLocationEnabled(this) -> "휴대폰 위치(GPS)를 켜 주세요"
-                else -> "GPS 좌표를 받는 중입니다. 잠시만 기다려 주세요"
-            }
-            return
-        }
-
-        // 강남 스팟 밖에서도 "강남 스팟 밖 · 삼성역·무역센터 6.5km" 대신 지금 있는 구·동 이름을 보여 준다.
-        val dong = DongGeocoder.current(loc.first, loc.second)
-        tvZoneName.text = (dong ?: "내 주변") + " · 반경 " + radius
-
-        // 가까운 스팟(500m 이내)일 때만 둘째 줄에 스팟 이름과 거리를 곁들인다.
-        val spot = ZoneCatalog.nearest(loc.first, loc.second)?.takeIf { it.second <= SPOT_LABEL_LIMIT_M }
-        val spotPrefix = if (spot != null) spot.first.name + " " + fmtDistance(spot.second) + " · " else ""
-        tvZoneDesc.text = spotPrefix + "15분 " + last15 + "건" + freshnessSuffix()
-
-        // 이름은 백그라운드로 조회해 두고, 도착하면 이 줄을 다시 그린다.
-        DongGeocoder.request(this, loc.first, loc.second) {
-            if (!isFinishing && !isDestroyed) renderSummary()
-        }
-    }
-
-    /** 좌표가 언제 잡힌 것인지 — 오래된 캐시 좌표면 화면에서도 알 수 있게. */
-    private fun freshnessSuffix(): String {
-        val at = ZoneLocator.lastFixAt()
-        if (at <= 0L) return ""
-        val age = System.currentTimeMillis() - at
-        return when {
-            age < 60_000L -> " · 방금 위치"
-            age < 60L * 60_000L -> " · " + (age / 60_000L) + "분 전 위치"
-            else -> " · " + (age / (60L * 60_000L)) + "시간 전 위치"
-        }
-    }
-
     // ------------------------------------------------------------------ map
 
     private fun setupMap() {
@@ -784,17 +707,8 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------- helpers
 
-    private fun won(value: Int): String = wonFmt.format(value) + "원"
-
-    private fun fmtDistance(meters: Double): String =
-        if (meters < 1000) meters.toInt().toString() + "m"
-        else String.format(Locale.KOREA, "%.1fkm", meters / 1000)
-
     companion object {
         private const val TICK_MS = 4000L
         private const val MAP_TIMEOUT_MS = 12_000L
-
-        /** 둘째 줄에 스팟 이름을 곁들이는 거리 한도 — 이 안에 있을 때만 '한티역 사거리 320m' 처럼 보여 준다. */
-        private const val SPOT_LABEL_LIMIT_M = 500.0
     }
 }

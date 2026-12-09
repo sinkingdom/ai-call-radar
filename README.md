@@ -198,10 +198,11 @@
 
 ## 빌드
 
-**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v109.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v109.apk)
-(v1.0.9 · versionCode 10 — 상단 위치 줄이 강남 밖에서도 "강남 스팟 밖 · 삼성역·무역센터 6.5km" 대신
-지금 있는 구·동("강동구 천호동") + 반경을 표시. Geocoder 로 150m 움직일 때만 다시 조회하고 응답 전·오프라인은
-"내 주변 · 반경 500m". 디버그 키로 빌드해 v1.0.8 위에 덮어 설치)
+**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
+(v1.0.10 · versionCode 11 — 레이더 첫 화면 상단의 '오늘 순수익 / 감시 상태 / 동네·반경' 두 줄 요약 바를 없애고
+웹의 첫 통합 카드 하나(현재 동네·반경 + 실수신 순번(추정) + 추천 스팟)로 일원화. 추천 스팟 배지와 구역명을
+한 줄로 붙여 지도가 더 위에서 시작. 수신 콜 탭에 5분·10분·30분·전체 시간 필터와 그 구간 건수 요약 추가,
+긴 설명 3줄 제거. 오늘 순수익은 운행일지 탭에 그대로. 디버그 키로 빌드해 v1.0.9 위에 덮어 설치)
 
 GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
 `.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
@@ -232,7 +233,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 10 · versionName 1.0.9)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 11 · versionName 1.0.10)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

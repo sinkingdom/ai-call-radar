@@ -13,8 +13,10 @@ import android.widget.TextView
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRank
 import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.CallSummary
 import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.CallTypeStyle
+import com.aicallradar.app.data.CallWindow
 import com.aicallradar.app.data.ShiftClock
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -27,13 +29,19 @@ import java.util.Locale
  * 운행일지([LogbookPanel])는 **배정이 완료된 운행**만 다루고, 여기에는 콜 카드가 떴던 모든 콜이 남는다
  * (기기 안 `calls.jsonl`, 최대 1,200건). 시각 · 등급 색 배지 · 출발→도착 · 요금을 한 줄씩 보여 주고,
  * 한 건을 누르면 상세(결제·실수령·배지·스팟)를 띄운다.
+ *
+ * 맨 위는 제목 · 건수 요약 · 시간 필터(5분/10분/30분/전체, 기본 전체) 세 줄뿐이다. 고른 구간은
+ * 목록과 요약 건수에 함께 적용된다.
  */
 class CallsPanel(private val activity: Activity) {
 
     private lateinit var tvSummary: TextView
-    private lateinit var tvHint: TextView
+    private lateinit var filterRow: LinearLayout
     private lateinit var list: LinearLayout
     private lateinit var tvEmpty: TextView
+
+    /** 지금 고른 시간 구간 — 기본은 '전체'. */
+    private var window: CallWindow = CallWindow.DEFAULT
 
     private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
@@ -46,9 +54,43 @@ class CallsPanel(private val activity: Activity) {
 
     fun setup() {
         tvSummary = activity.findViewById(R.id.tvCallsSummary)
-        tvHint = activity.findViewById(R.id.tvCallsHint)
+        filterRow = activity.findViewById(R.id.callsFilter)
         list = activity.findViewById(R.id.callsList)
         tvEmpty = activity.findViewById(R.id.tvCallsEmpty)
+        buildFilter()
+        refreshAll(force = true)
+    }
+
+    /** 5분 · 10분 · 30분 · 전체 칩 — 고른 것만 켜진 색으로 보인다. */
+    private fun buildFilter() {
+        filterRow.removeAllViews()
+        for (option in CallWindow.values()) {
+            val on = option == window
+            filterRow.addView(TextView(ctx).apply {
+                text = option.label
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(if (on) R.color.accent else R.color.muted))
+                setPadding(dp(11), dp(5), dp(11), dp(5))
+                background = activity.getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
+                isClickable = true
+                contentDescription = "수신 콜 " + option.label + " 필터"
+                setOnClickListener { selectWindow(option) }
+                val p = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                p.marginEnd = dp(6)
+                layoutParams = p
+            })
+        }
+    }
+
+    /** 필터를 바꾸면 칩 색만 다시 칠하고 목록·요약을 다시 그린다. */
+    private fun selectWindow(option: CallWindow) {
+        if (option == window) return
+        window = option
+        buildFilter()
         refreshAll(force = true)
     }
 
@@ -56,22 +98,23 @@ class CallsPanel(private val activity: Activity) {
         if (!::list.isInitialized) return
         val all = CallLogStore.recent(ctx, MAX_ROWS)
         val now = System.currentTimeMillis()
-        val key = all.size.toString() + "|" + (all.firstOrNull()?.id ?: "") + "|" + (now / 60_000L)
+        val key = all.size.toString() + "|" + (all.firstOrNull()?.id ?: "") + "|" +
+            (now / 60_000L) + "|" + window.id
         if (!force && key == lastKey) return
         lastKey = key
 
-        val last15 = all.count { now - it.receivedAt <= 15L * 60_000L }
+        val shown = window.within(all, now)
         val shift = ShiftClock.shiftDate(now)
         val today = all.count { ShiftClock.shiftDate(it.receivedAt) == shift }
-        tvSummary.text = "최근 15분 " + last15 + "건 · 이번 근무일 " + today + "건 · 전체 " + all.size + "건"
-        tvHint.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        tvSummary.text = CallSummary.line(all.size, shown.size, window, today)
 
         list.removeAllViews()
-        tvEmpty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        tvEmpty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        if (shown.isEmpty()) tvEmpty.text = CallSummary.emptyHint(all.size, window)
 
         var lastDay = ""
-        val perDay = all.groupingBy { dayFmt.format(Date(it.receivedAt)) }.eachCount()
-        for (record in all) {
+        val perDay = shown.groupingBy { dayFmt.format(Date(it.receivedAt)) }.eachCount()
+        for (record in shown) {
             val day = dayFmt.format(Date(record.receivedAt))
             if (day != lastDay) {
                 lastDay = day

@@ -8,6 +8,7 @@ import android.widget.TextView
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -107,8 +108,8 @@ class CallsPanelTest {
         activity.findViewById<View>(R.id.tabCalls).performClick()
 
         val summary = text(activity, R.id.tvCallsSummary)
-        assertTrue(summary, summary.contains("최근 15분 2건"))
         assertTrue(summary, summary.contains("전체 3건"))
+        assertTrue(summary, summary.contains("이번 근무일 3건"))
         assertEquals(View.GONE, activity.findViewById<View>(R.id.tvCallsEmpty).visibility)
 
         val list = activity.findViewById<LinearLayout>(R.id.callsList)
@@ -138,6 +139,54 @@ class CallsPanelTest {
         activity.findViewById<View>(R.id.tabCalls).performClick()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tvCallsEmpty).visibility)
         assertTrue(text(activity, R.id.tvCallsSummary).contains("전체 0건"))
+    }
+
+    /** 상단은 제목·건수·필터뿐 — 5분을 누르면 그 구간 콜만 남고 요약도 바뀐다. */
+    @Test
+    fun timeFilterChipsNarrowTheListAndTheSummary() {
+        val now = System.currentTimeMillis()
+        CallLogStore.append(app, record(now - 40 * 60_000L, "normal", "역삼역", "강남역", 13000, cash = true))
+        CallLogStore.append(app, record(now - 12 * 60_000L, "vip", "삼성역", "판교", 35000))
+        CallLogStore.append(app, record(now - 2 * 60_000L, "rec", "선릉역", "잠실", 22000))
+
+        val activity = launch()
+        activity.findViewById<View>(R.id.tabCalls).performClick()
+
+        val filter = activity.findViewById<ViewGroup>(R.id.callsFilter)
+        val labels = (0 until filter.childCount).map { (filter.getChildAt(it) as TextView).text.toString() }
+        assertEquals(listOf("5분", "10분", "30분", "전체"), labels)
+
+        clickChip(activity, "5분")
+        val summary = text(activity, R.id.tvCallsSummary)
+        assertTrue(summary, summary.contains("최근 5분 1건"))
+        assertTrue(summary, summary.contains("전체 3건"))
+
+        val list = activity.findViewById<LinearLayout>(R.id.callsList)
+        assertTrue("5분 안 콜", hasText(list, "선릉역 → 잠실"))
+        assertFalse("5분 밖 콜", hasText(list, "삼성역 → 판교"))
+        assertFalse("5분 밖 콜", hasText(list, "역삼역 → 강남역"))
+
+        // 30분으로 늘리면 12분 전 콜이 돌아오고, 40분 전 콜은 여전히 빠진다.
+        clickChip(activity, "30분")
+        assertTrue(hasText(list, "삼성역 → 판교"))
+        assertFalse(hasText(list, "역삼역 → 강남역"))
+
+        // 전체를 누르면 모두 돌아온다.
+        clickChip(activity, "전체")
+        assertTrue(hasText(list, "역삼역 → 강남역"))
+        assertTrue(text(activity, R.id.tvCallsSummary).contains("전체 3건"))
+    }
+
+    private fun clickChip(activity: Activity, label: String) {
+        val filter = activity.findViewById<ViewGroup>(R.id.callsFilter)
+        for (i in 0 until filter.childCount) {
+            val child = filter.getChildAt(i)
+            if (child is TextView && child.text.toString() == label) {
+                child.performClick()
+                return
+            }
+        }
+        throw AssertionError("$label 칩이 없습니다")
     }
 
     private fun collectText(root: View, out: StringBuilder) {
