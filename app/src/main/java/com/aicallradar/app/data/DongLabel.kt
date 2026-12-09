@@ -37,15 +37,23 @@ object DongLabel {
     private val DONG_SUFFIXES = listOf("동", "가", "읍", "면", "리")
 
     /**
-     * 주소 줄들 중 첫 번째로 읽히는 줄에서 "구 동"(또는 "시 구 동") 이름을 만든다.
-     * 아무것도 못 읽으면 null — 화면은 "내 주변"으로 둔다.
+     * 주소 줄들 중 읽히는 이름을 고른다. 동·읍·면까지 나온 줄을 우선하고,
+     * 없으면 첫 번째로 읽힌 '구'까지만이라도 쓴다. 아무것도 못 읽으면 null.
      */
     fun fromAddressLines(lines: List<String?>?): String? {
+        var first: String? = null
         for (line in lines.orEmpty()) {
-            val name = parse(line)
-            if (name != null) return name
+            val name = parse(line) ?: continue
+            if (first == null) first = name
+            if (hasDong(name)) return name
         }
-        return null
+        return first
+    }
+
+    /** "강동구 천호동" 처럼 마지막이 동·읍·면까지 나온 이름인지. */
+    fun hasDong(name: String): Boolean {
+        val last = name.trim().split(WHITESPACE).lastOrNull() ?: return false
+        return DONG_SUFFIXES.any { last.endsWith(it) }
     }
 
     /** 주소 한 줄 → "강동구 천호동" / "성남시 분당구 정자동". 못 읽으면 null. */

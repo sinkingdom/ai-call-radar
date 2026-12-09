@@ -119,7 +119,7 @@ object DongGeocoder {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val listener = object : Geocoder.GeocodeListener {
                 override fun onGeocode(addresses: MutableList<Address>) {
-                    deliver(lat, lon, addresses.firstOrNull()?.let { linesOf(it) })
+                    deliver(lat, lon, addresses.firstOrNull()?.let { nameOf(it) })
                 }
 
                 override fun onError(errorMessage: String?) {
@@ -134,13 +134,13 @@ object DongGeocoder {
         } else {
             try {
                 worker.execute {
-                    val lines = try {
+                    val name = try {
                         @Suppress("DEPRECATION")
-                        geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()?.let { linesOf(it) }
+                        geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()?.let { nameOf(it) }
                     } catch (_: Exception) {
                         null
                     }
-                    main.post { deliver(lat, lon, lines) }
+                    main.post { deliver(lat, lon, name) }
                 }
             } catch (_: Exception) {
                 deliver(lat, lon, null)
@@ -148,20 +148,25 @@ object DongGeocoder {
         }
     }
 
-    private fun linesOf(address: Address): List<String?> {
+    private fun nameOf(address: Address): String? {
+        val lines = ArrayList<String?>(4)
         val last = address.maxAddressLineIndex
-        if (last < 0) return emptyList()
-        return (0..last).map { i ->
-            try {
-                address.getAddressLine(i)
-            } catch (_: Exception) {
-                null
+        if (last >= 0) {
+            for (i in 0..last) {
+                try {
+                    lines.add(address.getAddressLine(i))
+                } catch (_: Exception) {
+                }
             }
         }
+        // 줄이 도로명만 줄 때를 대비해 필드(시·구·지역명)로 만든 주소도 한 줄 더 넣는다.
+        val parts = listOf(address.locality, address.subLocality, address.featureName)
+            .filter { !it.isNullOrBlank() }
+        if (parts.isNotEmpty()) lines.add(parts.joinToString(" "))
+        return DongLabel.fromAddressLines(lines)
     }
 
-    private fun deliver(lat: Double, lon: Double, lines: List<String?>?) {
-        val name = DongLabel.fromAddressLines(lines)
+    private fun deliver(lat: Double, lon: Double, name: String?) {
         main.post {
             inFlight = false
             queryStartedAt = 0L

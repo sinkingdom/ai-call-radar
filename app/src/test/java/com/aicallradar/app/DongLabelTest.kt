@@ -66,6 +66,18 @@ class DongLabelTest {
     }
 
     @Test
+    fun lineWithDongIsPreferredOverStreetOnlyLine() {
+        // 첫 줄이 도로명(구까지만 읽힘)이면 뒤 줄에서 동까지 나온 이름을 고른다.
+        assertEquals(
+            "강동구 천호동",
+            DongLabel.fromAddressLines(
+                listOf("서울특별시 강동구 천호대로 123", "서울특별시 강동구 천호동")
+            )
+        )
+        assertEquals("강동구", DongLabel.fromAddressLines(listOf("서울특별시 강동구 천호대로 123")))
+    }
+
+    @Test
     fun streetNameOnlyDoesNotBreakLabel() {
         // 도로명 주소여도 구 이름은 남는다(동 이름이 없으면 구까지만).
         assertEquals("강동구", DongLabel.parse("서울특별시 강동구 천호대로 123"))
