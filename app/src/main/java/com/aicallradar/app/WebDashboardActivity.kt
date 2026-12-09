@@ -51,12 +51,22 @@ class WebDashboardActivity : Activity() {
             }
         }
 
+        // 웹 대시보드의 '플로팅 바' 버튼도 진짜 화면 위 바를 켜고 끈다.
+        try {
+            web.addJavascriptInterface(FloatingBarToggle(this), FloatingBarToggle.NAME)
+        } catch (_: Exception) {
+        }
+
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pageReady = true
                 // 페이지가 다 뜨면 지금 잡힌 좌표를 한 번 밀어 넣어 지도 중심을 내 위치로 옮긴다.
                 pushLocation(force = true)
+                try {
+                    web.evaluateJavascript(FloatingBarToggle.WIRE_JS, null)
+                } catch (_: Exception) {
+                }
             }
         }
 

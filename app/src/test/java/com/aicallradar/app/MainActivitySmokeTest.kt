@@ -108,13 +108,21 @@ class MainActivitySmokeTest {
     @Test
     fun settingsScreenKeepsOnlyTheThingsADriverTurnsOn() {
         val settings = launchSettings()
-        // 필수 권한 4종 · 플로팅 바 · PRO 코드만 남는다
+        // 필수 권한 4종 · PRO 코드만 남는다 — 플로팅 바 스위치는 첫 화면 버튼과 겹쳐 없앴다(v1.0.11).
         assertNotNull(settings.findViewById<View>(R.id.btnA11y))
         assertNotNull(settings.findViewById<View>(R.id.btnLoc))
         assertNotNull(settings.findViewById<View>(R.id.btnOverlay))
         assertNotNull(settings.findViewById<View>(R.id.btnNoti))
-        assertNotNull(settings.findViewById<View>(R.id.swFloat))
         assertNotNull(settings.findViewById<View>(R.id.btnVip))
+        assertEquals(0, settings.resources.getIdentifier("swFloat", "id", settings.packageName))
+    }
+
+    /** v1.0.11 — 첫 화면 웹의 '플로팅 바' 버튼을 진짜 화면 위 바에 잇는 스크립트가 걸려 있는지. */
+    @Test
+    fun firstScreenFloatButtonIsWiredToTheOverlay() {
+        assertTrue(FloatingBarToggle.WIRE_JS.contains("setFloatingBar"))
+        assertTrue(FloatingBarToggle.WIRE_JS.contains(FloatingBarToggle.NAME))
+        assertTrue(FloatingBarToggle.WIRE_JS.contains("toggleFloatBar"))
     }
 
     @Test

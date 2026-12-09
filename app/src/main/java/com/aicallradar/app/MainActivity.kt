@@ -568,6 +568,12 @@ class MainActivity : Activity() {
             }
         }
 
+        // 첫 화면의 '플로팅 바' 버튼이 진짜 화면 위 바를 켜고 끄도록 잇는다.
+        try {
+            web.addJavascriptInterface(FloatingBarToggle(this), FloatingBarToggle.NAME)
+        } catch (_: Exception) {
+        }
+
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -577,6 +583,7 @@ class MainActivity : Activity() {
                 tvMapLoading.visibility = View.GONE
                 mapError.visibility = View.GONE
                 applyRadarHud()
+                wireFloatToggle()
                 pushLocation(force = true)
             }
 
@@ -643,6 +650,14 @@ class MainActivity : Activity() {
     private fun applyRadarHud() {
         try {
             web.evaluateJavascript(radarHudJs(), null)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 페이지의 `플로팅 바` 버튼을 화면 위 바에 잇는다(페이지를 다시 열 때마다 한 번). */
+    private fun wireFloatToggle() {
+        try {
+            web.evaluateJavascript(FloatingBarToggle.WIRE_JS, null)
         } catch (_: Exception) {
         }
     }

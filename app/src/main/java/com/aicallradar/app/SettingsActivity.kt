@@ -16,7 +16,6 @@ import com.aicallradar.app.data.TrialManager
  * ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 둔다.
  *  - 필수 권한 4종(접근성·위치·다른 앱 위에 표시·알림)
  *  - 탐색 반경(500m / 1km) · 감시 앱(카카오T·티맵·로지·콜마너) 켜기/끄기
- *  - 플로팅 바 ON/OFF
  *  - PRO 코드 입력·적용 상태
  *
  * 공유 서버 주소·감시할 기사 앱 패키지·익명 기기 ID 는 화면에 두지 않는다.
@@ -33,8 +32,6 @@ class SettingsActivity : Activity() {
     private lateinit var stNoti: TextView
     private lateinit var btnNoti: TextView
 
-    private lateinit var swFloat: Switch
-
     private lateinit var chipRadius500: TextView
     private lateinit var chipRadius1000: TextView
     private lateinit var swAppKakao: Switch
@@ -48,7 +45,6 @@ class SettingsActivity : Activity() {
     private lateinit var etVip: EditText
     private lateinit var btnVip: TextView
 
-    private var bindingSwitch = false
     private var bindingApps = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +55,6 @@ class SettingsActivity : Activity() {
         findViewById<TextView>(R.id.btnBack).setOnClickListener { finish() }
         setupChecklist()
         setupRadar()
-        setupFloat()
         setupTier()
         setupLegal()
         setupVersion()
@@ -70,11 +65,6 @@ class SettingsActivity : Activity() {
         renderChecklist()
         renderRadar()
         renderTier()
-        // 화면에 다시 돌아올 때마다 스위치 리스너가 서비스를 또 띄우지 않게 값만 맞춘다.
-        bindingSwitch = true
-        swFloat.isChecked = Prefs.floatEnabled(this) && AppPermissions.overlay(this) &&
-            TrialManager.isPro(this)
-        bindingSwitch = false
     }
 
     private fun bindViews() {
@@ -86,8 +76,6 @@ class SettingsActivity : Activity() {
         btnOverlay = findViewById(R.id.btnOverlay)
         stNoti = findViewById(R.id.stNoti)
         btnNoti = findViewById(R.id.btnNoti)
-
-        swFloat = findViewById(R.id.swFloat)
 
         chipRadius500 = findViewById(R.id.chipRadius500)
         chipRadius1000 = findViewById(R.id.chipRadius1000)
@@ -191,31 +179,6 @@ class SettingsActivity : Activity() {
     private fun styleRadiusChip(chip: TextView, on: Boolean) {
         chip.setTextColor(getColor(if (on) R.color.accent else R.color.muted))
         chip.background = getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
-    }
-
-    // ----------------------------------------------------------- floating bar
-
-    private fun setupFloat() {
-        swFloat.setOnCheckedChangeListener { _, checked ->
-            if (bindingSwitch) return@setOnCheckedChangeListener
-            if (checked && !TrialManager.isPro(this)) {
-                swFloat.isChecked = false
-                toast("플로팅 바는 PRO 기능입니다. 무료 체험 중이거나 지인 코드를 등록하면 쓸 수 있어요")
-                return@setOnCheckedChangeListener
-            }
-            if (checked && !AppPermissions.overlay(this)) {
-                swFloat.isChecked = false
-                toast("'다른 앱 위에 표시' 권한을 먼저 허용해 주세요")
-                AppPermissions.openOverlay(this)
-                return@setOnCheckedChangeListener
-            }
-            Prefs.setFloatEnabled(this, checked)
-            if (checked) {
-                FloatingBarService.start(this)
-            } else {
-                FloatingBarService.stop(this)
-            }
-        }
     }
 
     // ---------------------------------------------------------------- PRO tier

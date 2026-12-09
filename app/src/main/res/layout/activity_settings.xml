@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 남긴다.
-  필수 권한 4종 · 탐색 설정(반경·감시 앱) · 플로팅 바 ON/OFF · PRO 코드 입력.
+  필수 권한 4종 · 탐색 설정(반경·감시 앱) · PRO 코드 입력.
   (서버 주소·패키지·기기 ID 는 앱이 알아서 쓴다)
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -360,43 +360,6 @@
 
                     <Switch
                         android:id="@+id/swAppColma"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- ============== 레이더 ============== -->
-            <LinearLayout style="@style/Card">
-
-                <TextView
-                    style="@style/CardTitle"
-                    android:text="레이더" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            style="@style/RowTitle"
-                            android:text="플로팅 바" />
-
-                        <TextView
-                            style="@style/RowDesc"
-                            android:text="지도·기사 앱 위에 얇은 레이더 바를 띄웁니다" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/swFloat"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />
                 </LinearLayout>
