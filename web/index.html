@@ -1,0 +1,3041 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="apple-mobile-web-app-title" content="AI 콜레이더">
+<meta name="theme-color" content="#0B0F17">
+<script>
+  /* 앱(WebView) 안에서는 네이티브 헤더·탭이 이미 있으므로 웹 헤더·탭을 접는다 — 지도가 첫 화면에 바로 들어오게. */
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var app = q.get('app') === '1' || q.get('app') === 'true';
+      var ua = navigator.userAgent || '';
+      if (!app && (/;\s*wv\)/.test(ua) || /AI[- ]?Call[- ]?Radar/i.test(ua))) app = true;
+      if (!app && (window.AndroidBridge || window.AICallApp)) app = true;
+      if (app) document.documentElement.classList.add('app-mode');
+    } catch (e) {}
+  })();
+</script>
+<title>AI 콜레이더</title>
+<script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1243c53fd335d45b7a1aa74ab5c16011&autoload=false&libraries=services"></script>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --surface: #131a26;
+    --surface-2: #1a2333;
+    --border: rgba(148, 163, 184, 0.14);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.22);
+    --hot: #fb7185;
+    --hot-glow: rgba(251, 113, 133, 0.25);
+    --good: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .push-banner {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translate(-50%, -140%);
+    width: calc(100% - 24px);
+    max-width: 440px;
+    background: rgba(19, 26, 38, 0.96);
+    border: 1px solid var(--hot);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 20px var(--hot-glow);
+    border-radius: 16px;
+    padding: 12px 14px;
+    z-index: 999;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    backdrop-filter: blur(12px);
+  }
+  .push-banner.show { transform: translate(-50%, 0); }
+  .push-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--hot);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .push-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  .push-body { font-size: 12px; color: var(--muted); }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0284c7, #38bdf8);
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    box-shadow: 0 0 16px var(--accent-glow);
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .sub { font-size: 11px; color: var(--muted); }
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--good);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--good);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.35); }
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 9px 4px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .app-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .app-bar-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .app-chip {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .app-chip.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+  .rank-hero {
+    display: block;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(19, 26, 38, 0.9));
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 16px;
+    padding: 10px 12px 9px;
+    margin-bottom: 8px;
+  }
+  .rank-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+  .rank-loc { font-size: 12px; color: var(--accent); font-weight: 700; }
+  .rank-main { font-size: 16px; font-weight: 800; margin: 0; white-space: nowrap; }
+  .rank-sub { font-size: 11px; color: var(--muted); }
+  .app-rank-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .app-rank-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .app-rank-pill.vip {
+    border-color: rgba(251, 191, 36, 0.45);
+    color: var(--warn);
+    background: rgba(251, 191, 36, 0.1);
+  }
+  .app-rank-pill.top {
+    border-color: rgba(52, 211, 153, 0.45);
+    color: var(--good);
+  }
+  .rank-badge {
+    text-align: center;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .rank-num { font-size: 24px; font-weight: 800; color: var(--warn); line-height: 1.05; }
+  .rank-label { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+  /* 추천 스팟 줄 — [배지] + 구역명·건수를 한 줄에 붙여 카드 높이를 1~2줄 줄인다. */
+  .rank-rec {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.22);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .rank-rec .tag-hot { flex: 0 0 auto; padding: 2px 7px; font-size: 10.5px; }
+  .rank-rec-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rank-rec-dist { flex: 0 0 auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .rank-hero .btn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 7px; }
+  .rank-note { font-size: 10.5px; color: var(--muted); margin: 6px 2px 8px; }
+  .tag-hot {
+    background: var(--hot-glow);
+    color: var(--hot);
+    border: 1px solid rgba(251, 113, 133, 0.4);
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .btn {
+    border: 0;
+    border-radius: 11px;
+    padding: 9px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #06131f; }
+  .btn-hot { background: var(--hot); color: #1f060c; }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.is-idle { opacity: 0.6; }
+
+  .map-box {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #162235 0%, #0b1019 100%);
+    border: 1px solid var(--border);
+  }
+  .map-locate {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 6;
+    background: rgba(11, 15, 23, 0.88);
+    color: #e0f2fe;
+    border: 1px solid rgba(56, 189, 248, 0.7);
+    border-radius: 9px;
+    padding: 5px 9px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  .map-locate.on { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  /* 지도 위 레이더 반경 전환(500m / 1km) */
+  .map-radius {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    z-index: 6;
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    background: rgba(11, 15, 23, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 9px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  .map-radius-btn {
+    border: 0;
+    background: transparent;
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .map-radius-btn.on {
+    background: rgba(56, 189, 248, 0.22);
+    color: #e0f2fe;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.6);
+  }
+  svg.radar { display: block; width: 100%; height: auto; }
+  .kakao-map {
+    width: 100%;
+    height: 380px;
+    background: #e5e7eb;
+  }
+  /* 타일만 어둑하게 반전해 다크 UI에 맞춘다 (배지·원은 원래 색 유지) */
+  #kakaoMap img {
+    filter: none;
+  }
+  .map-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: radial-gradient(circle at 50% 45%, #162235 0%, #0b1019 100%);
+  }
+  .map-loading[hidden] { display: none; }
+  .map-fallback[hidden] { display: none; }
+  /* 내 현재 위치 마커 */
+  .km-me { position: relative; width: 0; height: 0; pointer-events: none; }
+  .km-me-dot {
+    position: absolute;
+    left: -7px; top: -7px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2.5px solid #0b0f17;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85), 0 0 14px rgba(56, 189, 248, 0.6);
+  }
+  .km-me-ring {
+    position: absolute;
+    left: -17px; top: -17px;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 2px solid rgba(56, 189, 248, 0.7);
+    animation: mePulse 2.4s ease-out infinite;
+  }
+  @keyframes mePulse {
+    0% { transform: scale(0.55); opacity: 0.95; }
+    70% { transform: scale(1.35); opacity: 0; }
+    100% { transform: scale(1.35); opacity: 0; }
+  }
+  .km-me-label {
+    position: absolute;
+    left: 11px; top: 9px;
+    white-space: nowrap;
+    background: rgba(11, 15, 23, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.75);
+    color: #e0f2fe;
+    font-size: 10px;
+    font-weight: 800;
+    border-radius: 8px;
+    padding: 2px 6px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+  .geo-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .geo-line .geo-status { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+  .geo-line .geo-status b { color: var(--accent); font-weight: 800; }
+  .geo-btn {
+    flex: none;
+    background: var(--surface-2);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .live-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .live-strip[hidden] { display: none; }
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--good);
+    box-shadow: 0 0 6px var(--good);
+    display: inline-block;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .lg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* ===== 콜 지도: 5/10/30분 · 큰 콜 · 오늘의 콜 ===== */
+  .call-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .call-bar .seg { flex: 0 0 auto; }
+  .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .seg-btn { border: 0; background: transparent; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+  .seg-btn.on { background: rgba(56, 189, 248, 0.16); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45); }
+  .seg-btn:disabled { opacity: 0.4; cursor: default; }
+  .big-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer; }
+  .big-toggle em { font-style: normal; font-size: 10px; opacity: 0.8; }
+  .big-toggle.on { color: var(--warn); border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.10); }
+  .big-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .call-bar-count { font-size: 11px; color: var(--muted); margin-left: 2px; white-space: nowrap; }
+  .call-legend { display: flex; font-size: 10.5px; color: var(--muted); margin-top: 7px; }
+  .call-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .call-legend b { font-weight: 700; color: rgba(148, 163, 184, 0.55); margin: 0 1px; }
+  @media (max-width: 430px) { .call-legend { font-size: 9.5px; } .call-legend span { gap: 4px; } }
+  .cl-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.7); }
+  .cl-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18); animation: kcPulse 2.6s ease-out infinite; }
+  /* 지도 위 콜 핀 — 평소엔 깔끔한 색상 점(최근 5분은 펄스 링), 클릭 시 돋보기처럼 커지며 하단 미리보기 바 표시 */
+  .kc-pin { position: relative; width: 0; height: 0; cursor: pointer; }
+  .kc-cap { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+    width: 15px; height: 15px; border-radius: 50%; background: var(--fc, #06b6d4); border: 2.5px solid #ffffff;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45); transition: transform 0.16s ease, box-shadow 0.16s ease; }
+  .kc-pin.big .kc-cap { width: 18px; height: 18px; border-width: 2.5px; }
+  .kc-pin.fresh .kc-cap { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 12px var(--fc, #06b6d4); }
+  .kc-ring, .kc-ring::after { position: absolute; border-radius: 50%; pointer-events: none; }
+  .kc-ring { left: -22px; top: -22px; width: 44px; height: 44px; border: 1.5px solid rgba(56, 189, 248, 0.95); animation: kcPulse 2.6s ease-out infinite; }
+  .kc-ring::after { content: ""; left: 8px; top: 8px; width: 24px; height: 24px; border: 1px solid rgba(125, 211, 252, 0.9); animation: kcPulse 2.6s ease-out infinite 0.8s; }
+  @keyframes kcPulse { 0% { transform: scale(0.35); opacity: 0.95; } 65% { opacity: 0.28; } 100% { transform: scale(1.5); opacity: 0; } }
+  .kc-pin.sel .kc-cap { transform: translate(-50%, -50%) scale(1.38); box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.55), 0 4px 14px rgba(0, 0, 0, 0.65); }
+  /* 지도 하단 미리보기 바 */
+  .call-preview { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 8; display: flex; align-items: center; gap: 7px;
+    background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 11px; padding: 7px 9px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(56, 189, 248, 0.10); backdrop-filter: blur(8px); font-size: 11.5px; }
+  .call-preview[hidden] { display: none; }
+  .cp-grade { font-weight: 800; font-size: 11px; white-space: nowrap; }
+  .cp-route { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; font-weight: 700; }
+  .cp-fare { font-weight: 800; color: #fbbf24; white-space: nowrap; }
+  .cp-ago { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+  .cp-close { border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; padding: 0 2px; }
+  /* 지도 아래 콜 로그 */
+  .call-log-card { margin-top: 12px; }
+  .call-log-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .call-subtabs { display: inline-flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 3px; }
+  .call-subtab { border: 0; background: transparent; color: var(--muted); font-family: inherit; font-size: 12.5px; font-weight: 800; padding: 6px 11px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .call-subtab.on { background: rgba(56, 189, 248, 0.15); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4); }
+  .call-subtab span { font-size: 10px; font-weight: 800; color: inherit; background: rgba(148, 163, 184, 0.18); border-radius: 999px; padding: 1px 6px; }
+  .call-fit { margin-left: auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 6px 9px; border-radius: 9px; cursor: pointer; }
+  .call-log-sub { font-size: 10.5px; color: var(--muted); margin: 8px 0 6px; }
+  .call-list { display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow: auto; }
+  .call-row { border: 1px solid transparent; border-left: 3px solid var(--tc, #334155); background: var(--surface-2); border-radius: 10px; padding: 7px 10px; text-align: left; color: var(--text); font-family: inherit; cursor: pointer; width: 100%; }
+  .call-row.sel { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25); }
+  .rc1 { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .rc-badge { font-weight: 800; font-size: 10.5px; color: var(--tc, #94a3b8); background: rgba(148, 163, 184, 0.13); border-radius: 6px; padding: 1px 5px; }
+  .rc-fare { margin-left: auto; font-weight: 800; color: #e2e8f0; font-size: 12px; }
+  .rc-ago { font-size: 10.5px; color: var(--muted); }
+  .rc2 { font-size: 12.5px; font-weight: 700; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc3 { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .rc-empty { padding: 16px 10px; text-align: center; color: var(--muted); font-size: 11.5px; border: 1px dashed var(--border); border-radius: 10px; }
+  @media (max-width: 480px) {
+    .big-toggle em { display: none; }
+    .call-log-head { flex-wrap: wrap; row-gap: 6px; }
+    .rc-fare { font-size: 11.5px; }
+  }
+
+  /* 구역 비교 1줄 — 별도 카드 대신 요약 카드 안에서 가로로 넘겨 본다. */
+  .zone-strip { display: flex; align-items: center; gap: 7px; margin-top: 7px; }
+  .zone-strip-label {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .zone-strip-items {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+  }
+  .zone-strip-items::-webkit-scrollbar { display: none; }
+  .zone-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .zone-chip span { color: var(--muted); font-weight: 700; font-size: 11px; }
+  .zone-chip.on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 1px var(--accent-glow); }
+  .zone-list { display: flex; flex-direction: column; gap: 8px; }
+  .zone-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+    font-family: inherit;
+    width: 100%;
+  }
+  .zone-item.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent-glow);
+  }
+  .zone-name { font-size: 14px; font-weight: 700; line-height: 1.3; }
+  .zone-meta { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+  .zone-right { text-align: right; white-space: nowrap; }
+  .zone-rank { font-size: 13px; font-weight: 800; }
+  .c-hot { color: var(--hot); }
+  .c-good { color: var(--good); }
+  .c-warn { color: var(--warn); }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: 0; }
+  .setting-label { font-size: 14px; font-weight: 700; }
+  .setting-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #334155;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .slider:before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  input:checked + .slider { background: var(--good); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+  .feed-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .feed-time { color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+  .float-bar {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 24px);
+    max-width: 720px;
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 999px;
+    padding: 9px 14px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 60;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    font-size: 12px;
+  }
+  .float-bar.show { display: flex; }
+  .float-close {
+    border: 0;
+    background: rgba(255,255,255,0.1);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* ===================== 운행일지(가계부) ===================== */
+  .log-hero {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, rgba(52, 211, 153, 0.14), rgba(19, 26, 38, 0.94));
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .log-shift { font-size: 11.5px; color: var(--good); font-weight: 700; }
+  .log-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .log-big { font-size: 27px; font-weight: 800; color: var(--good); line-height: 1.15; }
+  .log-count {
+    text-align: center;
+    padding: 9px 14px;
+    border-radius: 14px;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+  .log-count-num { font-size: 20px; font-weight: 800; color: var(--good); line-height: 1.1; }
+  .log-kv { font-size: 12px; color: var(--text); margin-top: 6px; }
+  .log-kv.sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .app-cmp-row {
+    display: grid;
+    grid-template-columns: 58px 36px 1fr 74px;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    font-size: 12px;
+  }
+  .app-cmp-name { font-weight: 700; }
+  .app-cmp-name.on { color: var(--text); }
+  .app-cmp-name.off { color: var(--muted); }
+  .app-cmp-count { font-size: 11px; color: var(--muted); }
+  .app-cmp-bar { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .app-cmp-fill { height: 100%; background: var(--good); border-radius: 999px; }
+  .app-cmp-net { text-align: right; font-weight: 700; color: var(--good); }
+  .app-cmp-net.zero { color: var(--muted); }
+
+  .cal-head {
+    display: grid;
+    grid-template-columns: 38px 1fr 38px;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .cal-nav {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 7px 0;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .cal-month { text-align: center; font-size: 14px; font-weight: 800; }
+  .cal-weekdays, .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+  }
+  .cal-weekdays div {
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    padding-bottom: 2px;
+  }
+  .cal-weekdays div:first-child { color: var(--hot); }
+  .cal-cell {
+    min-height: 42px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 1px;
+    cursor: pointer;
+  }
+  .cal-cell.empty { background: transparent; border: 0; cursor: default; }
+  .cal-cell.has { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.28); }
+  .cal-cell.today { box-shadow: 0 0 0 1px var(--accent) inset; }
+  .cal-cell.sel { border-color: var(--accent); background: rgba(56, 189, 248, 0.22); }
+  .cal-day { font-size: 11px; font-weight: 700; }
+  .cal-sub { font-size: 8px; color: var(--good); margin-top: 1px; white-space: nowrap; }
+
+  .log-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 11px;
+    margin-bottom: 7px;
+    font-size: 12px;
+  }
+  .log-item-top { display: flex; align-items: center; gap: 6px; }
+  .log-app {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+    border-radius: 6px;
+    padding: 1px 6px;
+  }
+  .log-time { font-size: 10px; color: var(--muted); flex: 1; }
+  .log-net { font-size: 13px; font-weight: 800; color: var(--good); white-space: nowrap; }
+  .log-net.off { color: var(--muted); }
+  .log-route { font-size: 12px; margin-top: 3px; line-height: 1.35; }
+  .log-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .log-actions { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .mini-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mini-btn.hot { color: var(--hot); border-color: rgba(251, 113, 133, 0.45); }
+  .log-group {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 10px 0 4px;
+  }
+  .log-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .log-form input, .log-form select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+  .log-form input::placeholder { color: var(--muted); }
+  .log-form .wide { grid-column: 1 / -1; }
+  .log-empty { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+  /* 앱(WebView) 안 — 네이티브 헤더·탭과 겹치는 웹 헤더·탭을 접고 지도를 맨 위에 붙인다. */
+  html.app-mode .wrap { padding-top: 8px; }
+  html.app-mode header,
+  html.app-mode .tabs { display: none; }
+  html.app-mode .push-banner { top: 6px; }
+  /* 앱에서는 콜 앱 선택이 ⚙️ 설정에 있고, 지도 탭에서는 통합 카드가 바로 올라오게 접는다. */
+  html.app-mode .app-bar { display: none; }
+</style>
+</head>
+<body>
+<div class="push-banner" id="pushBanner" onclick="hidePush()">
+  <div class="push-top">
+    <span>AI 콜레이더 · 500m 앱 푸시</span>
+    <span class="mono">방금 전</span>
+  </div>
+  <div class="push-title" id="pushTitle">실수신 데이터 수집 중</div>
+  <div class="push-body" id="pushBody">앱이 보낸 콜 수신이 쌓이면 내 반경 공백을 알려드립니다</div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">📡</div>
+      <div>
+        <h1>AI 콜레이더</h1>
+        <div class="sub">500m 순번 · 공백 푸시</div>
+      </div>
+    </div>
+    <div class="live-pill"><span class="dot"></span>500m 레이더</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('radar', this)">500m 레이더</button>
+    <button class="tab" onclick="showTab('log', this)">운행일지</button>
+    <button class="tab" onclick="showTab('push', this)">앱 푸시 설정</button>
+  </div>
+
+  <div class="app-bar">
+    <span class="app-bar-label">내 콜 앱</span>
+    <div class="chips" id="appChips" style="flex-wrap:nowrap;"></div>
+  </div>
+
+  <!-- TAB 1: RADAR -->
+  <section id="tab-radar" class="panel active">
+    <div class="rank-hero">
+      <div class="rank-head">
+        <div>
+          <div class="rank-loc" id="myLocLabel">내 반경 500m · 위치 확인 중</div>
+          <div class="rank-main" id="myStatusMain">실수신 0건 · 수집 대기 중</div>
+          <div class="rank-sub" id="myStatusSub">콜 수신이 쌓이면 자동으로 채워집니다</div>
+        </div>
+        <div class="rank-badge">
+          <div class="rank-num mono" id="myRankNum">—</div>
+          <div class="rank-label">실수신 순번(추정)</div>
+        </div>
+      </div>
+      <div class="app-rank-row" id="myAppRanks"></div>
+
+      <div class="rank-rec" id="recBody" onclick="moveToBest()" title="눌러서 지도에서 그 구역 확인">
+        <span class="tag-hot">추천 스팟</span>
+        <span class="rank-rec-title" id="recTitle">추천 스팟 계산 중</span>
+        <span class="mono rank-rec-dist" id="recDist"></span>
+      </div>
+
+      <div class="zone-strip" id="zoneStrip">
+        <span class="zone-strip-label" id="zoneListNote">내 주변</span>
+        <div class="zone-strip-items" id="zoneList"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-hot" id="moveRecBtn" onclick="moveToBest()">추천 스팟 이동</button>
+        <button class="btn btn-ghost" onclick="toggleFloatBar()">플로팅 바</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span id="mapTitle">실시간 콜 지도</span>
+        <span class="mono" id="mapRadiusNote" style="font-size:11px;white-space:nowrap;">원 = 반경 500m</span>
+      </div>
+      <div class="map-box">
+        <div id="kakaoMap" class="kakao-map" role="region" aria-label="콜 레이더 지도"></div>
+        <div class="map-radius" id="mapRadiusSeg" role="group" aria-label="레이더 반경">
+          <button class="map-radius-btn on" data-r="500" onclick="setRadius(500)" title="반경 500m">500m</button>
+          <button class="map-radius-btn" data-r="1000" onclick="setRadius(1000)" title="반경 1km">1km</button>
+        </div>
+        <button class="map-locate" id="mapLocateBtn" onclick="focusMyLocation()" title="내 위치로 복귀">📍 내 위치</button>
+        <div class="map-loading" id="mapLoading">🗺️ 카카오맵 불러오는 중…</div>
+        <div class="map-fallback" id="mapFallback" hidden>
+          <svg class="radar" viewBox="0 0 420 290" id="radarSvg">
+            <defs>
+              <radialGradient id="rgHot" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fb7185" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <g stroke="rgba(148,163,184,0.1)" stroke-width="1">
+              <line x1="0" y1="72" x2="420" y2="72"/>
+              <line x1="0" y1="145" x2="420" y2="145"/>
+              <line x1="0" y1="218" x2="420" y2="218"/>
+              <line x1="84" y1="0" x2="84" y2="290"/>
+              <line x1="168" y1="0" x2="168" y2="290"/>
+              <line x1="252" y1="0" x2="252" y2="290"/>
+              <line x1="336" y1="0" x2="336" y2="290"/>
+            </g>
+            <line x1="28" y1="125" x2="392" y2="112" stroke="rgba(255,255,255,0.18)" stroke-width="4"/>
+            <line x1="245" y1="30" x2="256" y2="265" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+            <line x1="332" y1="30" x2="342" y2="265" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+            <g id="mapNodes"></g>
+          </svg>
+          <div class="map-loading" style="z-index:3;background:none;align-items:flex-start;padding-top:10px;font-size:11px;">카카오맵을 불러오지 못해 미리보기 지도로 표시 중</div>
+        </div>
+        <div class="call-preview" id="callPreview" hidden>
+          <span class="cp-grade" id="cpGrade">일반</span>
+          <span class="cp-route" id="cpRoute">출발 → 도착</span>
+          <span class="cp-fare mono" id="cpFare">—</span>
+          <span class="cp-ago" id="cpAgo"></span>
+          <button class="cp-close" onclick="closeCallPreview()" aria-label="닫기">×</button>
+        </div>
+      </div>
+
+      <div class="call-bar">
+        <div class="seg" id="callWindowSeg">
+          <button class="seg-btn on" data-w="5" onclick="setCallWindow(5)">5분</button>
+          <button class="seg-btn" data-w="10" onclick="setCallWindow(10)">10분</button>
+          <button class="seg-btn" data-w="30" onclick="setCallWindow(30)">30분</button>
+        </div>
+        <button class="big-toggle" id="bigOnlyBtn" onclick="toggleBigOnly()" aria-pressed="false">
+          <span class="big-dot"></span>큰 콜만 <em>2만+ · 프리미엄·추천가</em>
+        </button>
+        <span class="call-bar-count mono" id="callBarCount">0건</span>
+      </div>
+      <div class="call-legend"><span><i class="cl-ring"></i>5분 이내<b>·</b><i class="cl-dot" style="background:#10b981"></i>민트 2만 이하<b>·</b><i class="cl-dot" style="background:#f59e0b"></i>오렌지 2~4만<b>·</b><i class="cl-dot" style="background:#f43f5e"></i>레드 4만 이상</span></div>
+      <div class="geo-line">
+        <span class="geo-status"><i class="lg-dot" style="background:#38bdf8"></i><span id="myGeoStatus">내 위치 확인 중…</span></span>
+        <button class="geo-btn" onclick="focusMyLocation()">📍 내 위치로</button>
+      </div>
+      <div class="live-strip" id="liveStrip" hidden>
+        <span class="live-dot"></span>
+        <span id="liveText">실시간 수신 데이터 연결 중…</span>
+      </div>
+    </div>
+
+    <div class="rank-note">수신 시간차로 순번 추정 · 카카오 현금콜 -20% · 로지·콜마너 실수령 환산</div>
+
+    <div class="card call-log-card">
+      <div class="call-log-head">
+        <div class="call-subtabs">
+          <button class="call-subtab on" data-tab="live" onclick="setCallTab('live')">실시간 콜 <span id="cntLive">0</span></button>
+          <button class="call-subtab" data-tab="today" onclick="setCallTab('today')">오늘의 콜 <span id="cntToday">0</span></button>
+        </div>
+        <button class="call-fit" onclick="fitCallMarkers()">지도에 콜 맞추기</button>
+      </div>
+      <div class="call-log-sub" id="callLogSub">최근 5분 · 전체 · 0건</div>
+      <div class="call-list" id="callList">
+        <div class="rc-empty">앱이 콜을 잡으면 여기에 쌓입니다 · 실수신 0건</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PUSH -->
+  <section id="tab-push" class="panel">
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>내가 쓰는 콜 앱 설정</span><span style="font-size:11px;color:var(--accent)">1~4개 선택</span></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">표시 및 알림 받을 콜 앱</div>
+          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 순번만 집계됩니다</div>
+        </div>
+      </div>
+      <div class="chips" id="settingsAppChips" style="padding-top:4px;margin-bottom:10px;"></div>
+      <div class="setting-row" style="border-top:1px solid var(--border);padding-top:10px;border-bottom:0;padding-bottom:0;">
+        <div>
+          <div class="setting-label">카카오T 콜 종류 필터</div>
+          <div class="setting-desc">제휴(070) → 저단가(칼질) → 일반 → 추천가 → 프리미엄 → 귀가지원 순</div>
+        </div>
+      </div>
+      <div class="chips" id="kakaoTypeChips" style="padding-top:6px;"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>구독 등급별 알림 구조</span><span style="font-size:11px;color:var(--warn)">무료 vs PRO</span></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">무료 기본 알림</div>
+          <div class="setting-desc">주변 혼잡도 요약 · 일반 공백 알림 (10~15분 주기)</div>
+        </div>
+        <span class="chip on" style="cursor:default;">기본 제공</span>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">PRO 구독 전용 알림 <span style="color:var(--hot);font-size:11px;">★ 핵심</span></div>
+          <div class="setting-desc">기사 0명 즉시 공백 푸시 · 순번 밀림 탈출 · 고단가 콜 몰림 포착</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="optPro" checked onchange="saveOpt('pro_tier', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>앱 푸시 알림 조건</span><span style="font-size:11px;color:var(--good)">무료 · 즉시 발송</span></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">500m 빈 스팟 푸시 알림</div>
+          <div class="setting-desc">선택한 콜 앱 기준 인접 500m 구역에 공백이 생기면 즉시 알림</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="optPush" checked onchange="saveOpt('push_enabled', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">내 순번 밀림 알림</div>
+          <div class="setting-desc">현재 500m 반경 내 앞순위 기사가 기준 이상이면 이동 제안</div>
+        </div>
+        <div class="chips" id="rankChips"></div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">콜 수신 · 이동 탐색 반경</div>
+          <div class="setting-desc">콜은 500m 이내만 잡히므로 단거리 위주로 설정</div>
+        </div>
+        <div class="chips" id="distChips"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="triggerPush()">지금 푸시 알림 테스트</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>최근 AI 푸시 발송 예시</span></div>
+      <div id="pushFeed"></div>
+    </div>
+  </section>
+  <!-- TAB 3: 운행일지(콜레이더 가계부) -->
+  <section id="tab-log" class="panel">
+    <div class="log-hero">
+      <div>
+        <div class="log-shift" id="logShift">근무일 계산 중</div>
+        <div class="log-label">진짜 순수익 (수수료·보험·교통비 빼고)</div>
+        <div class="log-big" id="logNet">0원</div>
+        <div class="log-kv sub" id="logAvg">콜 0건</div>
+      </div>
+      <div class="log-count">
+        <div class="log-count-num" id="logCount">0건</div>
+        <div class="log-label">총 콜수</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>오늘 정산</span><span class="mono" style="font-size:11px;">낮 12시 → 다음날 11:59</span></div>
+      <div class="log-kv" id="logFare">총 요금 0원</div>
+      <div class="log-kv sub" id="logFees">수수료 0원 · 보험료 0원</div>
+      <div class="log-kv sub" id="logTransit">교통비 0원 · 팁·경유 +0원</div>
+      <div class="log-kv sub" style="margin-top:8px;">안드로이드 앱은 기사 앱 배정 완료 화면을 읽어 자동으로 쌓고, 아이폰은 여기서 직접 넣거나 고치면 됩니다.</div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>앱별 수익 비교 (이번 근무일)</span></div>
+      <div id="logAppCmp"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="cal-head">
+        <button class="cal-nav" onclick="logMoveMonth(-1)">◀</button>
+        <div class="cal-month" id="logMonth">2026년 12월</div>
+        <button class="cal-nav" onclick="logMoveMonth(1)">▶</button>
+      </div>
+      <div class="cal-weekdays">
+        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      </div>
+      <div class="cal-grid" id="logCal" style="margin-top:4px;"></div>
+      <div class="setting-desc" style="margin-top:8px;">칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그날 운행만 아래에 보입니다.</div>
+      <div class="setting-row" style="border-bottom:0;padding-bottom:0;">
+        <div class="setting-label" id="logFilterLabel" style="font-size:12px;color:var(--accent)">전체 기간</div>
+        <button class="mini-btn" onclick="logClearFilter()">전체 보기</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>운행 목록</span><span style="font-size:11px;color:var(--muted)">누르면 수정</span></div>
+      <div id="logList"></div>
+      <div class="log-empty" id="logEmpty">아직 기록이 없습니다. 아래에 직접 넣거나 '예시 4건'을 눌러 달력이 어떻게 보이는지 확인해 보세요.</div>
+
+      <div class="log-form">
+        <input id="fOrigin" class="wide" placeholder="출발지 (예: 역삼동)">
+        <input id="fDest" class="wide" placeholder="도착지 (예: 판교)">
+        <select id="fApp">
+          <option value="kakao">카카오T</option>
+          <option value="tmap">티맵</option>
+          <option value="colma">콜마너</option>
+          <option value="logi">로지</option>
+        </select>
+        <select id="fPay">
+          <option value="P">P (카드·선결제)</option>
+          <option value="현금">현금</option>
+        </select>
+        <input id="fFare" type="number" inputmode="numeric" placeholder="요금 (원)">
+        <input id="fTip" type="number" inputmode="numeric" placeholder="팁 (원, 선택)">
+        <input id="fTransit" type="number" inputmode="numeric" class="wide" placeholder="교통비 (셔틀·택시·버스, 선택)">
+        <button class="btn btn-primary wide" onclick="logAddManual()">+ 운행 직접 입력</button>
+        <button class="btn btn-ghost" onclick="logSeed()">예시 4건</button>
+        <button class="btn btn-ghost" onclick="logClearAll()">전부 지우기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>운행일지 설정</span></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">건당 보험료</div>
+          <div class="setting-desc">콜 1건마다 자동으로 빼는 보험료입니다. 안 쓰면 0원으로 두세요.</div>
+        </div>
+        <input id="logInsurance" type="number" inputmode="numeric" value="0"
+               style="width:88px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:inherit;font-size:12px;padding:8px;text-align:right;"
+               onchange="logSaveInsurance()">
+      </div>
+      <div class="setting-desc" style="margin-top:8px;">기본 수수료 · 카카오T P 0% · 현금 20% · 티맵 P 0% · 로지·콜마너 20%</div>
+      <div class="setting-desc">운행일지는 이 브라우저(아이폰) 안에만 저장되고 서버로 보내지 않습니다.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const APPS = [
+  { id: 'kakao', label: '카카오T' },
+  { id: 'tmap',  label: '티맵' },
+  { id: 'colma', label: '콜마너' },
+  { id: 'logi',  label: '로지' }
+];
+
+const KAKAO_TYPES = [
+  { id: 'partner', label: '제휴(070)' },
+  { id: 'low',     label: '저단가(칼질)' },
+  { id: 'normal',  label: '일반' },
+  { id: 'rec',     label: '추천가' },
+  { id: 'vip',     label: '프리미엄' },
+  { id: 'home',    label: '귀가지원' }
+];
+
+/* 강남 7개 스팟은 '지도 위 이름표'일 뿐이다. 숫자는 /api/summary 실수신에서만 가져온다. */
+const ZONES = [
+  { id: 'posco',       name: '포스코사거리',    short: '포스코사거리', x: 250, y: 118 },
+  { id: 'samjung',     name: '삼성중앙역',      short: '삼성중앙역',   x: 295, y: 58  },
+  { id: 'samseong',    name: '삼성역·무역센터', short: '삼성역',       x: 342, y: 114 },
+  { id: 'seolleung_s', name: '선릉역 남단',     short: '선릉 남단',    x: 170, y: 148 },
+  { id: 'seolleung_e', name: '선릉 먹자골목',   short: '선릉 먹자',    x: 168, y: 88  },
+  { id: 'yeoksam',     name: '역삼역 사거리',   short: '역삼 사거리',  x: 82,  y: 125 },
+  { id: 'hanti',       name: '한티역 사거리',   short: '한티역',       x: 248, y: 222 }
+];
+
+/* 시계 방향 6방향 주변 바운더리 — 내 위치(또는 GPS 가 없을 때 지도 중심)를 기준으로
+   12시(북) · 2시(북동) · 4시(남동) · 6시(남) · 8시(남서) · 10시(북서) 방향에 자동 생성한다.
+   방향별 중심은 '내 반경' 원(반경 500m/1km)에 딱 붙거나 살짝 겹치게 둔다. */
+const RING_DIRS = [
+  { id: '__ring_0',   bearing: 0,   clock: '12시', compass: '북' },
+  { id: '__ring_60',  bearing: 60,  clock: '2시',  compass: '북동' },
+  { id: '__ring_120', bearing: 120, clock: '4시',  compass: '남동' },
+  { id: '__ring_180', bearing: 180, clock: '6시',  compass: '남' },
+  { id: '__ring_240', bearing: 240, clock: '8시',  compass: '남서' },
+  { id: '__ring_300', bearing: 300, clock: '10시', compass: '북서' }
+];
+
+/* 주변 바운더리 중심까지의 거리 — 반경 원끼리 접하거나(500m) 살짝 겹치게(1km) */
+function ringSpreadM(r) { return r >= 1000 ? 1800 : 1000; }
+
+let ringZones = [];          // 지금 기준 좌표 둘레의 6개 구역(방향 순서 그대로)
+let ringAnchor = null;       // 이 6개 구역을 만든 기준 좌표
+let ringAnchorRadius = 0;    // 만들 때의 반경(바뀌면 다시 만든다)
+let ringDongs = {};          // zone id → 역지오코딩으로 찾은 동 이름
+let ringDongCache = {};      // 'lat,lng' → 동 이름(자리를 다시 볼 때 재사용)
+let ringGeoSeq = 0;
+let liveRing = {};           // zone id → 서버가 센 방향별 실수신 집계
+
+let selectedApps = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('aicall_apps') || 'null');
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch (e) {}
+  return ['kakao', 'tmap', 'colma', 'logi'];
+})();
+
+let selectedKakaoTypes = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('aicall_kakao_types') || 'null');
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch (e) {}
+  return ['normal', 'rec', 'vip'];
+})();
+
+let currentZoneId = (function () {
+  const saved = localStorage.getItem('aicall_zone') || '';
+  if (saved.indexOf('__ring_') === 0) return '__me';   // 방향 구역은 그때의 자리라 다시 열면 의미가 없다
+  return saved || 'seolleung_s';
+})();
+let zonePickPinned = false;   // 목록에서 직접 고른 구역은 자동 정리로 밀어내지 않는다
+let rankThreshold = parseInt(localStorage.getItem('aicall_rank_limit') || '3', 10);
+let distLimit = localStorage.getItem('aicall_dist_limit') || '500m';
+let pushEnabled = localStorage.getItem('aicall_push_enabled') !== 'false';
+let proTier = localStorage.getItem('aicall_pro_tier') !== 'false';
+let bestZoneId = 'posco';
+let lastBest = null;          // 마지막 추천 구역(실수신 기준)
+
+function saveOpt(k, v) { localStorage.setItem('aicall_' + k, String(v)); }
+
+function toggleApp(id) {
+  if (selectedApps.includes(id)) {
+    if (selectedApps.length === 1) return; // keep at least 1
+    selectedApps = selectedApps.filter(a => a !== id);
+  } else {
+    selectedApps = [...selectedApps, id];
+  }
+  localStorage.setItem('aicall_apps', JSON.stringify(selectedApps));
+  render();
+}
+
+function toggleKakaoType(id) {
+  if (selectedKakaoTypes.includes(id)) {
+    if (selectedKakaoTypes.length === 1) return;
+    selectedKakaoTypes = selectedKakaoTypes.filter(t => t !== id);
+  } else {
+    selectedKakaoTypes = [...selectedKakaoTypes, id];
+  }
+  localStorage.setItem('aicall_kakao_types', JSON.stringify(selectedKakaoTypes));
+  render();
+}
+
+/* ===== 실수신 데이터(/api/summary) — 가상 수치는 표시하지 않는다 ===== */
+const NO_DATA_LABEL = '실수신 0건 · 수집 대기 중';
+const NO_DATA_SUB = '콜 수신이 쌓이면 자동으로 채워집니다';
+
+let liveSummary = null;   // 서버 요약 원본
+let liveSpots = {};       // spot id → 서버 집계 항목
+let liveNear = null;      // 내 좌표 반경 500m 서버 집계(RECENT 15분)
+let liveAt = 0;           // 마지막 수신 시각
+let liveError = false;
+
+function applySummary(data) {
+  liveSummary = data || null;
+  liveSpots = {};
+  if (data && Array.isArray(data.spots)) data.spots.forEach(s => { if (s && s.spot) liveSpots[s.spot] = s; });
+  liveRing = {};
+  if (data && Array.isArray(data.ring)) {
+    data.ring.forEach(r => {
+      if (!r || r.bearing == null) return;
+      liveRing['__ring_' + Number(r.bearing)] = {
+        calls_15m: r.calls_15m || 0,
+        drivers_15m: r.drivers_15m || 0,
+        by_app_15m: r.by_app_15m || {},
+        by_type_15m: r.by_type_15m || {},
+        last_at_ms: r.last_at_ms || 0
+      };
+    });
+  }
+  liveNear = (data && data.near) || null;
+  liveAt = data ? Date.now() : 0;
+}
+
+/* 구역 하나에 붙는 실수신 기록. 없으면 null (가짜로 채우지 않는다) */
+function realFor(z) {
+  if (!z) return null;
+  if (z.id === '__me') {
+    /* 반경 원이 내 위치를 떠나 있으면(다른 구역을 보고 있으면) 이 값은 '내 위치'의 값이 아니다. */
+    if (!liveNear || !refIsMe()) return null;
+    return {
+      calls_15m: liveNear.calls_15m || 0,
+      calls_30m: liveNear.calls_30m || 0,
+      drivers_15m: liveNear.drivers_15m || 0,
+      by_app_15m: liveNear.by_app_15m || {},
+      by_type_15m: liveNear.by_type_15m || {},
+      last_at_ms: liveNear.last_at_ms || 0
+    };
+  }
+  if (z.ring) {
+    /* 6방향 바운더리 집계 — 서버가 그 방향 구역 중심 반경으로 센 값만 쓴다. */
+    const r = liveRing[z.id];
+    if (!r) return null;
+    return {
+      calls_15m: r.calls_15m || 0,
+      calls_30m: r.calls_30m || 0,
+      drivers_15m: r.drivers_15m || 0,
+      by_app_15m: r.by_app_15m || {},
+      by_type_15m: r.by_type_15m || {},
+      last_at_ms: r.last_at_ms || 0
+    };
+  }
+  let s = liveSpots[z.id] || null;
+  if (!s && liveSummary && Array.isArray(liveSummary.spots)) {
+    s = liveSummary.spots.find(x => x && (x.name === z.name || x.spot === z.name)) || null;
+  }
+  return s;
+}
+
+/* 실수신만으로 계산한 구역 상태. 수신이 0건이면 순번·대기는 비워 둔다. */
+function zoneStats(z) {
+  const r = realFor(z);
+  const calls = r ? (r.calls_15m || 0) : 0;
+  const calls30 = r ? (r.calls_30m || 0) : 0;
+  const drivers = r ? (r.drivers_15m || 0) : 0;
+  const hasData = !!(r && (calls > 0 || calls30 > 0));
+  if (!hasData) {
+    return {
+      hasData: false, calls: 0, calls30, drivers, ahead: null, rank: null,
+      status: 'nodata', wait: '수집 대기 중', waitMin: null,
+      byApp: (r && r.by_app_15m) || {}, byType: (r && r.by_type_15m) || {},
+      lastAt: (r && r.last_at_ms) || 0, score: -1
+    };
+  }
+  const ahead = drivers > 0 ? drivers - 1 : 0;
+  const ratio = calls / Math.max(0.5, drivers);
+  const status = drivers <= 1 && calls >= 2 ? 'hot' : ratio >= 1.8 ? 'good' : drivers >= calls ? 'warn' : 'mid';
+  const waitMin = drivers > 0 ? Math.max(1, Math.round(ahead * 3.2)) : 0;
+  return {
+    hasData: true, calls, calls30, drivers, ahead,
+    rank: drivers > 0 ? drivers : 1, status,
+    wait: drivers > 0 ? `약 ${waitMin}분(추정)` : '즉시 가능', waitMin,
+    byApp: r.by_app_15m || {}, byType: r.by_type_15m || {},
+    lastAt: r.last_at_ms || 0, score: ratio
+  };
+}
+
+function appBreakdown(z) {
+  const r = realFor(z);
+  if (!r) return NO_DATA_LABEL;
+  const calls15 = r.calls_15m || 0;
+  if (!calls15) return `실수신 0건 (수집 대기 중)`;
+  const byApp = r.by_app_15m || {};
+  const parts = APPS.filter(a => selectedApps.includes(a.id)).map(a => `${a.label} ${byApp[a.id] || 0}건`);
+  return parts.join(' · ');
+}
+
+function appRankPills(z) {
+  const st = zoneStats(z);
+  if (!st.hasData) return '';   // 본문이 이미 '수집 대기 중' — 알약으로 또 쓰지 않는다
+  const byApp = st.byApp || {};
+  return APPS.filter(a => selectedApps.includes(a.id)).map(a => {
+    const n = byApp[a.id] || 0;
+    return `<span class="app-rank-pill ${n > 0 ? 'top' : ''}">${a.label} ${n}건</span>`;
+  }).join('');
+}
+
+function appRankText(z) {
+  const st = zoneStats(z);
+  if (!st.hasData) return NO_DATA_LABEL;
+  return `실수신 15분 콜 ${st.calls}건 · 기기 ${st.drivers}대`;
+}
+
+function showTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'log') renderLog();
+}
+
+function moveToZone(id) {
+  currentZoneId = id;
+  zonePickPinned = true;
+  followMe = (id === '__me');
+  updateLocateBtn();
+  localStorage.setItem('aicall_zone', id);
+  render();
+  if (!kmap) return;
+  if (id === '__me' && myLoc) {
+    focusRadarView();
+    kmap.panTo(new kakao.maps.LatLng(myLoc.lat, myLoc.lng));
+    myCentered = true;
+    return;
+  }
+  const z = allZones().find(x => x.id === id);
+  if (z && z.lat != null && z.lng != null) {
+    kmap.panTo(new kakao.maps.LatLng(z.lat, z.lng));   // 선택한 구역 중심으로 부드럽게
+    return;
+  }
+  if (ZONE_GEO[id]) {
+    kmap.panTo(new kakao.maps.LatLng(ZONE_GEO[id][0], ZONE_GEO[id][1]));
+  }
+}
+
+function showRecPending() {
+  const t = document.getElementById('recTitle');
+  const d = document.getElementById('recDist');
+  if (t) t.textContent = '추천 스팟 없음 · 콜 쌓이면 알려드려요';
+  if (d) d.textContent = '';
+  triggerPush();
+}
+
+function moveToBest() {
+  if (lastBest) {
+    followMe = false;
+    updateLocateBtn();
+    moveToZone(lastBest.z.id);
+    return;
+  }
+  showRecPending();
+}
+
+function render() {
+  refreshGeoStatus();
+
+  document.getElementById('appChips').innerHTML = APPS.map(a =>
+    `<button class="app-chip ${selectedApps.includes(a.id) ? 'on' : ''}" onclick="toggleApp('${a.id}')">${a.label}</button>`
+  ).join('');
+  document.getElementById('settingsAppChips').innerHTML = APPS.map(a =>
+    `<button class="app-chip ${selectedApps.includes(a.id) ? 'on' : ''}" onclick="toggleApp('${a.id}')">${a.label}</button>`
+  ).join('');
+  document.getElementById('kakaoTypeChips').innerHTML = KAKAO_TYPES.map(t =>
+    `<button class="app-chip ${selectedKakaoTypes.includes(t.id) ? 'on' : ''}" onclick="toggleKakaoType('${t.id}')">${t.label}</button>`
+  ).join('');
+
+  const zones = allZones();
+  if (currentZoneId === '__me' && !myZone) currentZoneId = ringZones[0] ? ringZones[0].id : 'seolleung_s';
+  /* 위치가 잡혀 6방향 구역으로 바뀌면, 예전에 고른 강남 스팟은 이 목록에 없다. */
+  if (!zones.some(z => z.id === currentZoneId)) {
+    currentZoneId = myZone ? '__me' : (ringZones[0] ? ringZones[0].id : currentZoneId);
+    zonePickPinned = false;
+  }
+  const listZones = zoneListForView(zones);
+  // 고른 구역이 지금 내 주변 목록에 없으면(다른 동네로 이동 등) 내 500m 구역으로 따라간다.
+  // 단 목록에서 직접 고른 구역은 그대로 둔다.
+  if (!zonePickPinned && currentZoneId !== '__me' && !listZones.some(z => z.id === currentZoneId)) {
+    currentZoneId = (myZone && listZones.some(z => z.id === '__me')) ? '__me' : (listZones[0] ? listZones[0].id : currentZoneId);
+  } else if (zonePickPinned && !listZones.some(z => z.id === currentZoneId)) {
+    const picked = zones.find(z => z.id === currentZoneId);
+    if (picked) listZones.push(picked);
+  }
+  const cur = zones.find(z => z.id === currentZoneId) || (myZone || ZONES[3]);
+  const cs = zoneStats(cur);
+  const appText = APPS.filter(a => selectedApps.includes(a.id)).map(a => a.label).join('·');
+
+  document.getElementById('myLocLabel').textContent = `${refLabel()} ${fmtRadius(radarRadius)} · ${locLabelFor(cur)}`;
+  const mainEl = document.getElementById('myStatusMain');
+  const subEl = document.getElementById('myStatusSub');
+  if (cs.hasData) {
+    mainEl.textContent = cs.ahead > 0 ? `앞순위 추정 기사 ${cs.ahead}명` : '앞순위 기사 없음(실수신 기준)';
+    subEl.textContent = `실수신 15분 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
+  } else {
+    mainEl.textContent = NO_DATA_LABEL;
+    subEl.textContent = cs.drivers > 0 ? `기기 ${cs.drivers}대 수신 · 콜은 아직 없음` : NO_DATA_SUB;
+  }
+  document.getElementById('myAppRanks').innerHTML = appRankPills(cur);
+  const rankEl = document.getElementById('myRankNum');
+  rankEl.textContent = cs.rank ? `${cs.rank}순위` : '—';
+  rankEl.style.color = cs.rank === 1 ? 'var(--good)' : (cs.rank && cs.rank <= 2) ? 'var(--accent)' : cs.rank ? 'var(--warn)' : 'var(--muted)';
+
+  /* 추천: 주변 6방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
+     위치를 모를 때는 예전처럼 반경 10km 안의 강남 스팟에서 고른다. */
+  let pool;
+  if (ringAnchorPoint()) {
+    pool = zones
+      .map(z => ({ z, st: zoneStats(z), d: zoneDistM(z) }))
+      .filter(c => c.st.hasData && c.st.calls > 0 && (c.z.id !== cur.id || c.z.id === '__me'));
+  } else {
+    const recBase = (myZone && cur.id !== '__me') ? myZone : cur;
+    pool = zones.filter(z => z.id !== recBase.id && z.id !== cur.id)
+      .map(z => ({ z, st: zoneStats(z), d: zoneDistM(z) }))
+      .filter(c => c.st.hasData && c.st.calls > 0);
+    if (myLoc) pool = pool.filter(c => c.d == null || c.d <= 10000);
+  }
+  pool.sort((a, b) => b.st.score - a.st.score || ((a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d)));
+  const best = pool[0] || null;
+  lastBest = best;
+  bestZoneId = best ? best.z.id : cur.id;
+
+  if (best) {
+    document.getElementById('recDist').textContent = best.d != null ? zoneDistText(best.z) : '';
+    document.getElementById('recTitle').textContent = `${best.z.name} · 콜 ${best.st.calls}건 · 기기 ${best.st.drivers}대`;
+    document.getElementById('pushTitle').textContent = `실수신 포착 · ${best.z.name} 콜 ${best.st.calls}건 · 반경 ${fmtRadius(radarRadius)}`;
+    document.getElementById('pushBody').textContent = `기기 ${best.st.drivers}대 · 대기 ${best.st.wait}. ${best.d != null ? zoneDistText(best.z) : ''}`;
+  } else {
+    document.getElementById('recDist').textContent = '';
+    document.getElementById('recTitle').textContent = '추천 스팟 없음 · 콜 쌓이면 알려드려요';
+    document.getElementById('pushTitle').textContent = '실수신 데이터 수집 중';
+    document.getElementById('pushBody').textContent = '앱이 보낸 콜 수신이 쌓이면 내 반경 ' + fmtRadius(radarRadius) + ' 공백을 알려드립니다';
+  }
+  const recBtn = document.getElementById('moveRecBtn');
+  if (recBtn) {
+    recBtn.textContent = best ? '추천 스팟 이동' : '추천 스팟 대기';
+    recBtn.classList.toggle('is-idle', !best);
+  }
+
+  renderMap(cur);
+
+  const zoneNoteEl = document.getElementById('zoneListNote');
+  if (zoneNoteEl) zoneNoteEl.textContent = refIsMe() ? '내 주변' : '지도 중심';
+
+  // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · 순위만 담백하게.
+  document.getElementById('zoneList').innerHTML = listZones.map(z => {
+    const st = zoneStats(z);
+    const isMe = z.id === cur.id;
+    const name = z.id === '__me'
+      ? (refIsMe() ? '내 위치' : '지도 중심')
+      : z.name;
+    const counts = st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '수집 대기';
+    const rank = st.rank ? `${st.rank}순위` : '';
+    return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${name} ${counts}${rank ? ' · ' + rank : ''}">
+        <b>${name}</b><span>${counts}</span>${rank ? `<span>${rank}</span>` : ''}
+      </button>`;
+  }).join('');
+
+  document.getElementById('optPush').checked = pushEnabled;
+  document.getElementById('optPro').checked = proTier;
+  document.getElementById('rankChips').innerHTML = [2, 3, 4, 5].map(n =>
+    `<button class="chip ${rankThreshold === n ? 'on' : ''}" onclick="setRank(${n})">${n}순위 이하</button>`
+  ).join('');
+  document.getElementById('distChips').innerHTML = ['500m', '1km', '1.5km'].map(d =>
+    `<button class="chip ${distLimit === d ? 'on' : ''}" onclick="setDist('${d}')">${d}</button>`
+  ).join('');
+
+  const feed = [];
+  if (liveNear && (liveNear.calls_15m || 0) > 0) {
+    feed.push({
+      t: `방금 · ${refLabel()} ${fmtRadius(radarRadius)} 실수신 콜 ${liveNear.calls_15m}건`,
+      b: `기기 ${liveNear.drivers_15m || 0}대 수신 · 마지막 수신 ${liveNear.last_at ? '방금' : '—'}`
+    });
+  }
+  zones.filter(z => z.id !== '__me').map(z => ({ z, st: zoneStats(z) }))
+    .filter(x => x.st.hasData && x.st.calls > 0)
+    .sort((a, b) => b.st.score - a.st.score)
+    .slice(0, 2)
+    .forEach(({ z, st }) => feed.push({
+      t: `최근 15분 · ${z.name}(500m) 실수신 콜 ${st.calls}건`,
+      b: `기기 ${st.drivers}대 · 대기 ${st.wait}`
+    }));
+  if (!feed.length) {
+    feed.push({ t: '실수신 데이터 수집 중', b: '앱이 보낸 콜 수신이 15/30분 창에 쌓이면 여기에 표시됩니다' });
+  }
+  document.getElementById('pushFeed').innerHTML = feed
+    .map(f => `<div class="feed-item"><div class="feed-time">${f.t}</div><div>${f.b}</div></div>`).join('');
+
+  const fb = document.getElementById('floatBarText');
+  if (fb) {
+    if (cs.hasData) {
+      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short} ${cs.rank}순위(추정)</strong>`
+        + (best ? ` · <strong style="color:var(--hot)">🔥 ${best.z.short}</strong>(콜${best.st.calls}/기기${best.st.drivers})` : '');
+    } else {
+      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short}</strong> · ${NO_DATA_LABEL}`;
+    }
+  }
+}
+
+function toggleFloatBar(force) {
+  const el = document.getElementById('floatBar');
+  if (!el) return;
+  const show = (typeof force === 'boolean') ? force : !el.classList.contains('show');
+  el.classList.toggle('show', show);
+}
+
+function setRank(n) { rankThreshold = n; saveOpt('rank_limit', n); render(); }
+function setDist(d) { distLimit = d; saveOpt('dist_limit', d); render(); }
+
+let pushTimer = null;
+function triggerPush() {
+  const b = document.getElementById('pushBanner');
+  b.classList.add('show');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(hidePush, 4500);
+}
+function hidePush() { document.getElementById('pushBanner').classList.remove('show'); }
+
+/* ===== 카카오맵 (실제 지도) ===== */
+const ZONE_GEO = {
+  posco:       [37.5059, 127.0552],
+  samjung:     [37.5134, 127.0527],
+  samseong:    [37.5088, 127.0631],
+  seolleung_s: [37.5040, 127.0489],
+  seolleung_e: [37.5053, 127.0501],
+  yeoksam:     [37.5006, 127.0364],
+  hanti:       [37.4963, 127.0527]
+};
+
+let kmap = null;
+
+/* ===== 레이더 반경(500m/1km) · 원 중심(지도 중심) =====
+   원은 내 GPS 가 아니라 지도 중심을 따라간다. 내 위치(파란 점)는 따로 GPS 자리에 둔다. */
+const RADAR_RADII = [500, 1000];
+let radarRadius = (function () {
+  try {
+    const q = new URLSearchParams(location.search).get('radius');
+    const v = Number(q);
+    if (RADAR_RADII.includes(v)) return v;
+    const s = Number(localStorage.getItem('aicall_radius'));
+    if (RADAR_RADII.includes(s)) return s;
+  } catch (e) {}
+  return 500;
+})();
+let radarCenter = null;   // 원(반경 500m/1km)의 중심 — 지도 중심을 따라 움직인다
+let radarRaf = 0;
+let radarSyncTimer = 0;
+
+/* ===== 내 현재 위치 (앱 WebView 는 ?lat=&lng= 또는 aicallSetMyLocation(), 브라우저는 GPS) ===== */
+let myLoc = null;        // { lat, lng, at }
+let myZone = null;       // 내 좌표 중심 동적 500m 구역(전국 어디서나)
+let myDong = '';         // 현재 좌표의 행정동/법정동 이름(카카오 Geocoder)
+let myDongKey = '';      // 마지막 지오코딩 좌표 키
+let myDongState = 'idle'; // idle | ok | fail
+let myFarMode = false;   // 강남 7개 스팟 밖(전국 모드)
+let kmeOverlay = null;
+let kmeCircle = null;
+let myCentered = false;
+let followMe = true;     // 내 위치 자동 추적 — 사용자가 다른 구역을 보면 꺼진다
+let geoWatchStarted = false;
+
+function updateLocateBtn() {
+  const b = document.getElementById('mapLocateBtn');
+  if (b) b.classList.toggle('on', followMe);
+}
+
+function fmtRadius(m) { return m >= 1000 ? (m / 1000) + 'km' : m + 'm'; }
+/* 반경이 화면에 다 들어오는 지도 확대 단계(500m=6, 1km=7) */
+function radiusLevel() { return radarRadius >= 1000 ? 7 : 6; }
+
+/* 내 반경 원 + 주변 6방향 원이 한 화면에 들어오게 맞춘다(위치를 알 때만).
+   위치가 없으면 예전처럼 반경에 맞는 확대 단계로 돌아간다. */
+function fitRingView() {
+  const a = ringAnchorPoint();
+  if (!a || !kmap || typeof kakao === 'undefined') return false;
+  const outer = ringSpreadM(radarRadius) + radarRadius + 40;
+  const dLat = outer / 111320;
+  const dLng = outer / (111320 * Math.max(0.2, Math.cos(a.lat * Math.PI / 180)));
+  try {
+    const b = new kakao.maps.LatLngBounds();
+    b.extend(new kakao.maps.LatLng(a.lat - dLat, a.lng - dLng));
+    b.extend(new kakao.maps.LatLng(a.lat + dLat, a.lng + dLng));
+    kmap.setBounds(b, 16, 16, 16, 16);
+    return true;
+  } catch (e) { return false; }
+}
+
+function focusRadarView() {
+  if (!kmap) return;
+  if (!fitRingView()) kmap.setLevel(radiusLevel());
+}
+/* 원·주변 데이터의 기준 좌표: 지도 중심(아직 없으면 내 GPS) */
+function refPoint() { return radarCenter || myLoc; }
+/* 지금 보는 원이 내 실제 위치 위에 있는가 */
+function refIsMe() {
+  if (!myLoc) return false;
+  if (!radarCenter) return true;
+  return distMeters(radarCenter.lat, radarCenter.lng, myLoc.lat, myLoc.lng) <= 100;
+}
+function refLabel() { return refIsMe() ? '내 반경' : '지도 중심'; }
+
+/* 지도가 움직이는 동안 원만 화면 중심에 붙여 둔다(가볍게, rAF 로 묶음) */
+function followCircleToCenter() {
+  if (!kmeCircle || !kmap) return;
+  if (radarRaf) return;
+  radarRaf = requestAnimationFrame(function () {
+    radarRaf = 0;
+    if (!kmeCircle || !kmap) return;
+    kmeCircle.setPosition(kmap.getCenter());
+  });
+}
+
+/* 지도가 멈추면(idle·dragend) 그 중심을 원·주변 구역·콜 목록의 기준으로 삼는다 */
+function scheduleRadarSync(delay) {
+  if (radarSyncTimer) clearTimeout(radarSyncTimer);
+  radarSyncTimer = setTimeout(function () {
+    radarSyncTimer = 0;
+    if (!kmap) return;
+    const c = kmap.getCenter();
+    setRadarCenter(c.getLat(), c.getLng(), { force: true });
+  }, delay == null ? 80 : delay);
+}
+
+/** 원 중심을 옮기고 주변 구역·콜 목록도 그 기준으로 다시 계산한다. */
+function setRadarCenter(lat, lng, opts) {
+  const o = opts || {};
+  const la = Number(lat), ln = Number(lng);
+  if (!isFinite(la) || !isFinite(ln)) return;
+  if (Math.abs(la) > 90 || Math.abs(ln) > 180) return;
+  if (la === 0 && ln === 0) return;
+  const prev = radarCenter;
+  const moved = prev ? distMeters(prev.lat, prev.lng, la, ln) : Infinity;
+  radarCenter = { lat: la, lng: ln };
+  if (kmeCircle) kmeCircle.setPosition(new kakao.maps.LatLng(la, ln));
+  if (moved > 150) {
+    myDong = '';            // 새 동네 이름은 지오코딩이 끝나면 채운다
+    myDongKey = '';         // 같은 자리에 다시 돌아와도 이름을 다시 조회하도록
+    buildMyZone(la, ln);
+    reverseGeocode(la, ln);
+  } else if (myZone) {
+    myZone.lat = la; myZone.lng = ln;
+  }
+  ensureMeOverlay();
+  if (!o.force && moved < 25) return;
+  render();
+  pollSummary(true);
+  pollRecentCalls(true);
+}
+
+function updateRadiusUi() {
+  document.querySelectorAll('#mapRadiusSeg .map-radius-btn').forEach(function (b) {
+    b.classList.toggle('on', Number(b.dataset.r) === radarRadius);
+  });
+  const note = document.getElementById('mapRadiusNote');
+  if (note) note.textContent = '원 = 반경 ' + fmtRadius(radarRadius);
+}
+
+/** 반경 500m ↔ 1km — 원 크기·지도 확대·주변 콜 필터를 함께 바꾼다. */
+function setRadius(r, opts) {
+  const v = Number(r) === 1000 ? 1000 : 500;
+  const changed = v !== radarRadius;
+  radarRadius = v;
+  try { localStorage.setItem('aicall_radius', String(v)); } catch (e) {}
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get('radius') !== String(v)) {
+      u.searchParams.set('radius', String(v));
+      history.replaceState(null, '', u.toString());
+    }
+  } catch (e) {}
+  if (kmeCircle) kmeCircle.setRadius(v);
+  // 반경이 바뀌면 6방향 바운더리의 자리도 바뀐다 — 그 구역을 보던 중이면 내 위치로 되돌린다.
+  if (ringAnchorPoint() && ringZones.some(z => z.id === currentZoneId)) {
+    currentZoneId = myZone ? '__me' : (ringZones[0] ? ringZones[0].id : currentZoneId);
+    zonePickPinned = false;
+    followMe = true;
+    updateLocateBtn();
+    if (myLoc) setRadarCenter(myLoc.lat, myLoc.lng, { force: true });
+  }
+  updateRadiusUi();
+  refreshGeoStatus();
+  if (kmap) {
+    if (followMe) focusRadarView(); else kmap.setLevel(radiusLevel());
+  }
+  render();
+  if (!changed && !(opts && opts.force)) return;
+  pollSummary(true);
+  pollRecentCalls(true);
+}
+
+function allZones() {
+  /* 위치를 알면 [내 위치] + 시계 방향 6방향, 모를 때만 강남 7개 고정 스팟을 폴백으로 쓴다. */
+  if (!ringAnchorPoint()) return ZONES.slice();
+  const ring = buildRingZones();
+  return myZone ? [myZone].concat(ring) : ring.slice();
+}
+
+/* 목록 카드용 구역 정리 — 내 현재 500m 구역을 맨 위에, 그 아래는 내 위치 3km 이내 또는 실수신 콜이 있는 구역만
+   최대 5개. 지역을 옮기면 자동으로 그 동네 기준으로 바뀐다(멀리 있는 0건 구역은 숨긴다). */
+function zoneListForView(zones) {
+  const me = zones.find(z => z.id === '__me') || null;
+  /* 위치가 잡혔으면 [내 위치] 다음에 12시→2시→4시→6시→8시→10시 순서 그대로. */
+  if (ringAnchorPoint()) {
+    const ring = zones.filter(z => z.ring);
+    return me ? [me].concat(ring) : ring;
+  }
+  const others = zones.filter(z => z.id !== '__me');
+  if (!refPoint()) return zones;   // 위치를 아직 모르면 기존처럼 전체 표시
+  const picked = others
+    .map(z => ({ z, d: zoneDistM(z), st: zoneStats(z) }))
+    .filter(o => o.st.calls > 0 || (o.d != null && o.d <= 3000))
+    .sort((a, b) => {
+      const ca = a.st.calls > 0 ? 0 : 1, cb = b.st.calls > 0 ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      return (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d);
+    })
+    .slice(0, me ? 4 : 5)
+    .map(o => o.z);
+  return me ? [me].concat(picked) : picked;
+}
+
+function locLabelFor(z) {
+  if (z && z.id === '__me') {
+    if (myDong) return myDong;
+    const p = refPoint();
+    if (p) return `${refIsMe() ? '내 위치' : '지도 중심'} (${p.lat.toFixed(3)}, ${p.lng.toFixed(4).replace(/0+$/, '')})`;
+    return '위치 확인 중';
+  }
+  return z ? z.name : '위치 확인 중';
+}
+
+function zoneDistM(z) {
+  const p = refPoint();
+  if (!z || !p) return null;
+  if (z.id === '__me') return 0;
+  /* 6방향 바운더리는 자기 중심 좌표를 갖고 있다. */
+  if (z.lat != null && z.lng != null) return distMeters(p.lat, p.lng, z.lat, z.lng);
+  const g = ZONE_GEO[z.id];
+  if (!g) return null;
+  return distMeters(p.lat, p.lng, g[0], g[1]);
+}
+
+function zoneDistText(z) {
+  if (!z) return '위치 미확인';
+  if (z.id === '__me') return refIsMe() ? '0m · 현재' : '0m · 지도 중심';
+  const d = zoneDistM(z);
+  if (d == null) return '위치 미확인';
+  const min = Math.max(1, Math.round(d / 500));
+  return fmtMeters(d) + ' · 차로 약 ' + min + '분';
+}
+
+/* 좌표 하나로 '지금 보는 500m 동적 구역'을 만든다 */
+function buildMyZone(lat, lng) {
+  myZone = {
+    id: '__me',
+    name: myDong || (refIsMe() ? '내 현재 위치' : '지도 중심'),
+    short: myDong || (refIsMe() ? '내 위치' : '지도 중심'),
+    lat, lng,
+    dynamic: true
+  };
+}
+
+/* 카카오 Geocoder 로 현재 좌표의 법정동/행정동 이름을 찾는다. 실패하면 좌표 표기로 남긴다. */
+let geoReqSeq = 0;
+function reverseGeocode(lat, lng) {
+  const key = lat.toFixed(4) + ',' + lng.toFixed(4);
+  if (key === myDongKey) return;
+  if (!window.kakao || !kakao.maps || !kakao.maps.services) return; // 아직 SDK 준비 전 — 지도 로드 후 다시 부른다
+  myDongKey = key;
+  myDongState = 'idle';
+  const seq = ++geoReqSeq;
+  const stale = () => seq !== geoReqSeq;   // 그사이 더 최근 좌표를 조회했으면 늦게 온 응답은 버린다
+  const fallback = () => {
+    if (stale()) return;
+    myDongState = 'fail';
+    myDong = `${refIsMe() ? '내 위치' : '지도 중심'} ${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+    if (myZone) { myZone.name = myDong; myZone.short = refIsMe() ? '내 위치' : '지도 중심'; }
+    render();
+  };
+  try {
+    const geo = new kakao.maps.services.Geocoder();
+    geo.coord2RegionCode(lng, lat, (result, status) => {
+      if (stale()) return;
+      if (status !== kakao.maps.services.Status.OK || !result || !result.length) { fallback(); return; }
+      const b = result.find(r => r.region_type === 'B');
+      const h = result.find(r => r.region_type === 'H');
+      const pick = b || h || result[0];
+      const parts = [pick.region_2depth_name, pick.region_3depth_name].filter(Boolean);
+      const name = parts.length ? parts.join(' ') : (pick.address_name || '');
+      if (!name) { fallback(); return; }
+      myDongState = 'ok';
+      myDong = name;
+      if (myZone) { myZone.name = name; myZone.short = pick.region_3depth_name || name; }
+      render();
+    });
+  } catch (e) { fallback(); }
+}
+
+/* ===== 내 주변 바운더리: 내 위치 둘레 시계 방향 6방향 ===== */
+/* GPS 가 있으면 언제나 내 위치, 아직 없으면 지도 중심(사용자가 끌어 놓은 자리)을 기준으로 삼는다.
+   구역 칩을 눌러 지도를 옮겨도 기준이 흔들리지 않도록 내 위치를 먼저 본다. */
+function ringAnchorPoint() {
+  if (myLoc) return myLoc;
+  return radarCenter || null;
+}
+
+/* 기준 좌표에서 방위각(bearing)·거리(m) 만큼 떨어진 좌표 */
+function offsetLatLng(lat, lng, bearing, distM) {
+  const rad = bearing * Math.PI / 180;
+  const dLat = (distM * Math.cos(rad)) / 111320;
+  const dLng = (distM * Math.sin(rad)) / (111320 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+  return { lat: lat + dLat, lng: lng + dLng };
+}
+
+/* 기준 좌표·반경이 그대로면 만들어 둔 6개 구역을 다시 준다. */
+function buildRingZones(force) {
+  const a = ringAnchorPoint();
+  if (!a) {
+    if (ringZones.length) { ringZones = []; ringDongs = {}; }
+    return ringZones;
+  }
+  const moved = ringAnchor ? distMeters(ringAnchor.lat, ringAnchor.lng, a.lat, a.lng) : Infinity;
+  if (!force && ringZones.length && moved < 60 && ringAnchorRadius === radarRadius) return ringZones;
+  ringAnchor = { lat: a.lat, lng: a.lng };
+  ringAnchorRadius = radarRadius;
+  const spread = ringSpreadM(radarRadius);
+  ringDongs = {};
+  ringZones = RING_DIRS.map(d => {
+    const c = offsetLatLng(a.lat, a.lng, d.bearing, spread);
+    const key = c.lat.toFixed(3) + ',' + c.lng.toFixed(3);
+    if (ringDongCache[key]) ringDongs[d.id] = ringDongCache[key];
+    return {
+      id: d.id, bearing: d.bearing, clock: d.clock, compass: d.compass,
+      lat: c.lat, lng: c.lng, dynamic: true, ring: true,
+      name: `${d.clock} 방향`, short: d.clock
+    };
+  });
+  applyRingNames();
+  reverseGeocodeRing();
+  return ringZones;
+}
+
+/* 같은 동 이름이 둘 이상이면 방향을 괄호로 붙여 구분한다(예: 논현동(4시)). */
+function applyRingNames() {
+  const count = {};
+  RING_DIRS.forEach(d => {
+    const n = ringDongs[d.id];
+    if (n) count[n] = (count[n] || 0) + 1;
+  });
+  ringZones.forEach(z => {
+    const n = ringDongs[z.id];
+    if (!n) {
+      z.name = `${z.clock} 방향`;
+      z.short = z.clock;
+      return;
+    }
+    const dup = (count[n] || 0) > 1;
+    z.name = dup ? `${n}(${z.clock})` : n;
+    z.short = dup ? `${n}(${z.clock})` : n;
+  });
+}
+
+/* 6방향 중심 좌표의 법정동 이름을 카카오 Geocoder 로 비동기 조회한다.
+   한 번 찾은 이름은 좌표 키로 기억해 두고, 끝나면 칩·추천 문구를 한 번만 다시 그린다. */
+function reverseGeocodeRing() {
+  if (!window.kakao || !kakao.maps || !kakao.maps.services) return;
+  const seq = ++ringGeoSeq;
+  const stale = () => seq !== ringGeoSeq;
+  let pending = 0;
+  const finish = () => {
+    if (pending > 0 || stale()) return;
+    applyRingNames();
+    render();
+  };
+  ringZones.forEach(z => {
+    const key = z.lat.toFixed(3) + ',' + z.lng.toFixed(3);
+    const cached = ringDongCache[key];
+    if (cached) { ringDongs[z.id] = cached; return; }
+    try {
+      const geo = new kakao.maps.services.Geocoder();
+      pending++;
+      geo.coord2RegionCode(z.lng, z.lat, (result, status) => {
+        pending--;
+        if (stale()) return;
+        if (status === kakao.maps.services.Status.OK && result && result.length) {
+          const b = result.find(r => r.region_type === 'B');
+          const h = result.find(r => r.region_type === 'H');
+          const pick = b || h || result[0];
+          const nm = pick.region_3depth_name || pick.region_2depth_name || '';
+          if (nm) { ringDongCache[key] = nm; ringDongs[z.id] = nm; }
+        }
+        finish();
+      });
+    } catch (e) {}
+  });
+  finish();
+}
+
+function nearestZoneByGeo(lat, lng) {
+  let best = null;
+  ZONES.forEach(z => {
+    const g = ZONE_GEO[z.id];
+    if (!g) return;
+    const d = distMeters(lat, lng, g[0], g[1]);
+    if (!best || d < best.d) best = { z, d };
+  });
+  return best;
+}
+
+function meContent() {
+  return `<div class="km-me">
+      <div class="km-me-ring"></div>
+      <div class="km-me-dot"></div>
+    </div>`;
+}
+
+function distMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+function fmtMeters(m) {
+  return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(1) + 'km';
+}
+
+function queryLatLng() {
+  try {
+    const p = new URLSearchParams(location.search);
+    if (p.get('lat') === null || p.get('lng') === null) return null;
+    const lat = Number(p.get('lat')), lng = Number(p.get('lng'));
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    if (lat === 0 && lng === 0) return null;
+    return { lat, lng };
+  } catch (e) { return null; }
+}
+
+function setGeoStatus(text) {
+  const el = document.getElementById('myGeoStatus');
+  if (el) el.textContent = text;
+}
+
+/* 지도 아래 GPS 상태줄 — 반경을 바꿔도 문구가 같이 바뀌도록 따로 그린다.
+   강남 스팟까지의 거리 대신, 지금 있는 동네(구·동)와 반경만 보여 준다. */
+function refreshGeoStatus() {
+  // 동네·반경은 위 통합 카드에서 한 번만 보여 준다 — 여기서는 GPS 상태만 알린다.
+  if (!myLoc) {
+    setGeoStatus('내 위치 확인 중…');
+    return;
+  }
+  setGeoStatus('내 위치 수신됨');
+}
+
+/** 내 위치 마커(파란 점)는 GPS 자리에, 반경 원은 지도 중심(radarCenter)에 그린다. */
+function ensureMeOverlay() {
+  if (!kmap) return;
+  if (myLoc) {
+    const pos = new kakao.maps.LatLng(myLoc.lat, myLoc.lng);
+    if (!kmeOverlay) {
+      kmeOverlay = new kakao.maps.CustomOverlay({
+        position: pos,
+        content: meContent(),
+        xAnchor: 0.5,
+        yAnchor: 0.5,
+        zIndex: 20
+      });
+      kmeOverlay.setMap(kmap);
+    } else {
+      kmeOverlay.setPosition(pos);
+      kmeOverlay.setContent(meContent());
+    }
+  }
+  const c = refPoint();
+  if (!c) return;
+  const cpos = new kakao.maps.LatLng(c.lat, c.lng);
+  if (!kmeCircle) {
+    kmeCircle = new kakao.maps.Circle({
+      center: cpos,
+      radius: radarRadius,
+      strokeWeight: 2.2,
+      strokeColor: '#0284c7',
+      strokeOpacity: 0.95,
+      strokeStyle: 'solid',
+      fillColor: '#38bdf8',
+      fillOpacity: 0.1
+    });
+    kmeCircle.setMap(kmap);
+  } else {
+    kmeCircle.setPosition(cpos);
+    kmeCircle.setRadius(radarRadius);
+  }
+}
+
+/* ===== 지도 위 주변 바운더리 — 내 반경 원 바깥을 삥 두른 6방향 원 =====
+   기본은 아주 옅은 점선, 콜이 1건 이상이면 조금 더 선명한 시안, 선택한 구역은 핑크로 강조한다. */
+let kRingCircles = {};
+
+function ringCircleStyle(z, st) {
+  if (z.id === currentZoneId) {
+    return { sig: 'sel', weight: 2.6, color: '#ec4899', opacity: 0.95, fill: '#ec4899', fillOpacity: 0.07 };
+  }
+  if (st && st.hasData && st.calls > 0) {
+    return { sig: 'on', weight: 2, color: '#06b6d4', opacity: 0.8, fill: '#06b6d4', fillOpacity: 0.04 };
+  }
+  return { sig: 'off', weight: 1.5, color: '#0284c7', opacity: 0.4, fill: '#0284c7', fillOpacity: 0 };
+}
+
+function ensureRingOverlays() {
+  if (!kmap) return;
+  const zones = ringAnchorPoint() ? buildRingZones() : [];
+  const keep = {};
+  zones.forEach(z => {
+    keep[z.id] = true;
+    const style = ringCircleStyle(z, zoneStats(z));
+    let c = kRingCircles[z.id];
+    if (c && c.__sig !== style.sig) { c.setMap(null); delete kRingCircles[z.id]; c = null; }
+    if (!c) {
+      c = new kakao.maps.Circle({
+        center: new kakao.maps.LatLng(z.lat, z.lng),
+        radius: radarRadius,
+        strokeWeight: style.weight,
+        strokeColor: style.color,
+        strokeOpacity: style.opacity,
+        strokeStyle: 'solid',
+        fillColor: style.fill,
+        fillOpacity: style.fillOpacity,
+        zIndex: 3
+      });
+      c.__sig = style.sig;
+      c.setMap(kmap);
+      kRingCircles[z.id] = c;
+    } else {
+      c.setPosition(new kakao.maps.LatLng(z.lat, z.lng));
+      c.setRadius(radarRadius);
+    }
+  });
+  Object.keys(kRingCircles).forEach(id => {
+    if (!keep[id]) { kRingCircles[id].setMap(null); delete kRingCircles[id]; }
+  });
+}
+
+function setMyLocation(lat, lng, opts) {
+  const o = opts || {};
+  const la = Number(lat), ln = Number(lng);
+  if (!isFinite(la) || !isFinite(ln)) return;
+  if (Math.abs(la) > 90 || Math.abs(ln) > 180) return;
+  if (la === 0 && ln === 0) return;
+  const prev = myLoc;
+  const firstFix = !prev;
+  const followRadar = firstFix || followMe;   // 지도가 내 위치를 따라가는 중에만 원 중심도 따라온다
+  myLoc = { lat: la, lng: ln, at: Date.now() };
+
+  const near = nearestZoneByGeo(la, ln);
+  myFarMode = !(near && near.d <= 1500);
+
+  // 원 중심(지금 보는 500m/1km 구역)은 지도 중심을 따른다.
+  // 처음 잡힌 위치거나 '내 위치' 추적 중이면 내 좌표로, 사용자가 지도를 옮겨 놓았으면 그 자리를 지킨다.
+  if (followRadar) {
+    const movedGps = prev ? distMeters(prev.lat, prev.lng, la, ln) : Infinity;
+    if (movedGps > 150) { myDong = ''; myDongKey = ''; }
+    radarCenter = { lat: la, lng: ln };
+    buildMyZone(la, ln);
+    // 동네 이름: 좌표가 바뀔 때만 다시 조회
+    if (!prev || movedGps > 50) reverseGeocode(la, ln);
+  }
+  if (!prev) currentZoneId = '__me';
+  // 다른 동네로 옮겨가면 목록·선택도 그 동네 기준으로 따라간다.
+  if (prev && distMeters(prev.lat, prev.lng, la, ln) > 200) zonePickPinned = false;
+
+  ensureMeOverlay();
+
+  if (kmap && followRadar) {
+    if (firstFix || o.center === true) focusRadarView();
+    kmap.panTo(new kakao.maps.LatLng(la, ln));
+    myCentered = true;
+  }
+
+  refreshGeoStatus();
+
+  render();
+  pollSummary();
+  pollRecentCalls();
+}
+
+/* 앱(WebDashboardActivity)이 좌표를 주기적으로 밀어 넣을 때 쓰는 진입점.
+   사용자가 다른 스팟을 보고 있으면 지도를 끌어오지 않고 마커·원만 갱신한다. */
+window.aicallSetMyLocation = function (lat, lng) {
+  setMyLocation(lat, lng, { center: false });
+};
+
+function focusMyLocation() {
+  followMe = true;
+  updateLocateBtn();
+  if (myLoc && kmap) {
+    focusRadarView();
+    kmap.panTo(new kakao.maps.LatLng(myLoc.lat, myLoc.lng));
+    myCentered = true;
+    setRadarCenter(myLoc.lat, myLoc.lng);   // idle 을 기다리지 않고 원·목록을 바로 내 위치로
+    return;
+  }
+  locateMe(true);
+}
+
+/** 앱이 좌표를 안 줬으면 브라우저 GPS 로 받는다(아이폰 Safari·앱 WebView 둘 다). */
+function locateMe(force) {
+  const q = queryLatLng();
+  if (q && !force) {
+    setMyLocation(q.lat, q.lng, { center: true });
+    return;
+  }
+  if (!navigator.geolocation) {
+    setGeoStatus('이 브라우저에서는 위치를 쓸 수 없습니다');
+    return;
+  }
+  const fromApp = !!q;
+  if (!fromApp) setGeoStatus('GPS 위치 확인 중…');
+  navigator.geolocation.getCurrentPosition(
+    (p) => setMyLocation(p.coords.latitude, p.coords.longitude, { center: !myCentered }),
+    (err) => {
+      if (myLoc) return;
+      setGeoStatus(err && err.code === 1
+        ? '위치 권한이 꺼져 있습니다 · 좌표를 받으면 500m 구역을 자동 생성합니다'
+        : 'GPS 위치를 지금 받지 못했습니다 · 위치가 들어오면 500m 구역을 자동 생성합니다');
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: fromApp ? 60000 : 15000 }
+  );
+  if (!geoWatchStarted && navigator.geolocation.watchPosition) {
+    geoWatchStarted = true;
+    navigator.geolocation.watchPosition(
+      (p) => setMyLocation(p.coords.latitude, p.coords.longitude, { center: !myCentered }),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
+    );
+  }
+}
+
+function showMapFallback() {
+  const fb = document.getElementById('mapFallback');
+  const ld = document.getElementById('mapLoading');
+  if (ld) ld.hidden = true;
+  if (fb) fb.hidden = false;
+  renderSvgMap();
+}
+
+function renderSvgMap() {
+  const svgNodes = document.getElementById('mapNodes');
+  if (!svgNodes) return;
+  // 미리보기 지도도 깔끔하게: 구역 이름표 없이 작은 점만 남긴다(목록 카드에서 본다).
+  svgNodes.innerHTML = ZONES.map(z => {
+    const st = zoneStats(z);
+    const color = !st.hasData ? '#475569' : st.status === 'hot' ? '#fb7185' : st.status === 'warn' ? '#fbbf24' : '#34d399';
+    return `<g style="cursor:pointer" onclick="moveToZone('${z.id}')">
+        <circle cx="${z.x}" cy="${z.y}" r="14" fill="transparent"/>
+        <circle cx="${z.x}" cy="${z.y}" r="4" fill="${color}" fill-opacity="0.75" stroke="#0b0f17" stroke-width="1.5"/>
+      </g>`;
+  }).join('');
+}
+
+function renderMap(cur) {
+  if (!kmap) { renderSvgMap(); return; }
+  if (kmeOverlay) kmeOverlay.setContent(meContent());
+  updateRadiusUi();
+  ensureRingOverlays();
+  const titleEl = document.getElementById('mapTitle');
+  if (titleEl) titleEl.textContent = '실시간 콜 지도';
+}
+
+function initKakaoMap() {
+  const el = document.getElementById('kakaoMap');
+  if (!el) return;
+  if (!window.kakao || !kakao.maps || typeof kakao.maps.load !== 'function') { showMapFallback(); return; }
+  try {
+    kakao.maps.load(function () {
+      try {
+        kmap = new kakao.maps.Map(el, {
+          center: myLoc
+            ? new kakao.maps.LatLng(myLoc.lat, myLoc.lng)
+            : new kakao.maps.LatLng(37.5045, 127.0515),
+          level: radiusLevel()
+        });
+        kmap.setZoomable(true);
+        kmap.setDraggable(true);
+        kakao.maps.event.addListener(kmap, 'dragstart', function () {
+          followMe = false;
+          updateLocateBtn();
+        });
+        // 원은 지도 중심을 따라간다 — 드래그 중에도 화면 중심에 붙어 있게 한다.
+        kakao.maps.event.addListener(kmap, 'center_changed', followCircleToCenter);
+        kakao.maps.event.addListener(kmap, 'dragend', function () {
+          followMe = false;
+          updateLocateBtn();
+          scheduleRadarSync(120);
+        });
+        // 드래그·확대·이동이 끝나면 그 중심 기준으로 원·주변 구역·콜 목록을 갱신
+        kakao.maps.event.addListener(kmap, 'idle', function () { scheduleRadarSync(60); });
+        updateLocateBtn();
+
+        // 내 위치를 모를 때만 강남 7개 스팟이 다 보이게 맞춘다(위치가 있으면 그 자리가 처음 중심).
+        if (!myLoc) {
+          const bounds = new kakao.maps.LatLngBounds();
+          ZONES.forEach(z => bounds.extend(new kakao.maps.LatLng(ZONE_GEO[z.id][0], ZONE_GEO[z.id][1])));
+          kmap.setBounds(bounds, 24, 24, 44, 44);
+        }
+
+        // 앱/브라우저에서 받은 내 위치가 있으면 그 자리로 중심을 옮기고 마커·반경 원을 올린다.
+        if (myLoc) {
+          radarCenter = { lat: myLoc.lat, lng: myLoc.lng };
+          ensureMeOverlay();
+          focusRadarView();
+          kmap.panTo(new kakao.maps.LatLng(myLoc.lat, myLoc.lng));
+          myCentered = true;
+        }
+
+        const ld = document.getElementById('mapLoading');
+        if (ld) ld.hidden = true;
+        if (myLoc && myDongKey !== myLoc.lat.toFixed(4) + ',' + myLoc.lng.toFixed(4)) {
+          reverseGeocode(myLoc.lat, myLoc.lng);   // SDK(services) 준비 후 동네 이름 조회
+        }
+        // 6방향 구역 이름도 SDK(services)가 준비된 뒤에 한 번 더 시도한다(그 전에 만들었으면 방향 이름으로 남아 있다).
+        buildRingZones();
+        reverseGeocodeRing();
+        renderMap(allZones().find(z => z.id === currentZoneId) || (myZone || ZONES[3]));
+      } catch (err) {
+        showMapFallback();
+      }
+    });
+  } catch (e) {
+    showMapFallback();
+  }
+}
+
+let lastPollAt = 0;
+
+/* ===== /api/summary 실시간 수신 현황 ===== */
+function renderLiveStrip(data) {
+  const strip = document.getElementById('liveStrip');
+  const text = document.getElementById('liveText');
+  if (!strip || !text) return;
+  const near = (data && data.near) || null;
+  const spots = Array.isArray(data && data.spots) ? data.spots : [];
+  const rows = spots.filter(s => (s.calls_30m || 0) > 0 || (s.drivers_15m || 0) > 0);
+  if (!near && !rows.length) {
+    text.textContent = `실수신 0건 · 수집 대기 중${liveError ? ' (서버 연결 재시도 중)' : ''}`;
+    strip.hidden = false;
+    return;
+  }
+  const parts = [];
+  if (near) {
+    parts.push(`${refIsMe() ? '내 반경' : '지도 중심'} ${fmtRadius(near.radius_m || radarRadius)} 콜 ${near.calls_15m || 0}건 · 기기 ${near.drivers_15m || 0}대`);
+  }
+  // 구역별 줄은 보고 있는 반경 안의 콜만(서버 near 집계)으로 채운다.
+  const nearSpots = near && Array.isArray(near.spots)
+    ? near.spots.filter(s => (s.calls_15m || 0) > 0)
+    : [];
+  if (nearSpots.length) {
+    nearSpots.slice(0, 3).forEach(s => parts.push(`${s.name || s.spot} 콜${s.calls_15m || 0}`));
+  } else if (!near) {
+    rows.slice(0, 3).forEach(s => parts.push(`${s.name || s.spot} 콜${s.calls_30m || 0}`));
+  }
+  text.textContent = parts.join(' · ');
+  strip.hidden = false;
+}
+
+async function pollSummary(force) {
+  const nowT = Date.now();
+  if (!force && nowT - lastPollAt < 8000) return;
+  lastPollAt = nowT;
+  try {
+    const q = new URLSearchParams();
+    const p = refPoint();
+    if (p) {
+      q.set('lat', p.lat.toFixed(6));
+      q.set('lng', p.lng.toFixed(6));
+      q.set('radius', String(radarRadius));
+    }
+    // 주변 6방향 바운더리 집계도 같은 응답에 받아 온다(내 위치 기준).
+    const ra = ringAnchorPoint();
+    if (ra) {
+      q.set('ring', String(RING_DIRS.length));
+      q.set('ring_lat', ra.lat.toFixed(6));
+      q.set('ring_lng', ra.lng.toFixed(6));
+      q.set('ring_r', String(radarRadius));
+    }
+    const r = await fetch('/api/summary' + (q.toString() ? '?' + q.toString() : ''), { cache: 'no-store' });
+    if (!r.ok) { liveError = true; return; }
+    liveError = false;
+    applySummary(await r.json());
+    renderLiveStrip(liveSummary);
+    render();
+  } catch (e) {
+    liveError = true;
+    renderLiveStrip(liveSummary);
+  }
+}
+
+/* ===================== 콜 지도: 최근 5/10/30분 · 큰 콜 · 오늘의 콜 ===================== */
+/* 금액대 색은 AI 콜레이더 전용 레이더 히트 컬러(민트→시안→앰버→코랄). 5분 이내는 펄스 링. */
+const CALL_BANDS = [
+  { min: 40000, color: '#f43f5e', label: '4만+' },
+  { min: 20000, color: '#f59e0b', label: '2~4만' },
+  { min: 0,     color: '#10b981', label: '2만 미만' }
+];
+const CALL_GRADES = {
+  vip:     { label: '프리미엄', color: '#F59E0B' },
+  rec:     { label: '추천가',   color: '#EF4444' },
+  normal:  { label: '일반',     color: '#22C55E' },
+  home:    { label: '귀가지원', color: '#06B6D4' },
+  partner: { label: '제휴',     color: '#94A3B8' },
+  low:     { label: '저단가',   color: '#94A3B8' }
+};
+const CALL_APPS = { kakao: '카카오T', tmap: '티맵', colma: '콜마너', logi: '로지' };
+const CALL_FRESH_MS = 5 * 60 * 1000;
+
+let callWin = 5;
+let callBig = false;
+let callTab = 'live';
+let callRows = [];
+let callCounts = null;
+let callSince = 0;
+let callSelKey = '';
+let callFetchedAt = 0;
+let callBusy = false;
+let callError = false;
+let kcallOverlays = [];
+
+(function loadCallPrefs() {
+  const w = parseInt(localStorage.getItem('aicall_call_window') || '5', 10);
+  if ([5, 10, 30].includes(w)) callWin = w;
+  callBig = localStorage.getItem('aicall_call_big') === '1';
+})();
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function callBandOf(fare) {
+  const v = (typeof fare === 'number') ? fare : -1;
+  return CALL_BANDS.find(b => v >= b.min) || CALL_BANDS[CALL_BANDS.length - 1];
+}
+function callGradeOf(c) {
+  return CALL_GRADES[c.type] || { label: c.call_type || '콜', color: '#94A3B8' };
+}
+function fareShort(f, pay) {
+  if (typeof f !== 'number') return '—';
+  const unit = pay === '현금' ? '원' : 'P';
+  return f.toLocaleString('ko-KR') + unit;
+}
+function fareFull(c) {
+  if (typeof c.fare !== 'number') return '요금 —';
+  return c.fare.toLocaleString('ko-KR') + (c.payment_type === 'P' ? 'P' : '원');
+}
+function callHhmm(ts) {
+  try { return new Date(ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+  catch (e) { return '--:--'; }
+}
+function callAgo(ms) {
+  if (ms < 45 * 1000) return '방금';
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return m + '분 전';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + '시간 전';
+  return Math.floor(h / 24) + '일 전';
+}
+function callDistText(d) {
+  if (d == null) return '';
+  if (d < 1000) return d + 'm';
+  return (d / 1000).toFixed(1) + 'km';
+}
+function callKeyOf(c) {
+  return (c.fp || '') + '|' + c.ts + '|' + (c.origin || '') + '|' + (c.destination || '') + '|' + (c.fare == null ? '' : c.fare);
+}
+function callCoords(c) {
+  if (typeof c.lat === 'number' && typeof c.lng === 'number') return [c.lat, c.lng];
+  const g = ZONE_GEO[c.spot];
+  return g ? [g[0], g[1]] : null;
+}
+function callIsBig(c) {
+  return c.big === true || (typeof c.fare === 'number' && c.fare >= 20000) || c.type === 'vip' || c.type === 'rec';
+}
+
+function setCallWindow(w) {
+  callWin = w;
+  localStorage.setItem('aicall_call_window', String(w));
+  pollRecentCalls(true);
+}
+function setCallTab(t) {
+  callTab = (t === 'today') ? 'today' : 'live';
+  document.querySelectorAll('.call-subtab').forEach(b => b.classList.toggle('on', b.dataset.tab === callTab));
+  pollRecentCalls(true);
+}
+function toggleBigOnly() {
+  callBig = !callBig;
+  localStorage.setItem('aicall_call_big', callBig ? '1' : '0');
+  pollRecentCalls(true);
+}
+
+async function pollRecentCalls(force) {
+  const now = Date.now();
+  if (callBusy) return;
+  if (!force && now - callFetchedAt < 9000) return;
+  callBusy = true;
+  const q = new URLSearchParams();
+  q.set('window', callTab === 'today' ? 'today' : String(callWin));
+  q.set('big_only', callBig ? '1' : '0');
+  const p = refPoint();
+  if (p) {
+    q.set('lat', String(p.lat));
+    q.set('lng', String(p.lng));
+    q.set('radius_m', String(radarRadius));   // 선택한 반경 밖의 콜은 목록·지도 핀에서 뺐다
+  }
+  try {
+    const r = await fetch('/api/recent-calls?' + q.toString(), { cache: 'no-store' });
+    if (!r.ok) { callError = true; throw new Error('http ' + r.status); }
+    const d = await r.json();
+    callRows = (Array.isArray(d.calls) ? d.calls : []).map(c => {
+      c.__k = callKeyOf(c);
+      return c;
+    });
+    callCounts = d.counts || null;
+    callSince = d.since_ms || 0;
+    callError = false;
+    // 고른 콜이 필터 밖으로 사라졌으면 미리보기 바도 닫는다
+    if (callSelKey && !callRows.some(c => c.__k === callSelKey)) {
+      callSelKey = '';
+      const pv = document.getElementById('callPreview');
+      if (pv) pv.hidden = true;
+    }
+  } catch (e) {
+    callError = true;
+  } finally {
+    callBusy = false;
+    callFetchedAt = now;
+  }
+  renderCallUi();
+  renderCallMarkers();
+}
+
+function callRangeLabel() {
+  if (callTab === 'live') return '최근 ' + callWin + '분';
+  if (!callSince) return '오늘';
+  const d = new Date(callSince);
+  const t0 = new Date();
+  t0.setHours(0, 0, 0, 0);
+  if (callSince >= t0.getTime()) return '오늘 ' + callHhmm(callSince) + '부터';
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + callHhmm(callSince) + '부터';
+}
+
+function callRowHtml(c, i, now) {
+  const g = callGradeOf(c);
+  const sel = (c.__k && c.__k === callSelKey) ? ' sel' : '';
+  const fresh = (now - c.ts) <= CALL_FRESH_MS;
+  const meta = [
+    CALL_APPS[c.app] || '',
+    callDistText(c.distance_m),
+    c.payment_type === 'P' ? '선결제' : (c.payment_type === '현금' ? '현금' : '')
+  ].filter(Boolean).join(' · ');
+  const route = escHtml(c.origin || '출발지 미상') + ' <span style="color:var(--muted)">→</span> ' + escHtml(c.destination || '도착지 미상');
+  return `<button class="call-row${sel}" style="--tc:${g.color}" onclick="selectCallByIdx(${i})">
+      <div class="rc1">
+        <span class="mono">${callHhmm(c.ts)}</span>
+        <span class="rc-badge">${escHtml(g.label)}</span>
+        <span class="rc-fare">${fareFull(c)}</span>
+        <span class="rc-ago">${fresh ? '<b style="color:#38bdf8">◎</b> ' : ''}${callAgo(now - c.ts)}</span>
+      </div>
+      <div class="rc2">${route}</div>
+      <div class="rc3">${escHtml(meta || (c.spot && c.spot !== 'unknown' ? c.spot : ''))}</div>
+    </button>`;
+}
+
+function renderCallUi() {
+  const live = callTab === 'live';
+  document.querySelectorAll('#callWindowSeg .seg-btn').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.w) === callWin);
+    b.disabled = !live;
+  });
+  const bigBtn = document.getElementById('bigOnlyBtn');
+  if (bigBtn) {
+    bigBtn.classList.toggle('on', callBig);
+    bigBtn.setAttribute('aria-pressed', callBig ? 'true' : 'false');
+  }
+  const cnt = document.getElementById('callBarCount');
+  if (cnt) cnt.textContent = callRows.length + '건' + (callError ? ' · 연결 재시도' : '');
+  const buckets = callCounts ? ((callBig ? callCounts.big : callCounts.all) || {}) : {};
+  const liveEl = document.getElementById('cntLive');
+  const todayEl = document.getElementById('cntToday');
+  if (liveEl) liveEl.textContent = String(buckets[String(callWin)] || 0);
+  if (todayEl) todayEl.textContent = String(buckets.today || 0);
+
+  const sub = document.getElementById('callLogSub');
+  if (sub) sub.textContent = callRangeLabel() + ' · 반경 ' + fmtRadius(radarRadius) + ' · ' + (callBig ? '큰 콜만' : '전체') + ' · ' + callRows.length + '건';
+
+  const list = document.getElementById('callList');
+  if (!list) return;
+  if (!callRows.length) {
+    const emptyText = callTab === 'live'
+      ? `최근 ${callWin}분 동안 ${callBig ? '큰 ' : ''}콜이 없습니다`
+      : `오늘은 아직 ${callBig ? '큰 ' : ''}콜이 없습니다`;
+    list.innerHTML = `<div class="rc-empty">${emptyText} · 앱이 콜을 잡으면 여기에 쌓입니다${callError ? '<br>서버 연결 재시도 중' : ''}</div>`;
+    return;
+  }
+  const now = Date.now();
+  list.innerHTML = callRows.map((c, i) => callRowHtml(c, i, now)).join('');
+}
+
+function markerHtml(c, i, fresh, big, opacity) {
+  const band = callBandOf(c.fare);
+  return `<div class="kc-pin${big ? ' big' : ''}${fresh ? ' fresh' : ''}${c.__k === callSelKey ? ' sel' : ''}"
+      style="--fc:${band.color}" onclick="selectCallByIdx(${i})" title="${escHtml(c.origin || '')} → ${escHtml(c.destination || '')} · ${fareFull(c)}">
+      ${fresh ? '<span class="kc-ring"></span>' : ''}
+      <span class="kc-cap" style="opacity:${opacity}"></span>
+    </div>`;
+}
+
+function renderCallMarkers() {
+  if (!kmap) return;
+  kcallOverlays.forEach(o => { try { o.setMap(null); } catch (e) {} });
+  kcallOverlays = [];
+  const now = Date.now();
+  callRows.slice(0, 160).forEach((c, i) => {
+    const p = callCoords(c);
+    if (!p) return;
+    const age = Math.max(0, now - c.ts);
+    const fresh = age <= CALL_FRESH_MS;
+    const opacity = fresh ? 1 : age <= 10 * 60000 ? 0.82 : age <= 30 * 60000 ? 0.6 : 0.4;
+    const ov = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(p[0], p[1]),
+      content: markerHtml(c, i, fresh, callIsBig(c), opacity),
+      yAnchor: 0.5,
+      xAnchor: 0.5,
+      zIndex: fresh ? 9 : 7,
+      clickable: true
+    });
+    ov.setMap(kmap);
+    kcallOverlays.push(ov);
+  });
+}
+
+function showCallPreview(c) {
+  const g = callGradeOf(c);
+  const el = document.getElementById('callPreview');
+  if (!el) return;
+  const grade = document.getElementById('cpGrade');
+  grade.textContent = g.label;
+  grade.style.color = g.color;
+  document.getElementById('cpRoute').textContent = (c.origin || '출발지 미상') + ' → ' + (c.destination || '도착지 미상');
+  document.getElementById('cpFare').textContent = fareFull(c);
+  const extra = [CALL_APPS[c.app] || '', callDistText(c.distance_m)].filter(Boolean).join(' · ');
+  document.getElementById('cpAgo').textContent = callAgo(Date.now() - c.ts) + (extra ? ' · ' + extra : '');
+  el.hidden = false;
+}
+
+function closeCallPreview() {
+  const el = document.getElementById('callPreview');
+  if (el) el.hidden = true;
+  callSelKey = '';
+  renderCallUi();
+  renderCallMarkers();
+}
+
+function selectCallByIdx(i) {
+  const c = callRows[i];
+  if (!c) return;
+  callSelKey = c.__k || '';
+  showCallPreview(c);
+  const p = callCoords(c);
+  if (kmap && p) kmap.panTo(new kakao.maps.LatLng(p[0], p[1]));
+  renderCallUi();
+  renderCallMarkers();
+}
+
+function fitCallMarkers() {
+  if (!kmap) return;
+  const pts = callRows.map(callCoords).filter(Boolean);
+  if (!pts.length) return;
+  if (pts.length === 1) {
+    kmap.setLevel(4);
+    kmap.panTo(new kakao.maps.LatLng(pts[0][0], pts[0][1]));
+    return;
+  }
+  const b = new kakao.maps.LatLngBounds();
+  pts.forEach(p => b.extend(new kakao.maps.LatLng(p[0], p[1])));
+  kmap.setBounds(b, 34, 34, 34, 34);
+}
+
+/* ===================== 운행일지(가계부) — 아이폰 localStorage ===================== */
+const LOG_KEY = 'aicall_rides';
+const LOG_INS_KEY = 'aicall_log_insurance';
+let logMonth = null;
+let logFilterDate = null;
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+/* 자정이 아니라 낮 12시에서 다음날 11:59 까지가 하루 */
+function shiftKey(ms) {
+  const d = new Date(ms);
+  if (d.getHours() < 12) d.setDate(d.getDate() - 1);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function shiftLabel(key) {
+  const p = key.split('-').map(Number);
+  const start = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+  const end = new Date(start.getTime() + 24 * 3600 * 1000 - 60 * 1000);
+  return pad2(p[1]) + '/' + pad2(p[2]) + ' 12:00 ~ ' + pad2(end.getMonth() + 1) + '/' + pad2(end.getDate()) + ' 11:59';
+}
+function monthOf(key) { return key.slice(0, 7); }
+function monthLabel(mk) { const p = mk.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
+function daysInMonth(mk) { const p = mk.split('-').map(Number); return new Date(p[0], p[1], 0).getDate(); }
+function firstWeekday(mk) { const p = mk.split('-').map(Number); return new Date(p[0], p[1] - 1, 1).getDay(); }
+function addMonthKey(mk, delta) {
+  const p = mk.split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1 + delta, 1);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+}
+
+function logLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (e) { return []; }
+}
+function logStore(list) { localStorage.setItem(LOG_KEY, JSON.stringify(list)); }
+function logInsuranceValue() { return parseInt(localStorage.getItem(LOG_INS_KEY) || '0', 10) || 0; }
+
+/* 기본 수수료: 카카오T P 0% · 현금 20% · 티맵 P 0% · 로지·콜마너 20% */
+function commissionPct(app, payment) {
+  const cash = payment === '현금';
+  if (app === 'kakao' || app === 'tmap') return cash ? 20 : 0;
+  if (app === 'colma' || app === 'logi') return 20;
+  return cash ? 20 : 0;
+}
+function rideCommission(r) { return Math.round((r.fare || 0) * (r.pct || 0) / 100); }
+function rideNet(r) {
+  if (r.excluded) return 0;
+  return (r.fare || 0) - rideCommission(r) - (r.insurance || 0) - (r.transit || 0) + (r.tip || 0) + (r.stopover || 0);
+}
+function won(n) { return Number(Math.round(n || 0)).toLocaleString('ko-KR') + '원'; }
+function shortWon(n) {
+  if (!n) return '0';
+  const a = Math.abs(n);
+  if (a >= 10000) return Math.round(n / 10000) + '만';
+  return Math.round(n / 1000) + '천';
+}
+function logTotals(list) {
+  const t = { count: 0, fare: 0, commission: 0, insurance: 0, tip: 0, stopover: 0, transit: 0, net: 0, excluded: 0 };
+  for (const r of list) {
+    if (r.excluded) { t.excluded++; continue; }
+    t.count++;
+    t.fare += r.fare || 0;
+    t.commission += rideCommission(r);
+    t.insurance += r.insurance || 0;
+    t.tip += r.tip || 0;
+    t.stopover += r.stopover || 0;
+    t.transit += r.transit || 0;
+    t.net += rideNet(r);
+  }
+  return t;
+}
+function appLabel(id) {
+  const a = APPS.find(x => x.id === id);
+  return a ? a.label : id;
+}
+function timeOf(ms) {
+  const d = new Date(ms);
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+function renderLog() {
+  const all = logLoad().sort((a, b) => b.ts - a.ts);
+  const todayKey = shiftKey(Date.now());
+  if (!logMonth) logMonth = monthOf(todayKey);
+  const todays = all.filter(r => shiftKey(r.ts) === todayKey);
+  const t = logTotals(todays);
+
+  document.getElementById('logShift').textContent = shiftLabel(todayKey) + ' 기준 오늘';
+  document.getElementById('logNet').textContent = won(t.net);
+  document.getElementById('logCount').textContent = t.count + '건';
+  document.getElementById('logAvg').textContent = t.count
+    ? ('콜 ' + t.count + '건 · 평균 ' + won(Math.round(t.net / t.count)))
+    : '콜 0건';
+  document.getElementById('logFare').textContent = '총 요금 ' + won(t.fare);
+  document.getElementById('logFees').textContent = '수수료 ' + won(t.commission) + ' · 보험료 ' + won(t.insurance);
+  document.getElementById('logTransit').textContent = '교통비 ' + won(t.transit) + ' · 팁·경유 +' + won(t.tip + t.stopover);
+  document.getElementById('logInsurance').value = logInsuranceValue();
+
+  const perApp = APPS.map(a => ({ a, st: logTotals(todays.filter(r => r.app === a.id)) }));
+  const maxNet = Math.max(0, ...perApp.map(x => x.st.net));
+  document.getElementById('logAppCmp').innerHTML = perApp.map(({ a, st }) => {
+    const pct = (st.count > 0 && maxNet > 0) ? Math.max(2, Math.round(st.net / maxNet * 100)) : 0;
+    return `<div class="app-cmp-row">
+      <div class="app-cmp-name ${st.count ? 'on' : 'off'}">${a.label}</div>
+      <div class="app-cmp-count">${st.count}건</div>
+      <div class="app-cmp-bar"><div class="app-cmp-fill" style="width:${pct}%"></div></div>
+      <div class="app-cmp-net ${st.count ? '' : 'zero'}">${st.count ? won(st.net) : '-'}</div>
+    </div>`;
+  }).join('');
+
+  renderLogCalendar(all);
+  renderLogList(all);
+}
+
+function renderLogCalendar(all) {
+  document.getElementById('logMonth').textContent = monthLabel(logMonth);
+  const byDay = {};
+  all.forEach(r => {
+    const k = shiftKey(r.ts);
+    if (monthOf(k) === logMonth) (byDay[k] = byDay[k] || []).push(r);
+  });
+  const todayKey = shiftKey(Date.now());
+  const first = firstWeekday(logMonth);
+  const days = daysInMonth(logMonth);
+  let html = '';
+  for (let i = 0; i < first; i++) html += '<div class="cal-cell empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = logMonth + '-' + pad2(d);
+    const rows = byDay[key] || [];
+    const st = logTotals(rows);
+    const cls = ['cal-cell'];
+    if (st.count > 0) cls.push('has');
+    if (key === todayKey) cls.push('today');
+    if (key === logFilterDate) cls.push('sel');
+    html += `<div class="${cls.join(' ')}" onclick="logPick('${key}')">
+      <div class="cal-day">${d}</div>
+      ${st.count > 0 ? `<div class="cal-sub">${st.count}·${shortWon(st.net)}</div>` : ''}
+    </div>`;
+  }
+  const tail = (first + days) % 7;
+  if (tail) for (let i = 0; i < 7 - tail; i++) html += '<div class="cal-cell empty"></div>';
+  document.getElementById('logCal').innerHTML = html;
+}
+
+function renderLogList(all) {
+  const rows = (logFilterDate ? all.filter(r => shiftKey(r.ts) === logFilterDate) : all).slice(0, 60);
+  const label = document.getElementById('logFilterLabel');
+  if (logFilterDate) {
+    const st = logTotals(all.filter(r => shiftKey(r.ts) === logFilterDate));
+    label.textContent = logFilterDate + ' · ' + st.count + '건 · 순수익 ' + won(st.net);
+  } else {
+    label.textContent = '전체 기간 · 최근 ' + rows.length + '건';
+  }
+  document.getElementById('logEmpty').style.display = rows.length ? 'none' : 'block';
+
+  let html = '';
+  let lastShift = '';
+  rows.forEach(r => {
+    const key = shiftKey(r.ts);
+    if (!logFilterDate && key !== lastShift) {
+      lastShift = key;
+      const st = logTotals(all.filter(x => shiftKey(x.ts) === key));
+      html += `<div class="log-group">${shiftLabel(key)} · ${st.count}건 · ${won(st.net)}</div>`;
+    }
+    const meta = ['요금 ' + won(r.fare)];
+    if (r.tip) meta.push('팁 +' + won(r.tip));
+    if (r.stopover) meta.push('경유 +' + won(r.stopover));
+    if (r.transit) meta.push((r.transitKind || '교통') + ' -' + won(r.transit));
+    if (r.memo) meta.push(r.memo);
+    const actions = r.excluded
+      ? `<button class="mini-btn" onclick="logRestore('${r.id}')">되살리기</button>
+         <button class="mini-btn hot" onclick="logDelete('${r.id}')">삭제</button>`
+      : `<button class="mini-btn" onclick="logEdit('${r.id}','tip')">팁 +</button>
+         <button class="mini-btn" onclick="logEdit('${r.id}','stopover')">경유 +</button>
+         <button class="mini-btn" onclick="logEdit('${r.id}','transit')">교통 +</button>
+         <button class="mini-btn" onclick="logExclude('${r.id}')">제외</button>
+         <button class="mini-btn hot" onclick="logDelete('${r.id}')">삭제</button>`;
+    html += `<div class="log-item">
+      <div class="log-item-top">
+        <span class="log-app">${appLabel(r.app)}</span>
+        <span class="log-time">${timeOf(r.ts)} · ${r.payment} · ${r.pct}%${r.auto ? '' : ' · 직접'}</span>
+        <span class="log-net ${r.excluded ? 'off' : ''}">${r.excluded ? '제외' : won(rideNet(r))}</span>
+      </div>
+      <div class="log-route">${(r.origin || '출발지 ?')} → ${(r.destination || '도착지 ?')}</div>
+      <div class="log-meta">${meta.join(' · ')}</div>
+      <div class="log-actions">${actions}</div>
+    </div>`;
+  });
+  document.getElementById('logList').innerHTML = html;
+}
+
+function logPick(key) {
+  logFilterDate = (logFilterDate === key) ? null : key;
+  renderLog();
+}
+function logClearFilter() { logFilterDate = null; renderLog(); }
+function logMoveMonth(delta) { logMonth = addMonthKey(logMonth || monthOf(shiftKey(Date.now())), delta); renderLog(); }
+function logSaveInsurance() {
+  const v = parseInt(document.getElementById('logInsurance').value || '0', 10) || 0;
+  localStorage.setItem(LOG_INS_KEY, String(Math.max(0, v)));
+  renderLog();
+}
+
+function logFind(id) {
+  const all = logLoad();
+  return { all, ride: all.find(r => r.id === id) };
+}
+
+function logEdit(id, field) {
+  const { all, ride } = logFind(id);
+  if (!ride) return;
+  const names = { tip: '팁', stopover: '경유비', transit: '교통비(셔틀·택시·버스)' };
+  const current = ride[field] || 0;
+  const input = window.prompt(names[field] + ' 금액을 넣어 주세요 (원)', String(current || ''));
+  if (input === null) return;
+  const value = Math.max(0, parseInt(String(input).replace(/[^0-9]/g, '') || '0', 10) || 0);
+  ride[field] = value;
+  if (field === 'transit' && value > 0 && !ride.transitKind) ride.transitKind = '교통';
+  logStore(all);
+  renderLog();
+}
+
+function logExclude(id) {
+  const { all, ride } = logFind(id);
+  if (!ride) return;
+  if (!window.confirm('배정취소·중복이라 순수익에서 뺄까요?')) return;
+  ride.excluded = true;
+  logStore(all);
+  renderLog();
+}
+function logRestore(id) {
+  const { all, ride } = logFind(id);
+  if (!ride) return;
+  ride.excluded = false;
+  logStore(all);
+  renderLog();
+}
+function logDelete(id) {
+  const { all, ride } = logFind(id);
+  if (!ride) return;
+  if (!window.confirm((ride.origin || '출발지 ?') + ' → ' + (ride.destination || '도착지 ?') + ' 기록을 지울까요?')) return;
+  logStore(all.filter(r => r.id !== id));
+  renderLog();
+}
+
+function logAddManual() {
+  const fare = parseInt(String(document.getElementById('fFare').value || '0').replace(/[^0-9]/g, ''), 10) || 0;
+  if (fare <= 0) { window.alert('요금을 넣어 주세요'); return; }
+  const app = document.getElementById('fApp').value;
+  const payment = document.getElementById('fPay').value;
+  const ride = {
+    id: 'web-' + Date.now(),
+    ts: Date.now(),
+    app: app,
+    origin: document.getElementById('fOrigin').value.trim(),
+    destination: document.getElementById('fDest').value.trim(),
+    fare: fare,
+    payment: payment,
+    pct: commissionPct(app, payment),
+    insurance: logInsuranceValue(),
+    tip: parseInt(document.getElementById('fTip').value || '0', 10) || 0,
+    stopover: 0,
+    transit: parseInt(document.getElementById('fTransit').value || '0', 10) || 0,
+    transitKind: '',
+    memo: '',
+    excluded: false,
+    auto: false
+  };
+  const all = logLoad();
+  all.push(ride);
+  logStore(all);
+  document.getElementById('fFare').value = '';
+  document.getElementById('fTip').value = '';
+  document.getElementById('fTransit').value = '';
+  document.getElementById('fOrigin').value = '';
+  document.getElementById('fDest').value = '';
+  logMonth = monthOf(shiftKey(ride.ts));
+  logFilterDate = shiftKey(ride.ts);
+  renderLog();
+  window.alert('운행 1건을 넣었습니다 · 순수익 ' + won(rideNet(ride)));
+}
+
+function logSeed() {
+  const now = Date.now();
+  const day = 24 * 3600 * 1000;
+  const samples = [
+    { app: 'kakao', origin: '삼평동 GS25 판교에미지점', destination: '서울 서초구 서초동 마제스타시티', fare: 35200, payment: 'P', ts: now - 2 * 3600 * 1000 },
+    { app: 'kakao', origin: '청계동 동탄역 그랜비아스타', destination: '서울 강남구 개포동 개포로 264', fare: 35200, payment: 'P', ts: now - 4 * 3600 * 1000 },
+    { app: 'kakao', origin: '성남시분당구 삼평동 672-4', destination: '용인시수지구 풍덕천동 동부아파트', fare: 24000, payment: 'P', ts: now - 6 * 3600 * 1000, insurance: 300 },
+    { app: 'kakao', origin: '역삼동 테헤란로', destination: '잠실동 잠실주공5단지', fare: 12500, payment: '현금', ts: now - day - 3 * 3600 * 1000 }
+  ];
+  const all = logLoad();
+  samples.forEach((s, i) => {
+    all.push({
+      id: 'seed-' + now + '-' + i,
+      ts: s.ts,
+      app: s.app,
+      origin: s.origin,
+      destination: s.destination,
+      fare: s.fare,
+      payment: s.payment,
+      pct: commissionPct(s.app, s.payment),
+      insurance: s.insurance || logInsuranceValue(),
+      tip: 0, stopover: 0, transit: 0, transitKind: '', memo: '',
+      excluded: false, auto: true
+    });
+  });
+  logStore(all);
+  logMonth = monthOf(shiftKey(now));
+  renderLog();
+}
+
+function logClearAll() {
+  if (!window.confirm('이 브라우저에 저장된 운행일지를 모두 지울까요?')) return;
+  logStore([]);
+  logFilterDate = null;
+  renderLog();
+}
+
+updateRadiusUi();
+locateMe(false);
+initKakaoMap();
+pollSummary();
+setInterval(pollSummary, 60000);
+renderCallUi();
+pollRecentCalls(true);
+setInterval(pollRecentCalls, 12000);
+
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) { pollSummary(); pollRecentCalls(true); }
+});
+
+render();
+renderLog();
+</script>
+<div class="float-bar" id="floatBar">
+  <span id="floatBarText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+  <button class="float-close" onclick="toggleFloatBar(false)">닫기</button>
+</div>
+</body>
+</html>
