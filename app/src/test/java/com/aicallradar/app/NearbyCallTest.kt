@@ -8,7 +8,9 @@ import com.aicallradar.app.data.CallTypeSpans
 import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.NearbyCall
 import com.aicallradar.app.data.NearbyCallFormat
+import com.aicallradar.app.data.Prefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,6 +106,40 @@ class NearbyCallTest {
             "480m 근방 · 카카오T 추천가 콜 포착",
             NearbyCallFormat.title(482, "", "추천가", "카카오T")
         )
+    }
+
+    /** 티맵콜 — 등급 이름이 이미 '콜'로 끝나므로 `콜 콜`이 아니라 `티맵콜 포착`. */
+    @Test
+    fun tmapCallTitleDoesNotRepeatTheWordCall() {
+        assertEquals(
+            "320m 근방 · 티맵 티맵콜 포착",
+            NearbyCallFormat.title(320, "tmapcall", "티맵콜", "티맵")
+        )
+        assertEquals(
+            "320m 근방 · 티맵 제휴 콜 포착",
+            NearbyCallFormat.title(320, "partner", "제휴", "티맵")
+        )
+    }
+
+    /** 법인 — 로지·콜마너의 법인 콜은 금색 강조. */
+    @Test
+    fun corporateCallTitleUsesTheAppNameAndCallWord() {
+        assertEquals(
+            "680m 근방 · 로지 법인 콜 포착",
+            NearbyCallFormat.title(680, "corp", "법인", "로지")
+        )
+        assertEquals(
+            "680m 근방 · 콜마너 법인 콜 포착",
+            NearbyCallFormat.title(680, "corp", "법인", "콜마너")
+        )
+    }
+
+    @Test
+    fun tmapCallAndCorporateGradesHaveTheirOwnColors() {
+        assertEquals(0xFF38BDF8.toInt(), CallTypeStyle.colorInt("tmapcall"))
+        assertEquals(0xFF0284C7.toInt(), CallTypeStyle.notificationColorInt("tmapcall"))
+        assertEquals(0xFFF59E0B.toInt(), CallTypeStyle.colorInt("corp"))
+        assertEquals(0xFFD97706.toInt(), CallTypeStyle.notificationColorInt("corp"))
     }
 
     // ---------------------------------------------------------------- 거리 표기
@@ -212,10 +248,10 @@ class NearbyCallTest {
     }
 
     @Test
-    fun highlightedTypesAreExactlyTheFourRequestedOnes() {
-        val highlighted = listOf("partner", "low", "normal", "rec", "vip", "home")
+    fun highlightedTypesAreTheSixHighlightedGrades() {
+        val highlighted = listOf("partner", "low", "normal", "rec", "vip", "home", "tmapcall", "corp")
             .filter { CallTypeStyle.isHighlighted(it) }
-        assertEquals(listOf("normal", "rec", "vip", "home"), highlighted)
+        assertEquals(listOf("normal", "rec", "vip", "home", "tmapcall", "corp"), highlighted)
     }
 
     // ------------------------------------------------------- Spannable 색
@@ -319,6 +355,72 @@ class NearbyCallTest {
         val sp = CallTypeSpans.colorLabel("320m 근방", "프리미엄", 0xFF000000.toInt())
         assertEquals("320m 근방", sp.toString())
         assertEquals(0, sp.getSpans(0, sp.length, ForegroundColorSpan::class.java).size)
+    }
+
+    @Test
+    fun tmapCallNotificationTitleColorsOnlyTmapCallText() {
+        val call = NearbyCall.parseResponse(
+            """{"ok":true,"calls":[{"fp":"f-tc","distance_m":320,"call_type":"티맵콜","type":"tmapcall","app":"tmap",
+               "origin":"역삼","destination":"판교","fare":22000,"payment_type":"P"}]}"""
+        ).single()
+        val title = CallTypeSpans.notificationTitle(call)
+        assertEquals("320m 근방 · 티맵 티맵콜 포착", title.toString())
+        val span = title.getSpans(0, title.length, ForegroundColorSpan::class.java).single()
+        assertEquals(0xFF0284C7.toInt(), span.foregroundColor)
+        assertEquals("티맵콜", title.subSequence(title.getSpanStart(span), title.getSpanEnd(span)).toString())
+    }
+
+    @Test
+    fun corporateCallNotificationTitleIsGold() {
+        val call = NearbyCall.parseResponse(
+            """{"ok":true,"calls":[{"fp":"f-corp","distance_m":680,"call_type":"법인","type":"corp","app":"colma",
+               "origin":"대치","destination":"분당","fare":40000,"payment_type":"P"}]}"""
+        ).single()
+        assertEquals("corp", call.typeId)
+        assertEquals("법인", call.callTypeLabel)
+        assertEquals("680m 근방 · 콜마너 법인 콜 포착", call.title())
+        val title = CallTypeSpans.notificationTitle(call)
+        val span = title.getSpans(0, title.length, ForegroundColorSpan::class.java).single()
+        assertEquals(0xFFD97706.toInt(), span.foregroundColor)
+        assertEquals("법인", title.subSequence(title.getSpanStart(span), title.getSpanEnd(span)).toString())
+    }
+
+    /** 서버가 한글 라벨만 줘도(티맵·로지·콜마너 화면 라벨) 내부 id 로 되돌린다. */
+    @Test
+    fun newAppLabelsAloneRecoverTheirType() {
+        val tmap = NearbyCall.parseResponse(
+            """{"ok":true,"calls":[{"fp":"a","distance_m":100,"call_type":"티맵콜","app":"tmap",
+               "origin":"선릉","destination":"잠실","fare":22000,"payment_type":"P"}]}"""
+        ).single()
+        assertEquals("tmapcall", tmap.typeId)
+        assertEquals("100m 근방 · 티맵 티맵콜 포착", tmap.title())
+
+        val corp = NearbyCall.parseResponse(
+            """{"ok":true,"calls":[{"fp":"b","distance_m":100,"call_type":"법인","app":"logi",
+               "origin":"선릉","destination":"잠실","fare":40000,"payment_type":"P"}]}"""
+        ).single()
+        assertEquals("corp", corp.typeId)
+        assertEquals("100m 근방 · 로지 법인 콜 포착", corp.title())
+    }
+
+    /**
+     * 티맵콜·법인은 카카오T 등급 필터(kakaoTypes) 밤에 있어도 알린다 —
+     * 기본값이 normal·rec·vip 뿐이므로 그대로 두면 새 등급은 영영 알림이 안 간다.
+     */
+    @Test
+    fun tmapAndCorporateGradesAreNotGatedByTheKakaoGradeFilter() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val before = Prefs.kakaoTypes(ctx)
+        try {
+            Prefs.setKakaoTypes(ctx, setOf("normal", "rec", "vip"))
+            assertTrue(Prefs.wantsCallType(ctx, "tmapcall"))
+            assertTrue(Prefs.wantsCallType(ctx, "corp"))
+            assertTrue(Prefs.wantsCallType(ctx, "normal"))
+            assertFalse(Prefs.wantsCallType(ctx, "partner"))
+            assertFalse(Prefs.wantsCallType(ctx, "low"))
+        } finally {
+            Prefs.setKakaoTypes(ctx, before)
+        }
     }
 
     // ---------------------------------------------------------------- JSON

@@ -111,10 +111,9 @@ object NearbyPoller {
         if (text == null) return
 
         val calls = NearbyCall.parseResponse(text)
-        val types = Prefs.kakaoTypes(app)
         var fired = 0
         for (call in calls) {
-            if (call.typeId.isNotEmpty() && !types.contains(call.typeId)) continue
+            if (call.typeId.isNotEmpty() && !Prefs.wantsCallType(app, call.typeId)) continue
             if (rememberSeen(call.fp, now)) continue
             Notifier.showNearby(app, call)
             fired++

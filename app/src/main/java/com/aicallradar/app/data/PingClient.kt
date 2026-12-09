@@ -48,7 +48,7 @@ object PingClient {
                     .put("timestamp_ms", tsMs)
                     .put("app", record.app)
                     .put("type", record.type)
-                    .put("call_type", CallType.fromId(record.type).label)
+                    .put("call_type", CallType.fromId(record.type).labelFor(record.app))
                     .put("net", record.netFare)
                     .put("spot", record.zoneId)
                     .put("fp", record.fp)

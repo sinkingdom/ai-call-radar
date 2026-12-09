@@ -7,7 +7,11 @@ import java.util.UUID
 /** 앱 설정 저장소. 모든 값은 기기 안에만 저장된다. */
 object Prefs {
     const val DEFAULT_SERVER = "http://175.45.201.150:8082"
-    const val DEFAULT_PACKAGES = "com.kakao.taxi.driver"
+
+    /** 감시할 기사 앱 패키지 — 판올림에 따라 이름이 늘어나는 계열도 있다(아래 CallApp.ofPackage 가 보충한다). */
+    const val DEFAULT_PACKAGES =
+        "com.kakao.taxi.driver,com.tmapmobility.drive.driver,com.logisoft.Logi4,com.logisoft.Logi5," +
+            "com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3"
 
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")
     val DEFAULT_KAKAO_TYPES: Set<String> = setOf("normal", "rec", "vip")
@@ -57,6 +61,17 @@ object Prefs {
 
     fun setKakaoTypes(c: Context, value: Set<String>) {
         sp(c).edit().putStringSet("kakao_types", HashSet(value)).apply()
+    }
+
+    /**
+     * 이 콜 등급을 알림으로 띄울지.
+     *
+     * 설정의 '받을 콜 등급'(kakaoTypes)은 카카오T 여섯 등급에만 적용된다. 티맵콜·법인처럼
+     * 다른 앱에서만 나오는 등급은 그 필터에 없어도 항상 알린다 — 이 앱을 쓰는 목적이 그것이다.
+     */
+    fun wantsCallType(c: Context, typeId: String): Boolean {
+        if (!CallType.KAKAO_GRADES.contains(typeId)) return true
+        return kakaoTypes(c).contains(typeId)
     }
 
     fun floatEnabled(c: Context): Boolean = sp(c).getBoolean("float_enabled", false)

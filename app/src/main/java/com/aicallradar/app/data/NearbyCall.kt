@@ -14,8 +14,8 @@ import java.util.Locale
 data class NearbyCall(
     val fp: String,
     val distanceM: Int,
-    val callType: String,          // 한글 라벨: 제휴·저단가·일반·추천가·프리미엄·귀가지원
-    val type: String,              // 내부 id: partner·low·normal·rec·vip·home
+    val callType: String,          // 한글 라벨: 제휴·저단가·일반·추천가·프리미엄·귀가지원·티맵콜·법인
+    val type: String,              // 내부 id: partner·low·normal·rec·vip·home·tmapcall·corp
     val app: String,
     val origin: String,
     val destination: String,
@@ -114,8 +114,11 @@ object NearbyCallFormat {
     }
 
     /**
-     * 제목(1줄): `320m 근방 · 카카오T 프리미엄 콜 포착`
+     * 제목(1줄): `320m 근방 · 카카오T 프리미엄 콜 포착` · `320m 근방 · 티맵 티맵콜 포착`
      * 앱 이름과 등급이 들어가고, 등급명만 색이 입혀진다(점 이모지 없음).
+     *
+     * 등급 이름이 이미 `콜`로 끝나면 뒤의 ` 콜`을 겹치지 않게 붙인다 — `티맵 티맵콜 콜 포착`이 아니라
+     * `티맵 티맵콜 포착`.
      */
     fun title(
         distanceM: Int,
@@ -126,7 +129,8 @@ object NearbyCallFormat {
         val id = if (CallType.order.any { it.id == typeId }) typeId else CallTypeStyle.idForLabel(callTypeLabel)
         val label = callTypeLabel.ifBlank { CallType.fromId(id).short }
         val appName = appLabel.ifBlank { CallApp.KAKAO.label }
-        return distanceText(distanceM) + " 근방 · " + appName + " " + label + " 콜 포착"
+        val tail = if (label.endsWith("콜")) " 포착" else " 콜 포착"
+        return distanceText(distanceM) + " 근방 · " + appName + " " + label + tail
     }
 
     /** 요금: `45,000P` 또는 `38,000원(현금)` */

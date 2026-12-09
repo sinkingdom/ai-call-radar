@@ -64,7 +64,7 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
         val pkg = e.packageName?.toString() ?: return
-        if (!Prefs.packages(this).contains(pkg)) return
+        if (!isWatchedPackage(pkg)) return
 
         val now = System.currentTimeMillis()
         if (now - lastParseAt < THROTTLE_MS) return
@@ -78,7 +78,7 @@ class CallAccessibilityService : AccessibilityService() {
             Log.w(TAG, "screen read failed", t)
             return
         }
-        val parsed = CallParser.parse(texts)
+        val parsed = CallParser.parse(texts, CallApp.ofPackage(pkg))
 
         // 배정 완료(수락된) 화면이면 운행일지에 자동으로 한 줄 남긴다. (읽기만 한다)
         maybeLogRide(texts, pkg, now)
@@ -89,7 +89,7 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
 
-        val app = appForPackage(pkg)
+        val app = parsed.app
 
         if (parsed.fp == visibleFp) {
             // 같은 콜 카드가 아직 화면에 보인다 — 사라짐 시계만 갱신한다.
@@ -139,7 +139,7 @@ class CallAccessibilityService : AccessibilityService() {
             lng = loc?.second
         )
 
-        val wanted = Prefs.kakaoTypes(this).contains(parsed.type.id)
+        val wanted = Prefs.wantsCallType(this, parsed.type.id)
         if (wanted && Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
         }
@@ -200,16 +200,12 @@ class CallAccessibilityService : AccessibilityService() {
         // 사용자가 접근성 서비스를 끄면 여기로 온다. 따로 정리할 상태는 없다.
     }
 
-    private fun appForPackage(pkg: String): CallApp {
-        val p = pkg.lowercase()
-        return when {
-            p.contains("kakao") -> CallApp.KAKAO
-            p.contains("tmap") -> CallApp.TMAP
-            p.contains("colma") || p.contains("callman") -> CallApp.COLMA
-            p.contains("logi") || p.contains("roji") -> CallApp.LOGI
-            else -> CallApp.KAKAO
-        }
-    }
+    /**
+     * 감시할 화면인가 — 설정에 적힌 패키지이거나, 티맵·로지·콜마너 계열 패키지이면 감시한다.
+     * (설정 화면에 패키지 입력칸이 없어, 계열 이름으로 알아서 잡는다)
+     */
+    private fun isWatchedPackage(pkg: String): Boolean =
+        Prefs.packages(this).contains(pkg) || CallApp.ofPackage(pkg) != null
 
     private fun collect(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int) {
         if (node == null || depth > 24 || out.size >= 300) return

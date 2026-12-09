@@ -75,7 +75,7 @@ object Notifier {
             (if (r.isCash) " (현금 -20%)" else "") + badges
         val n = Notification.Builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_radar)
-            .setContentTitle("🚨 " + r.typeLabel() + " 콜 · 실수령 " + won.format(r.netFare) + "원")
+            .setContentTitle("🚨 " + typeWithCall(r.typeLabel()) + " · 실수령 " + won.format(r.netFare) + "원")
             .setContentText(route)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(pendingMain(c))
@@ -83,6 +83,9 @@ object Notifier {
             .build()
         nm.notify(alertSeq++, n)
     }
+
+    /** 등급 이름이 이미 `콜`로 끝나면(티맵콜) `콜`을 두 번 붙이지 않는다. */
+    private fun typeWithCall(label: String): String = if (label.endsWith("콜")) label else label + " 콜"
 
     /**
      * 근처 다른 기사의 콜 알림 — 음성(TTS) 없이 일반 알림만 띄운다. 3줄 구성:

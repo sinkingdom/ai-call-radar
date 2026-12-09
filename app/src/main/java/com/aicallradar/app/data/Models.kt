@@ -3,17 +3,32 @@ package com.aicallradar.app.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 콜 종류 — 화면 필터 순서와 동일하게 정의한다. */
+/**
+ * 콜 종류 — 화면 필터 순서와 동일하게 정의한다.
+ *
+ * 앞의 여섯 개는 카카오T 등급이고, 뒤의 둘은 다른 기사 앱에서만 쓰는 등급이다.
+ *  - `TMAPCALL` : 티맵 대리 콜 중 제휴(오픈콜)가 아닌 보통 티맵 콜
+ *  - `CORP`     : 로지·콜마너의 법인 콜
+ */
 enum class CallType(val id: String, val label: String, val short: String) {
     PARTNER("partner", "제휴(070)", "제휴"),
     LOW("low", "저단가(칼질)", "저단가"),
     NORMAL("normal", "일반", "일반"),
     REC("rec", "추천가", "추천가"),
     VIP("vip", "프리미엄", "프리미엄"),
-    HOME("home", "귀가지원", "귀가지원");
+    HOME("home", "귀가지원", "귀가지원"),
+    TMAPCALL("tmapcall", "티맵콜", "티맵콜"),
+    CORP("corp", "법인", "법인");
+
+    /** 앱 이름에 따라 달라지는 표시명 — 카카오T의 제휴만 070 번호를 곁들인다. */
+    fun labelFor(appId: String?): String =
+        if (this == PARTNER && CallApp.fromId(appId) != CallApp.KAKAO) "제휴" else label
 
     companion object {
-        val order: List<CallType> = listOf(PARTNER, LOW, NORMAL, REC, VIP, HOME)
+        val order: List<CallType> = listOf(PARTNER, LOW, NORMAL, REC, VIP, HOME, TMAPCALL, CORP)
+
+        /** 카카오T 등급 — 설정의 '받을 콜 등급' 필터가 적용되는 여섯 가지. */
+        val KAKAO_GRADES: Set<String> = setOf(PARTNER.id, LOW.id, NORMAL.id, REC.id, VIP.id, HOME.id)
 
         fun fromId(id: String?): CallType = order.firstOrNull { it.id == id } ?: NORMAL
     }
@@ -28,6 +43,26 @@ enum class CallApp(val id: String, val label: String) {
 
     companion object {
         fun fromId(id: String?): CallApp = values().firstOrNull { it.id == id } ?: KAKAO
+
+        /**
+         * 패키지 이름으로 기사 앱을 가린다. 모르는 패키지면 null.
+         *
+         * 설치된 앱의 패키지 이름은 판올림에 따라 조금씩 늘어난다(콜마너 1·2·3, 로지D1·D2 …).
+         * 그래서 정확한 이름 하나가 아니라 **기사용 앱 계열**로만 넓게 맞춘다 —
+         * 같은 회사의 카카오톡·티맵 내비까지 감시하지 않도록 카카오톡과 내비 패키지는 뺐다.
+         */
+        fun ofPackage(pkg: String?): CallApp? {
+            val p = (pkg ?: "").lowercase()
+            if (p.isEmpty()) return null
+            return when {
+                p == "com.kakao.taxi.driver" || p.startsWith("com.kakao.taxi.") -> KAKAO
+                p.startsWith("com.tmapmobility.drive") || p.contains("tmapdriver") ||
+                    p.contains("tmap.driver") -> TMAP
+                p.contains("callmaner") || p.contains("colma") -> COLMA
+                p.contains("logisoft") || p.startsWith("com.logi") -> LOGI
+                else -> null
+            }
+        }
     }
 }
 
@@ -49,7 +84,7 @@ data class CallRecord(
     val zoneId: String,
     val raw: String
 ) {
-    fun typeLabel(): String = CallType.fromId(type).label
+    fun typeLabel(): String = CallType.fromId(type).labelFor(app)
 
     fun appLabel(): String = CallApp.fromId(app).label
 

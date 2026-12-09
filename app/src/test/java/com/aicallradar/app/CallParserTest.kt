@@ -1,9 +1,12 @@
 package com.aicallradar.app
 
+import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallType
 import com.aicallradar.app.parse.CallParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,6 +34,7 @@ class CallParserTest {
         assertTrue(parsed.destination.contains("잠실동"))
         assertTrue(parsed.badges.contains("추천가"))
         assertTrue(parsed.badges.contains("무료보험"))
+        assertEquals(CallApp.KAKAO, parsed.app)
     }
 
     @Test
@@ -114,5 +118,180 @@ class CallParserTest {
         )
         assertNotNull(partner)
         assertEquals("제휴", partner!!.callTypeLabel)
+    }
+
+    // ------------------------------------------------------------------ 티맵 대리
+
+    private fun tmapScreen(vararg extra: String) = listOf(
+        "티맵 대리",
+        "콜 도착",
+        "출발 서울 강남구 역삼동 100",
+        "도착 서울 서초구 서초동 200"
+    ) + extra
+
+    @Test
+    fun tmapPartnerKeywordIsPartnerGrade() {
+        val parsed = CallParser.parse(tmapScreen("18,000원", "제휴콜"), CallApp.TMAP)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallApp.TMAP, parsed.app)
+        assertEquals(CallType.PARTNER, parsed.type)
+        assertEquals("제휴", parsed.callTypeLabel)
+        assertEquals(18000, parsed.fare)
+        assertTrue(parsed.badges.contains("제휴"))
+        assertFalse(parsed.badges.contains("제휴(070)"))
+    }
+
+    @Test
+    fun tmapOpenCallKeywordIsAlsoPartnerGrade() {
+        val parsed = CallParser.parse(tmapScreen("21,000원", "오픈콜"), CallApp.TMAP)
+        assertNotNull(parsed)
+        assertEquals(CallType.PARTNER, parsed!!.type)
+        assertTrue(parsed.badges.contains("오픈콜"))
+    }
+
+    @Test
+    fun plainTmapCallIsTmapCallGrade() {
+        val parsed = CallParser.parse(tmapScreen("22,000P"), CallApp.TMAP)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallType.TMAPCALL, parsed.type)
+        assertEquals("티맵콜", parsed.callTypeLabel)
+        assertEquals(22000, parsed.fare)
+        assertEquals("P", parsed.paymentType)
+    }
+
+    @Test
+    fun tmapScreenWithoutPackageHintIsDetectedFromText() {
+        // 설정에 패키지가 빠져 있어도 화면에 '티맵'이 보이면 티맵 규칙으로 읽는다.
+        val parsed = CallParser.parse(tmapScreen("19,000원"))
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallApp.TMAP, parsed.app)
+        assertEquals(CallType.TMAPCALL, parsed.type)
+    }
+
+    // ------------------------------------------------------------- 로지 · 콜마너
+
+    private fun logiScreen(vararg extra: String) = listOf(
+        "로지D2",
+        "콜 도착",
+        "출발 서울 강남구 대치동 10",
+        "도착 서울 송파구 잠실동 20"
+    ) + extra
+
+    @Test
+    fun logiKiloFareMeansTwentyThousandWon() {
+        val parsed = CallParser.parse(logiScreen("20K"), CallApp.LOGI)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallApp.LOGI, parsed.app)
+        assertEquals(20000, parsed.fare)
+        assertEquals(20000, parsed.netFare)
+        assertEquals("P", parsed.paymentType)
+        assertEquals(CallType.NORMAL, parsed.type)
+        assertEquals("일반", parsed.callTypeLabel)
+    }
+
+    @Test
+    fun lowerCaseKiloFareIsReadTheSameWay() {
+        val parsed = CallParser.parse(logiScreen("35k"), CallApp.LOGI)
+        assertNotNull(parsed)
+        assertEquals(35000, parsed!!.fare)
+    }
+
+    @Test
+    fun colmaCorporateCallIsCorpGrade() {
+        val screen = listOf(
+            "콜마너 기사용",
+            "콜 도착",
+            "출발 서울 강남구 삼성동 55",
+            "도착 서울 강동구 천호동 66",
+            "40K",
+            "법인콜"
+        )
+        val parsed = CallParser.parse(screen, CallApp.COLMA)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallApp.COLMA, parsed.app)
+        assertEquals(CallType.CORP, parsed.type)
+        assertEquals("법인", parsed.callTypeLabel)
+        assertEquals(40000, parsed.fare)
+        assertTrue(parsed.badges.contains("법인"))
+    }
+
+    @Test
+    fun colmaCorporateKiloCallIsDetectedFromTextWithoutPackage() {
+        val screen = listOf(
+            "콜마너 기사용",
+            "콜 도착",
+            "출발 서울 강남구 삼성동 55",
+            "도착 서울 강동구 천호동 66",
+            "25K",
+            "법인"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallApp.COLMA, parsed.app)
+        assertEquals(CallType.CORP, parsed.type)
+        assertEquals(25000, parsed.fare)
+    }
+
+    @Test
+    fun logoWonFareStillWorksForLogiCall() {
+        val parsed = CallParser.parse(logiScreen("28,000원"), CallApp.LOGI)
+        assertNotNull(parsed)
+        assertEquals(28000, parsed!!.fare)
+        assertEquals(CallType.NORMAL, parsed.type)
+    }
+
+    // ------------------------------------------------------- K 표기와 km 구분
+
+    @Test
+    fun kilometerDistanceIsNotReadAsFare() {
+        // 12km 는 거리다 — 같은 화면의 35,000원을 요금으로 읽어야 한다.
+        val parsed = CallParser.parse(logiScreen("거리 12km", "35,000원"), CallApp.LOGI)
+        assertNotNull(parsed)
+        assertEquals(35000, parsed!!.fare)
+    }
+
+    @Test
+    fun kilometerDistanceAloneIsNotACall() {
+        // 요금 표기가 없고 거리만 있으면 콜로 잡지 않는다.
+        assertNull(CallParser.parse(logiScreen("12km"), CallApp.LOGI))
+    }
+
+    @Test
+    fun kiloFareStopsAtThreeHundred() {
+        val ok = CallParser.parse(logiScreen("300K"), CallApp.LOGI)
+        assertNotNull(ok)
+        assertEquals(300000, ok!!.fare)
+
+        assertNull(CallParser.parse(logiScreen("301K"), CallApp.LOGI))
+    }
+
+    @Test
+    fun kiloFareInsideLongerTextNeedsBoundary() {
+        // 'A35k' 처럼 글자에 붙은 표기는 요금이 아니다.
+        assertNull(CallParser.parse(logiScreen("A35k"), CallApp.LOGI))
+    }
+
+    // --------------------------------------------------------- 기사 앱 패키지 가리기
+
+    @Test
+    fun driverAppPackagesAreRecognised() {
+        assertEquals(CallApp.KAKAO, CallApp.ofPackage("com.kakao.taxi.driver"))
+        assertEquals(CallApp.TMAP, CallApp.ofPackage("com.tmapmobility.drive.driver"))
+        assertEquals(CallApp.LOGI, CallApp.ofPackage("com.logisoft.Logi5"))
+        assertEquals(CallApp.COLMA, CallApp.ofPackage("com.callmanerdriver2sharp3"))
+    }
+
+    /** 카카오톡·티맵 내비 같은 다른 앱 화면까지 읽지 않는다. */
+    @Test
+    fun nonDriverAppsAreNotWatched() {
+        assertNull(CallApp.ofPackage("com.kakao.talk"))
+        assertNull(CallApp.ofPackage("com.skt.tmap.lead"))
+        assertNull(CallApp.ofPackage("com.android.chrome"))
     }
 }
