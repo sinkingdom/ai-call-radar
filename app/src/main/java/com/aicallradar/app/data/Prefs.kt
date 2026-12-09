@@ -8,9 +8,16 @@ import java.util.UUID
 object Prefs {
     const val DEFAULT_SERVER = "http://175.45.201.150:8082"
 
-    /** 감시할 기사 앱 패키지 — 판올림에 따라 이름이 늘어나는 계열도 있다(아래 CallApp.ofPackage 가 보충한다). */
+    /**
+     * 감시할 기사 앱 패키지 — 판올림에 따라 이름이 늘어나는 계열도 있다(아래 CallApp.ofPackage 가 보충한다).
+     *
+     * 카카오 대리는 `com.kakao.wheel.driver`(대리 기사용)이고, `com.kakao.taxi.driver` 는 예전 드라이버 앱이다.
+     * 둘 다 기본으로 감시한다(v1.0.14).
+     * 통합 앱 카카오 T 픽커(`com.kakaomobility.flexer`)는 퀵·배송 콜이 섞여 오므로 넣지 않는다(2026-12-10 사용자 지정).
+     */
     const val DEFAULT_PACKAGES =
-        "com.kakao.taxi.driver,com.tmapmobility.drive.driver,com.logisoft.Logi4,com.logisoft.Logi5," +
+        "com.kakao.wheel.driver,com.kakao.taxi.driver," +
+            "com.tmapmobility.drive.driver,com.logisoft.Logi4,com.logisoft.Logi5,com.logisoft.SmartDual1," +
             "com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3"
 
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")

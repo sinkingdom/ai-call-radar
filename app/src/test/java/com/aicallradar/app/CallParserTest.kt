@@ -287,11 +287,34 @@ class CallParserTest {
         assertEquals(CallApp.COLMA, CallApp.ofPackage("com.callmanerdriver2sharp3"))
     }
 
+    /**
+     * 카카오 대리 실제 패키지 (2026-12-10 동생 실기기 IMG_8906~8908 확인).
+     * 대리 기사용은 `com.kakao.wheel.driver` 이다.
+     */
+    @Test
+    fun kakaoWheelDriverPackageMapsToKakao() {
+        assertEquals(CallApp.KAKAO, CallApp.ofPackage("com.kakao.wheel.driver"))
+        // 판올림으로 이름이 늘어나는 경우도 카카오 대리 계열로 본다.
+        assertEquals(CallApp.KAKAO, CallApp.ofPackage("com.kakao.wheel.driver.v2"))
+        assertEquals(CallApp.KAKAO, CallApp.ofPackage("com.kakao.wheel.passenger"))
+    }
+
+    /**
+     * 통합 앱 카카오 T 픽커(`com.kakaomobility.flexer`)는 감시하지 않는다 —
+     * 퀵·배송 콜이 섞여 대리 콜로 잘못 잡힌다(2026-12-10 사용자 지정: "우선은 대리기사만").
+     */
+    @Test
+    fun kakaoTPickerIsNotWatched() {
+        assertNull(CallApp.ofPackage("com.kakaomobility.flexer"))
+        assertNull(CallApp.ofPackage("com.kakaomobility.flexer.debug"))
+    }
+
     /** 카카오톡·티맵 내비 같은 다른 앱 화면까지 읽지 않는다. */
     @Test
     fun nonDriverAppsAreNotWatched() {
         assertNull(CallApp.ofPackage("com.kakao.talk"))
         assertNull(CallApp.ofPackage("com.skt.tmap.lead"))
+        assertNull(CallApp.ofPackage("com.kakaomobility.kakaonavi"))
         assertNull(CallApp.ofPackage("com.android.chrome"))
     }
 

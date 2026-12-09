@@ -140,9 +140,44 @@ class RideParserTest {
     @Test
     fun packageBecomesCallAppId() {
         assertEquals(CallApp.KAKAO.id, RideParser.appForPackage("com.kakao.taxi.driver"))
+        assertEquals(CallApp.KAKAO.id, RideParser.appForPackage("com.kakao.wheel.driver"))
         assertEquals(CallApp.TMAP.id, RideParser.appForPackage("com.skt.tmap.driver"))
         assertEquals(CallApp.COLMA.id, RideParser.appForPackage("com.colma.driver"))
         assertEquals(CallApp.LOGI.id, RideParser.appForPackage("com.logi.driver"))
+    }
+
+    // ------------------------------------ 카카오 T 대리 실제 화면 (2026-12-10 동생 실기기)
+
+    /**
+     * IMG_8908 — 카카오 T 대리(`com.kakao.wheel.driver`) 배정 완료 화면.
+     * 묵동 먹골역 7호선 7번출구 → 서울 중랑구 묵동 소망어린이공원, 현금 | 확정 16,000원 · 수익 12,800.
+     * 예전에는 이 패키지를 감시하지 않아 대리 콜·운행일지가 0건으로 남았다(v1.0.14 이전 버그).
+     */
+    private val assignedKakaoWheel = listOf(
+        "배정 완료", "배정취소", "메뉴",
+        "묵동", "먹골역 7호선 7번출구", "∨",
+        "서울 중랑구 묵동", "소망어린이공원",
+        "현금 | 확정", "16,000원", "수익 12,800",
+        "고객과 통화", "고객과 메시지", "고객과 만날 장소 길찾기",
+        "고객에게 위치정보가 공유됩니다.", "밀어서 고객에게 도착알림"
+    )
+
+    @Test
+    fun parsesWheelDriverAssignedScreen() {
+        // 화면 패키지 → 앱 id → 파싱까지 실제 흐름 그대로 잇는다.
+        val appId = RideParser.appForPackage("com.kakao.wheel.driver")
+        assertEquals(CallApp.KAKAO.id, appId)
+
+        val ride = RideParser.parse(assignedKakaoWheel, appId, 0L)
+        assertNotNull(ride)
+        ride!!
+        assertEquals(RideParser.Stage.ASSIGNED, ride.stage)
+        assertEquals("묵동 먹골역 7호선 7번출구", ride.origin)
+        assertEquals("서울 중랑구 묵동 소망어린이공원", ride.destination)
+        assertEquals(16000, ride.fare)
+        assertEquals(RidePayment.CASH, ride.payment)
+        assertEquals(20, ride.commissionPct)
+        assertEquals("normal", ride.grade)
     }
 
     // ------------------------------------------------------- 3단계 생애주기

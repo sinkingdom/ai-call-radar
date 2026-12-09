@@ -50,16 +50,24 @@ enum class CallApp(val id: String, val label: String) {
          * 설치된 앱의 패키지 이름은 판올림에 따라 조금씩 늘어난다(콜마너 1·2·3, 로지D1·D2 …).
          * 그래서 정확한 이름 하나가 아니라 **기사용 앱 계열**로만 넓게 맞춘다 —
          * 같은 회사의 카카오톡·티맵 내비까지 감시하지 않도록 카카오톡과 내비 패키지는 뺐다.
+         *
+         * 카카오 대리는 앱이 갈라져 있다(v1.0.14 · 2026-12-10 실기기 확인):
+         *  - `com.kakao.wheel.driver` : 카카오 T 대리 기사용(휠) — 대리 콜·운행일지의 실제 출처
+         *  - `com.kakao.taxi.driver`  : 예전 카카오 T 드라이버
+         *
+         * 통합 앱 카카오 T 픽커(`com.kakaomobility.flexer`)는 퀵·배송 콜이 섞여 오므로
+         * 감시하지 않는다(2026-12-10 사용자 지정: "우선은 대리기사만").
          */
         fun ofPackage(pkg: String?): CallApp? {
             val p = (pkg ?: "").lowercase()
             if (p.isEmpty()) return null
             return when {
+                p == "com.kakao.wheel.driver" || p.startsWith("com.kakao.wheel.") -> KAKAO
                 p == "com.kakao.taxi.driver" || p.startsWith("com.kakao.taxi.") -> KAKAO
                 p.startsWith("com.tmapmobility.drive") || p.contains("tmapdriver") ||
                     p.contains("tmap.driver") -> TMAP
                 p.contains("callmaner") || p.contains("colma") -> COLMA
-                p.contains("logisoft") || p.startsWith("com.logi") -> LOGI
+                p.contains("logisoft") || p.startsWith("com.logi") || p.contains("roji") -> LOGI
                 else -> null
             }
         }

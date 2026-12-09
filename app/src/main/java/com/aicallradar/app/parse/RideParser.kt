@@ -330,15 +330,12 @@ object RideParser {
         (app + "|" + origin + "|" + destination + "|" + fare + "|" + payment).hashCode()
     )
 
-    /** 앱 패키지 → 콜 앱 id (서비스·테스트가 같이 쓴다). */
-    fun appForPackage(pkg: String): String {
-        val p = pkg.lowercase()
-        return when {
-            p.contains("kakao") -> CallApp.KAKAO.id
-            p.contains("tmap") -> CallApp.TMAP.id
-            p.contains("colma") || p.contains("callman") -> CallApp.COLMA.id
-            p.contains("logi") || p.contains("roji") -> CallApp.LOGI.id
-            else -> CallApp.KAKAO.id
-        }
-    }
+    /**
+     * 앱 패키지 → 콜 앱 id (서비스·테스트가 같이 쓴다).
+     *
+     * 판정은 [CallApp.ofPackage] 한 곳에서만 한다 — 카카오 대리 패키지가 `com.kakao.wheel.driver` 로
+     * 갈라져 있어서(v1.0.14) 두 곳에 따로 적으면 또 어긋난다.
+     */
+    fun appForPackage(pkg: String): String =
+        CallApp.ofPackage(pkg)?.id ?: CallApp.KAKAO.id
 }
