@@ -595,6 +595,36 @@
   }
   .zone-chip span { color: var(--muted); font-weight: 700; font-size: 11px; }
   .zone-chip.on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 1px var(--accent-glow); }
+  /* 위치를 알 때의 5칸(현위치·북·동·남·서) — 한 화면에 다 들어오게 같은 폭으로 나누고
+     이름은 방향 글자만, 콜/기기는 아랫줄에 작게 적는다. 왼쪽 '내 주변/지도 중심' 라벨은
+     바로 위 머리줄(`내 반경 500m · …` / `지도 중심 500m · …`)과 같은 말이라 자리를 칸에 넘긴다. */
+  .zone-strip.z5 { gap: 0; }
+  .zone-strip.z5 .zone-strip-label { display: none; }
+  .zone-strip.z5 .zone-strip-items { flex: 1 1 auto; }
+  .zone-strip-items.z5 { overflow-x: hidden; gap: 5px; }
+  .zone-strip-items.z5 .zone-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 4px 2px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .zone-strip-items.z5 .zone-chip b {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11.5px;
+  }
+  .zone-strip-items.z5 .zone-chip span {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 9.5px;
+    letter-spacing: -0.2px;
+  }
   .zone-list { display: flex; flex-direction: column; gap: 8px; }
   .zone-item {
     display: flex;
@@ -1557,15 +1587,28 @@ function render() {
   if (zoneNoteEl) zoneNoteEl.textContent = refIsMe() ? '내 주변' : '지도 중심';
 
   // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · 순위만 담백하게.
+  // 위치를 알면 [현위치 · 북 · 동 · 남 · 서] 5칸이 한 화면에 들어오도록 이름은 짧게(전체 이름은 title).
+  const ringMode = !!ringAnchorPoint();
+  const zoneListEl = document.getElementById('zoneList');
+  if (zoneListEl) zoneListEl.classList.toggle('z5', ringMode);
+  const zoneStripEl = document.getElementById('zoneStrip');
+  if (zoneStripEl) zoneStripEl.classList.toggle('z5', ringMode);
   document.getElementById('zoneList').innerHTML = listZones.map(z => {
     const st = zoneStats(z);
     const isMe = z.id === cur.id;
-    const name = z.id === '__me'
-      ? (refIsMe() ? '내 위치' : '지도 중심')
-      : z.name;
-    const counts = st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '수집 대기';
+    const label = z.id === '__me' ? '현위치' : z.name;
+    const name = (z.id !== '__me' && ringMode && z.compass) ? z.compass : label;
+    const counts = st.hasData
+      ? (ringMode ? `콜${st.calls}·기기${st.drivers}` : `콜 ${st.calls} · 기기 ${st.drivers}`)
+      : (z.id === '__me' && !refIsMe() ? '내 자리로' : '수집 대기');
     const rank = st.rank ? `${st.rank}순위` : '';
-    return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${name} ${counts}${rank ? ' · ' + rank : ''}">
+    const tip = `${label} · ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '수집 대기'}${rank ? ' · ' + rank : ''}`;
+    if (ringMode) {
+      return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
+        <b>${name}</b><span>${counts}</span>
+      </button>`;
+    }
+    return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
         <b>${name}</b><span>${counts}</span>${rank ? `<span>${rank}</span>` : ''}
       </button>`;
   }).join('');
@@ -1830,10 +1873,11 @@ function allZones() {
    최대 5개. 지역을 옮기면 자동으로 그 동네 기준으로 바뀐다(멀리 있는 0건 구역은 숨긴다). */
 function zoneListForView(zones) {
   const me = zones.find(z => z.id === '__me') || null;
-  /* 위치가 잡혔으면 동·서·남·북 4개 칩만 — 북(12시)→동(3시)→남(6시)→서(9시) 순서 그대로.
-     [내 위치] 칩은 넣지 않는다: 지도 위 📍 내 위치 버튼이 같은 일을 하고, 칩은 4방향만 남긴다. */
+  /* 위치가 잡혔으면 [현위치] + 동·서·남·북 4개 칩 — 현위치를 맨 앞에, 그 뒤로
+     북(12시)→동(3시)→남(6시)→서(9시) 순서 그대로. 현위치를 누르면 지도가 내 자리로 돌아온다. */
   if (ringAnchorPoint()) {
-    return zones.filter(z => z.ring);
+    const ring = zones.filter(z => z.ring);
+    return me ? [me].concat(ring) : ring;
   }
   const others = zones.filter(z => z.id !== '__me');
   if (!refPoint()) return zones;   // 위치를 아직 모르면 기존처럼 전체 표시
