@@ -185,8 +185,19 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 5 · versionName 1.0.4)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 6 · versionName 1.0.5)
 ```
+
+### 알림 문구 (v1.0.5)
+
+근방 콜 푸시는 펼치면 3줄입니다.
+
+1. `680m 근방 · 카카오T 프리미엄 콜 포착` — 앱 이름(카카오T·티맵·로지·콜마너)과 등급, 등급 글자만 색
+2. `선릉역 2번출구 → 강남역 11번출구`
+3. `46,000원(현금) · 12:34`
+
+거리는 `680m` 처럼 쉼표 없이 쓰고 1,000m 이상만 세 자리 쉼표(`1,200m`)입니다. 접힌 알림에는 세 줄을
+` · ` 로 이은 한 줄 요약이 보입니다.
 
 - 서명 정보는 환경변수(`AICALL_KEYSTORE_FILE`·`AICALL_KEYSTORE_PASSWORD`·`AICALL_KEY_ALIAS`·`AICALL_KEY_PASSWORD`)
   → `AICALL_KEYSTORE_ENV`(기본 `../.secrets/ai-call-radar-keystore.env`) → `app/keystore.properties` 순으로 읽습니다.

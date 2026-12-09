@@ -85,19 +85,25 @@ object Notifier {
     }
 
     /**
-     * 근처 다른 기사의 콜 알림 — 음성(TTS) 없이 일반 알림만 띄운다.
-     * 제목의 등급 글자만 종류별 색으로 칠하고, 앞에 붙이던 점 이모지는 쓰지 않는다.
+     * 근처 다른 기사의 콜 알림 — 음성(TTS) 없이 일반 알림만 띄운다. 3줄 구성:
+     *  1줄 `680m 근방 · 카카오T 프리미엄 콜 포착` (등급 글자만 색)
+     *  2줄 `선릉역 2번출구 → 강남역 11번출구`
+     *  3줄 `46,000원(현금) · 12:34`
+     * 펼치면 3줄, 접힌 채로는 한 줄 요약(`경로 · 요금 · 시각`)을 보여 준다.
      */
     fun showNearby(c: Context, call: NearbyCall) {
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val color = CallTypeStyle.notificationColorInt(call.typeId)
-        val body = call.body()
+        val route = call.route()
+        val detail = call.detail()
+        val bigText = if (detail.isEmpty()) route else route + "\n" + detail
+        val summary = if (detail.isEmpty()) route else route + " · " + detail
         val builder = Notification.Builder(c, CH_NEARBY)
             .setSmallIcon(R.drawable.ic_radar)
             .setContentTitle(CallTypeSpans.notificationTitle(call))
-            .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentText(summary)
+            .setStyle(Notification.BigTextStyle().bigText(bigText))
             .setColorized(false)
             .setContentIntent(pendingMain(c))
             .setAutoCancel(true)

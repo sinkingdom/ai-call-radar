@@ -2,6 +2,9 @@ package com.aicallradar.app.data
 
 import org.json.JSONObject
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -29,9 +32,20 @@ data class NearbyCall(
     val callTypeLabel: String
         get() = callType.ifBlank { CallType.fromId(typeId).short }
 
-    fun title(): String = NearbyCallFormat.title(distanceM, typeId, callTypeLabel)
+    /** 콜 앱 표시명 — 카카오T · 티맵 · 콜마너 · 로지. 서버가 비웠으면 카카오T 로 둔다. */
+    val appLabel: String
+        get() = CallApp.fromId(app).label
 
-    fun body(): String = NearbyCallFormat.body(origin, destination, fare, paymentType)
+    fun title(): String = NearbyCallFormat.title(distanceM, typeId, callTypeLabel, appLabel)
+
+    /** 알림 2줄째 — `출발지 → 도착지` */
+    fun route(): String = NearbyCallFormat.route(origin, destination)
+
+    /** 알림 3줄째 — `28,000P · 12:34` */
+    fun detail(): String = NearbyCallFormat.detail(fare, paymentType, ts)
+
+    /** 펼쳤을 때 2~3줄째(두 줄) — `출발지 → 도착지` + `28,000P · 12:34` */
+    fun body(): String = NearbyCallFormat.body(origin, destination, fare, paymentType, ts)
 
     companion object {
         fun fromJson(o: JSONObject?): NearbyCall? {
@@ -88,11 +102,31 @@ object NearbyCallFormat {
         else -> ((m + 5) / 10) * 10
     }
 
-    /** 제목: `320m 근방 · 프리미엄 콜 포착` (등급명만 색이 입혀진다 — 점 이모지 없음) */
-    fun title(distanceM: Int, typeId: String, callTypeLabel: String = ""): String {
+    /**
+     * 거리 표기: `680m` · `1,000m`.
+     *
+     * 1,000m 미만은 쉼표 없이 그대로 쓴다 — 예전에 `680m` 가 `6,80m` 처럼 보이던 문제를 막으려고
+     * 거리에는 소수점·로케일 서식을 쓰지 않고, 네 자리 이상일 때만 세 자리 쉼표를 넣는다.
+     */
+    fun distanceText(distanceM: Int): String {
+        val m = roundedDistanceMeters(distanceM)
+        return if (m >= 1000) String.format(Locale.KOREA, "%,d", m) + "m" else m.toString() + "m"
+    }
+
+    /**
+     * 제목(1줄): `320m 근방 · 카카오T 프리미엄 콜 포착`
+     * 앱 이름과 등급이 들어가고, 등급명만 색이 입혀진다(점 이모지 없음).
+     */
+    fun title(
+        distanceM: Int,
+        typeId: String,
+        callTypeLabel: String = "",
+        appLabel: String = ""
+    ): String {
         val id = if (CallType.order.any { it.id == typeId }) typeId else CallTypeStyle.idForLabel(callTypeLabel)
         val label = callTypeLabel.ifBlank { CallType.fromId(id).short }
-        return roundedDistanceMeters(distanceM).toString() + "m 근방 · " + label + " 콜 포착"
+        val appName = appLabel.ifBlank { CallApp.KAKAO.label }
+        return distanceText(distanceM) + " 근방 · " + appName + " " + label + " 콜 포착"
     }
 
     /** 요금: `45,000P` 또는 `38,000원(현금)` */
@@ -101,10 +135,35 @@ object NearbyCallFormat {
         return if (paymentType == "현금") won + "원(현금)" else won + "P"
     }
 
-    /** 본문: `역삼 → 판교 · 45,000P` */
-    fun body(origin: String, destination: String, fare: Int, paymentType: String): String {
+    /** 알림 2줄째: `역삼 → 판교` */
+    fun route(origin: String, destination: String): String {
         val from = origin.ifBlank { "출발지 ?" }
         val to = destination.ifBlank { "도착지 ?" }
-        return from + " → " + to + " · " + fareText(fare, paymentType)
+        return from + " → " + to
     }
+
+    /** 시각: `12:34` (기기 시간대 기준). ts 가 없으면 빈 문자열. */
+    fun timeText(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (ts <= 0L) return ""
+        return Instant.ofEpochMilli(ts).atZone(zone).format(TIME_FMT)
+    }
+
+    /** 알림 3줄째: `28,000P · 12:34` — 시각을 모르면 요금만. */
+    fun detail(fare: Int, paymentType: String, ts: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        val time = timeText(ts, zone)
+        val money = fareText(fare, paymentType)
+        return if (time.isEmpty()) money else money + " · " + time
+    }
+
+    /** 펼친 알림 본문(2~3줄째): `역삼 → 판교` 줄바꿈 `45,000P · 12:34` */
+    fun body(
+        origin: String,
+        destination: String,
+        fare: Int,
+        paymentType: String,
+        ts: Long,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): String = route(origin, destination) + "\n" + detail(fare, paymentType, ts, zone)
+
+    private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREA)
 }

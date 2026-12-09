@@ -219,7 +219,7 @@ class SettingsActivity : Activity() {
             null
         }
         findViewById<TextView>(R.id.tvVersion).text =
-            "AI 콜레이더 v" + (name ?: "1.0.4") + "\n" +
+            "AI 콜레이더 v" + (name ?: "1.0.5") + "\n" +
                 "화면을 읽어 알려 주기만 합니다. 콜 수락·자동 클릭·매크로 기능은 없습니다."
     }
 
