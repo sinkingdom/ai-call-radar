@@ -13,7 +13,9 @@ import com.aicallradar.app.data.CallType
  *  - 로지·콜마너 : `법인`·`법인콜` 키워드가 있으면 법인, 그 밖은 일반
  *
  * 요금은 `원`·`P` 표기와 함께 로지·콜마너의 `20K`·`35k`(1K = 1,000원) 표기도 읽는다.
- * 다만 `12km` 같은 거리 표기는 요금으로 읽지 않는다.
+ * 카카오T 처럼 금액 옆 `P` 가 글자가 아닌 노란 원형 이미지인 화면은 `41,600` 처럼 쉼표만 있는
+ * 숫자를 요금으로 읽는다(결제 표시 `확정`·`실제 수익`에 붙은 금액을 먼저 본다).
+ * 다만 `12km` 같은 거리 표기나 `15분` 같은 시간 표기는 요금으로 읽지 않는다.
  */
 object CallParser {
 
@@ -28,6 +30,18 @@ object CallParser {
      */
     private val fareK = Regex("""(?<![a-zA-Z0-9])(\d{1,3})\s*[kK](?![a-zA-Z])""")
     private val phone070 = Regex("""(^|[^0-9])0?70[\s\-)]?\d{3,4}[\s\-]?\d{4}""")
+
+    /**
+     * 쉼표만 있는 금액 — `41,600` · `18,400`.
+     *
+     * 카카오T 기사 앱은 금액 옆 `P` 를 노란 원형 이미지로 그려서 글자(`P`)가 화면 텍스트에 없다.
+     * 그래서 `원`·`P`·`K` 표기로는 실제 콜의 요금을 하나도 못 찾는다. 앞뒤가 숫자·쉼표면 읽지 않아
+     * `1,024m` 같은 거리 조각의 일부를 금액으로 잘라 읽는 일은 없다.
+     */
+    private val fareComma = Regex("""(?<![0-9,])([1-9]\d{0,2}(?:,\d{3})+)(?![0-9,])""")
+
+    /** 요금이 붙어 있는 자리 — 결제 표시와 금액 라벨. */
+    private val FARE_ANCHORS = listOf("확정", "실제 수익", "실제수익", "요금", "결제")
 
     private val ORIGIN_LABELS = listOf("출발지", "출발", "픽업", "승차지")
     private val DEST_LABELS = listOf("도착지", "도착", "하차지", "목적지")
@@ -68,7 +82,7 @@ object CallParser {
         if (!looksLikeCall(joined)) return null
 
         val callApp = app ?: detectApp(joined)
-        val cash = joined.contains("현금")
+        val cash = isCashPayment(lines, joined)
         val addresses = guessAddresses(lines)
         val origin = findValue(lines, ORIGIN_LABELS) ?: addresses.getOrNull(0) ?: ""
         val destination = findValue(lines, DEST_LABELS) ?: addresses.getOrNull(1) ?: ""
@@ -92,7 +106,7 @@ object CallParser {
         )
     }
 
-    /** 원 → K → P 순서로 읽는다. `원` 표기가 있으면 그걸 먼저 믿는다. */
+    /** 원 → K → P → 쉼표 금액 순서로 읽는다. `원` 표기가 있으면 그걸 먼저 믿는다. */
     private fun findFare(joined: String): Int? {
         var best = 0
         for (m in fareWon.findAll(joined)) {
@@ -113,7 +127,55 @@ object CallParser {
                 if (v in 1000..300000 && v > best) best = v
             }
         }
+        if (best == 0) commaFare(joined)?.let { best = it }
         return if (best == 0) null else best
+    }
+
+    /**
+     * 표기 없는 쉼표 금액(카카오T `41,600`) — 결제 표시 옆 금액을 먼저 보고,
+     * 없으면 화면에서 가장 큰 금액을 쓴다.
+     *
+     * 콜 팝업 뒤로 콜 목록이 비쳐 `20,000` 이 함께 잡히는 화면이 있다. 목록 금액을
+     * 요금으로 읽지 않도록 `카드 | 확정` 같은 표시 바로 뒤(같은 줄 ~ 두 줄 아래)를 먼저 본다.
+     */
+    private fun commaFare(joined: String): Int? {
+        val lines = joined.split('\n')
+        for (i in lines.indices) {
+            if (FARE_ANCHORS.none { lines[i].contains(it) }) continue
+            commaAmount(lines[i])?.let { return it }
+            for (j in i + 1..minOf(i + 2, lines.lastIndex)) {
+                commaAmount(lines[j])?.let { return it }
+            }
+        }
+        var best = 0
+        for (line in lines) commaAmount(line)?.let { if (it > best) best = it }
+        return if (best == 0) null else best
+    }
+
+    /** 한 줄 안의 쉼표 금액 중 가장 큰 값(5,000원 ~ 500,000원). 없으면 null. */
+    private fun commaAmount(line: String): Int? {
+        var best = 0
+        for (m in fareComma.findAll(line)) {
+            val v = m.groupValues[1].replace(",", "").toIntOrNull() ?: continue
+            if (v in 5000..500000 && v > best) best = v
+        }
+        return if (best == 0) null else best
+    }
+
+    /**
+     * 현금 콜인가 — 결제 표시가 붙은 줄(또는 요금 줄)의 `현금`·`카드`를 먼저 본다.
+     * 콜 팝업 뒤로 목록이 비쳐 다른 콜의 `현금` 이 같이 잡혀도, 팝업이 카드면 카드다.
+     */
+    private fun isCashPayment(lines: List<String>, joined: String): Boolean {
+        for (i in lines.indices) {
+            if (FARE_ANCHORS.none { lines[i].contains(it) }) continue
+            for (j in i..minOf(i + 2, lines.lastIndex)) {
+                val row = lines[j]
+                if (row.contains("현금")) return true
+                if (row.contains("카드")) return false
+            }
+        }
+        return joined.contains("현금")
     }
 
     private fun looksLikeCall(joined: String): Boolean =
@@ -137,12 +199,23 @@ object CallParser {
                 var rest = raw.substring(label.length).trim()
                 if (rest.startsWith("지")) rest = rest.substring(1).trim()
                 rest = rest.trim(':', '-', '·', '>', '|', ' ', '\u2026')
-                if (rest.length >= 2 && rest.length <= 60) return rest
+                if (rest.length in 2..60 && !isLabelLine(rest)) return rest
                 val next = lines.getOrNull(i + 1)?.trim()
-                if (next != null && next.length in 2..60 && next != label) return next
+                if (next != null && next.length in 2..60 && next != label && !isLabelLine(next)) return next
             }
         }
         return null
+    }
+
+    /**
+     * 주소가 아니라 화면의 라벨·표머리인 줄 — `카드 | 확정` 위의 `출발지`·`도착지`·`실제수익` 같은
+     * 표머리를 주소로 읽으면 알림이 "도착지 → 실제수익" 처럼 된다.
+     */
+    private fun isLabelLine(s: String): Boolean {
+        val t = s.trim()
+        if (t.isEmpty()) return true
+        if ((ORIGIN_LABELS + DEST_LABELS).any { t == it || t == it + "지" }) return true
+        return t == "실제 수익" || t == "실제수익" || t == "실제" || t == "수익"
     }
 
     private fun guessAddresses(lines: List<String>): List<String> {

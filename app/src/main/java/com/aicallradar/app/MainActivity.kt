@@ -1,12 +1,15 @@
 package com.aicallradar.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -14,7 +17,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.DashboardUrl
@@ -35,6 +42,10 @@ import java.util.Locale
  * → 오늘 순수익·실시간 감시 상태 요약 바 → 지도(WebView) / 수신 콜 / 운행일지 → 하단 3탭 바.
  *
  * 설정 항목(권한·플로팅 바·PRO 코드·약관)은 [SettingsActivity] 로 모두 옮겼다.
+ *
+ * 네 가지 필수 권한(위치·알림·접근성·다른 앱 위에 표시)이 다 켜지기 전에는
+ * 레이더 탭을 권한 온보딩 가람막([PermissionOnboarding])으로 덮고, 지도는 띄우지 않는다.
+ * 앱을 열 때·권한 설정에서 돌아올 때마다 안내 다이얼로그도 다시 띄운다('나중에'는 잠시만 유예).
  */
 class MainActivity : Activity() {
 
@@ -70,9 +81,18 @@ class MainActivity : Activity() {
 
     private var pageReady = false
     private var mapFailed = false
+    private var mapLoadRequested = false
     private var pushedLat = Double.NaN
     private var pushedLng = Double.NaN
     private var locationWatcher: (() -> Unit)? = null
+
+    /** 권한 온보딩 가람막 — 레이더 탭 본문 위에 덮인다. */
+    private lateinit var radarLock: View
+    private lateinit var radarLockBody: LinearLayout
+    private var permissionDialog: AlertDialog? = null
+
+    /** 방금 권한 설정을 열고 돌아오는 중 — 돌아오면 다음 권한으로 이어 준다. */
+    private var continuingPermissions = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
@@ -106,11 +126,16 @@ class MainActivity : Activity() {
         bindViews()
         setupHeader()
         setupTabs()
+        setupPermissionOnboarding()
+        applyEdgeToEdgeInsets()
         setupMap()
 
         renderHeader()
         renderSummary()
-        updatePermissionBanner()
+        handlePermissionState()
+
+        // 첫 실행·미허용 상태면 잠시 뒤 권한 안내 다이얼로그를 띄운다('나중에'를 누른 동안은 조용).
+        handler.postDelayed({ showPermissionDialog() }, 500L)
 
         // 위치가 새로 들어오면 요약 바와 지도 마커를 바로 다시 그린다.
         val watcher: () -> Unit = {
@@ -127,7 +152,8 @@ class MainActivity : Activity() {
         ZoneLocator.startVisible(this)
         renderHeader()
         renderSummary()
-        updatePermissionBanner()
+        // 권한 설정에서 돌아왔으면 가람막·다이얼로그·지도를 바로 다시 맞춘다.
+        handlePermissionState()
         logbook.refreshAll(force = true)
         callsPanel.refreshAll(force = true)
         handler.removeCallbacks(tick)
@@ -136,7 +162,7 @@ class MainActivity : Activity() {
             web.onResume()
         } catch (_: Exception) {
         }
-        if (mapFailed) loadMap()
+        if (mapFailed && PermissionOnboarding.allGranted(PermissionOnboarding.granted(this))) loadMap()
         // 설정에서 반경·감시 앱을 바꿔 돌아왔으면 지도에 바로 반영한다.
         if (pageReady) applyRadarHud()
         pushLocation(force = true)
@@ -159,11 +185,22 @@ class MainActivity : Activity() {
         locationWatcher?.let { ZoneLocator.removeWatcher(it) }
         locationWatcher = null
         handler.removeCallbacks(mapTimeout)
+        dismissPermissionDialog()
         try {
             web.destroy()
         } catch (_: Exception) {
         }
         super.onDestroy()
+    }
+
+    /** 권한 팝업(위치·알림)의 응답 — 바로 다음 단계로 이어 준다. */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        handler.post { handlePermissionState() }
     }
 
     override fun onBackPressed() {
@@ -272,6 +309,239 @@ class MainActivity : Activity() {
             tvPermBanner.text = "권한 설정이 필요해요 (" + missing.joinToString("·") + ") · 켜기 →"
         }
     }
+
+    /**
+     * targetSdk 35+ 에서는 화면이 시스템 바 밑까지 그려진다(edge-to-edge 강제).
+     * 헤더·하단 탭이 상태바·내비게이션 바에 가리지 않도록 안전 영역만큼 안쪽 여백을 준다.
+     */
+    private fun applyEdgeToEdgeInsets() {
+        if (Build.VERSION.SDK_INT < 35) return
+        val root = findViewById<View>(R.id.rootMain) ?: return
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+            view.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        root.requestApplyInsets()
+    }
+
+    // ------------------------------------------------------- 시작 전 권한 안내
+
+    /** 레이더 탭 위에 권한 가림막을 만들고, 상단 배너를 다시 안내 다이얼로그로 바꾼다. */
+    private fun setupPermissionOnboarding() {
+        radarLockBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(28))
+        }
+        radarLock = ScrollView(this).apply {
+            id = R.id.radarLock
+            setBackgroundColor(getColor(R.color.bg))
+            isFillViewport = true
+            addView(radarLockBody)
+        }
+        (pageRadar as FrameLayout).addView(
+            radarLock,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        // 상단 배너를 누르면 언제든 권한 안내를 다시 연다(⚙️ 설정은 헤더에 그대로 있다).
+        permBanner.setOnClickListener { showPermissionDialog(force = true) }
+    }
+
+    /**
+     * 권한이 다 켜졌는지에 따라 가림막·배너·지도를 맞춘다.
+     *  - 다 켜짐 : 가림막을 거두고 지도를 띄운다, 다이얼로그는 닫는다.
+     *  - 남았음 : 가림막을 그리고, 방금 설정에서 돌아온 참이면 다음 권한을 이어서 묻는다.
+     */
+    private fun handlePermissionState() {
+        val granted = PermissionOnboarding.granted(this)
+        val done = PermissionOnboarding.allGranted(granted)
+
+        updatePermissionBanner()
+        radarLock.visibility = if (done) View.GONE else View.VISIBLE
+        if (!done) fillRadarLock(granted)
+
+        if (done) {
+            if (continuingPermissions) {
+                Toast.makeText(this, PermissionOnboarding.DONE_TOAST, Toast.LENGTH_LONG).show()
+                Prefs.clearPermissionDialogSnooze(this)
+            }
+            continuingPermissions = false
+            dismissPermissionDialog()
+            if (!mapLoadRequested || mapFailed) loadMap()
+            return
+        }
+        if (continuingPermissions) showPermissionDialog(force = true)
+    }
+
+    private fun fillRadarLock(granted: Map<PermissionOnboarding.Key, Boolean>) {
+        val body = radarLockBody
+        body.removeAllViews()
+
+        body.addView(label("권한 " + PermissionOnboarding.progressLabel(granted) + " 완료", 11, R.color.accent, true))
+        body.addView(
+            label(PermissionOnboarding.RADAR_LOCK_TITLE, 18, R.color.text, true).apply {
+                setPadding(0, dp(4), 0, dp(6))
+            }
+        )
+        val current = PermissionOnboarding.current(granted)
+        body.addView(
+            label(
+                current?.let { "다음은 " + it.number + "단계 · " + it.title + " — 버튼만 누르면 됩니다." }
+                    ?: "아래 단계대로 따라 하면 1분이면 끝나요.",
+                11, R.color.muted, false
+            )
+        )
+
+        for (step in PermissionOnboarding.steps) {
+            body.addView(stepCard(step, granted[step.key] == true, step == current))
+        }
+
+        body.addView(
+            label(PermissionOnboarding.LOCK_FOOTER, 10, R.color.muted, false).apply {
+                setPadding(0, dp(12), 0, 0)
+            }
+        )
+    }
+
+    /** 한 단계 카드 — 지금 켜야 할 단계는 강조하고, 켜진 단계는 ✅ 만 남긴다. */
+    private fun stepCard(step: PermissionOnboarding.Step, on: Boolean, isCurrent: Boolean): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(if (isCurrent) R.drawable.bg_banner_warn else R.drawable.bg_card)
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+        }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(8)
+        card.layoutParams = lp
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            label(step.number.toString() + "단계 · " + step.title, 13, if (isCurrent) R.color.accent else R.color.text, true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        head.addView(label(PermissionOnboarding.statusLabel(on), 11, if (on) R.color.good else R.color.muted, true))
+        card.addView(head)
+
+        card.addView(label(step.reason, 11, R.color.muted, false).apply { setPadding(0, dp(4), 0, 0) })
+
+        if (!on) {
+            for (line in step.howTo) {
+                card.addView(label("→ " + line, 11, R.color.text, false).apply { setPadding(0, dp(3), 0, 0) })
+            }
+            step.note?.let {
+                card.addView(label(it, 10, R.color.warn, false).apply { setPadding(0, dp(5), 0, 0) })
+            }
+            val button = label(step.button, 12, R.color.accent, true).apply {
+                background = getDrawable(R.drawable.bg_chip_on)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                isClickable = true
+                setOnClickListener { openPermissionStep(step) }
+            }
+            val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            blp.topMargin = dp(9)
+            card.addView(button, blp)
+        }
+        return card
+    }
+
+    /**
+     * 앱을 열 때·배너를 눌렀을 때 뜨는 권한 안내 다이얼로그.
+     * 주 버튼은 지금 꺼진 첫 번째 권한을 바로 요청·설정으로 열고, 보조 버튼은 '나중에'다.
+     */
+    private fun showPermissionDialog(force: Boolean = false) {
+        if (isFinishing) return
+        val granted = PermissionOnboarding.granted(this)
+        val step = PermissionOnboarding.current(granted)
+        if (step == null) {
+            dismissPermissionDialog()
+            return
+        }
+        if (!force && Prefs.permissionDialogSnoozed(this)) return
+        dismissPermissionDialog()
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+        box.addView(
+            label(
+                "아래 네 가지를 켜면 바로 시작됩니다. (" + PermissionOnboarding.progressLabel(granted) + ")",
+                11, R.color.muted, false
+            )
+        )
+        for (s in PermissionOnboarding.steps) {
+            val on = granted[s.key] == true
+            val isCurrent = s == step
+            box.addView(
+                label(
+                    s.number.toString() + ". " + s.title + "   " + PermissionOnboarding.statusLabel(on),
+                    12, if (on) R.color.good else R.color.text, isCurrent
+                ).apply { setPadding(0, dp(8), 0, 0) }
+            )
+            if (!isCurrent) continue
+            box.addView(label(s.reason, 11, R.color.muted, false).apply { setPadding(0, dp(2), 0, 0) })
+            for (line in s.howTo) {
+                box.addView(label("→ " + line, 11, R.color.accent, false).apply { setPadding(0, dp(2), 0, 0) })
+            }
+            s.note?.let {
+                box.addView(label(it, 10, R.color.warn, false).apply { setPadding(0, dp(4), 0, 0) })
+            }
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(PermissionOnboarding.DIALOG_TITLE)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(step.button) { _, _ ->
+                Prefs.clearPermissionDialogSnooze(this)
+                openPermissionStep(step)
+            }
+            .setNegativeButton(PermissionOnboarding.LATER) { _, _ ->
+                Prefs.snoozePermissionDialog(this)
+            }
+            .create()
+        dialog.setOnDismissListener { permissionDialog = null }
+        permissionDialog = dialog
+        dialog.show()
+    }
+
+    private fun dismissPermissionDialog() {
+        val dialog = permissionDialog
+        permissionDialog = null
+        try {
+            dialog?.dismiss()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 꺼진 첫 권한을 바로 연다 — 위치·알림은 시스템 팝업, 접근성·다른 앱 위에 표시는 설정 화면. */
+    private fun openPermissionStep(step: PermissionOnboarding.Step) {
+        continuingPermissions = true
+        dismissPermissionDialog()
+        when (step.key) {
+            PermissionOnboarding.Key.LOCATION -> AppPermissions.requestLocation(this)
+            PermissionOnboarding.Key.NOTIFICATION -> AppPermissions.requestNotification(this)
+            PermissionOnboarding.Key.ACCESSIBILITY -> AppPermissions.openAccessibility(this)
+            PermissionOnboarding.Key.OVERLAY -> AppPermissions.openOverlay(this)
+        }
+    }
+
+    private fun label(value: String, sizeSp: Int, colorRes: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = sizeSp.toFloat()
+            setTextColor(getColor(colorRes))
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setLineSpacing(0f, 1.1f)
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     // -------------------------------------------------------------- summary
 
@@ -400,7 +670,12 @@ class MainActivity : Activity() {
             }
         }
 
-        loadMap()
+        // 권한이 다 켜지기 전에는 레이더(지도)를 띄우지 않는다 — 가람막이 먼저다.
+        if (PermissionOnboarding.allGranted(PermissionOnboarding.granted(this))) {
+            loadMap()
+        } else {
+            tvMapLoading.visibility = View.GONE
+        }
     }
 
     private fun loadMap() {
@@ -409,6 +684,7 @@ class MainActivity : Activity() {
             showMapError("레이더 서버 주소가 설정되지 않았습니다")
             return
         }
+        mapLoadRequested = true
         pageReady = false
         mapFailed = false
         mapError.visibility = View.GONE

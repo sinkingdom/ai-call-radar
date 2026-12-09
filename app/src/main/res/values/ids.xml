@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 권한 온보딩 가림막 — 코드에서 만드는 뷰라 id 만 여기에 둔다. -->
+    <item name="radarLock" type="id" />
+</resources>

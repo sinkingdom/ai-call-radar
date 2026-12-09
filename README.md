@@ -13,7 +13,7 @@
 | 콜 수신 감지 | 접근성 서비스가 카카오T·티맵 대리·로지·콜마너 기사 앱 화면 텍스트 변화를 읽어 콜 1건을 판별 |
 | 실수령 계산 | 표기 요금이 `현금`이면 -20%(수수료)로 실수령 환산, 선결제(P)는 그대로 |
 | 콜 종류 분류 | 카카오T: 제휴(070) → 저단가(칼질) → 일반 → 추천가 → 프리미엄 → 귀가지원 / 티맵: 제휴·티맵콜 / 로지·콜마너: 일반·법인 |
-| 요금 표기 인식 | `12,500원` · `45,000P` · `20K`/`35k`(=20,000·35,000원, 1K=1,000원). 거리 `12km` 는 요금으로 읽지 않는다 |
+| 요금 표기 인식 | `12,500원` · `45,000P` · `20K`/`35k`(=20,000·35,000원, 1K=1,000원) · 카카오T처럼 `P`가 그림인 `41,600`(쉼표만). 거리 `12km`·시간 `15분` 은 요금으로 읽지 않는다 |
 | 배지 인식 | 추천가 · 귀가지원 콜 · 프로 단독배정 · 배정취소 가능 · 무료보험 |
 | 로컬 기록 | 기기 안 `calls.jsonl` 에 최대 1,200건 저장 (서버 없이도 동작) — 메인 `📥 수신 콜` 탭에서 최신순으로 본다 |
 | 익명 핑 | `스팟 · 시각 · 종류 · 실수령 · 앱` 만 서버로 전송. 출발지/도착지 원문은 보내지 않음 |
@@ -24,6 +24,26 @@
 | 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **낮 12시 기준 하루**로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산 |
 | 월별 달력 | 날짜별 콜수·순수익 달력, 카카오T 수익 비교, 3초 수정(팁·경유·교통비) |
 | PRO 이용권 | 설치 후 **7일 무료 체험(PRO 무료 체험 D-7 ~ D-1)**, 지인 무료 코드 등록 시 영구 PRO |
+| 시작 전 권한 안내 | 앱을 열면 네 가지 권한(위치·알림·접근성·다른 앱 위에 표시)을 한 단계씩 안내. 다 켜지기 전에는 레이더 탭을 가림막으로 덮고 지도를 띄우지 않음 (설정·운행일지는 사용 가능) |
+
+## 시작 전 권한 안내 (온보딩)
+
+앱을 처음 열면 `콜레이더 시작 전 권한 허용` 다이얼로그가 뜨고, 권한이 남아 있는 동안 레이더 탭 본문은
+가림막(`PermissionOnboarding`)이 덮습니다. 순서는 폰에서 만나는 순서 그대로입니다.
+
+| 단계 | 버튼 | 설정에서 할 일 |
+|---|---|---|
+| 1단계 · 위치 | 위치 허용하기 | 팝업에서 **앱 사용 중에만 허용** |
+| 2단계 · 알림 | 알림 허용하기 | 팝업에서 **허용** |
+| 3단계 · 접근성 (콜 정보 읽기) | 접근성 켜기 | 설치된 앱 → AI 콜레이더 → **사용 중** 켜기 |
+| 4단계 · 다른 앱 위에 표시 | 다른 앱 위에 표시 켜기 | 목록에서 AI 콜레이더 → **허용** |
+
+- 지금 켜야 할 단계 하나만 강조되고, 끝난 단계는 `✅ 허용됨` 으로 바뀝니다. 오른쪽 위에 `2/4` 처럼 진행률이 보입니다.
+- 설정에서 돌아오면(`onResume`) 남은 첫 권한으로 이어서 묻습니다. 네 개가 다 켜지는 순간 가림막이 사라지고 지도가 바로 뜹니다.
+- `나중에` 는 6시간만 유예합니다(`Prefs.PERM_SNOOZE_MS`) — 레이더는 계속 잠겨 있고, 상단 배너를 누르면 언제든 다시 열립니다.
+- 접근성 단계에는 **화면의 콜 정보만 읽으며 자동 수락·클릭은 하지 않습니다** 는 고지와, 회색으로 안 눌릴 때의 경로
+  (설정 → 애플리케이션 → AI 콜레이더 → ⋮ → 제한된 설정 허용)가 함께 나옵니다.
+- Google Play 정책상 앱을 완전히 막지는 않습니다 — ⚙️ 설정(약관·이용권)과 운행일지 탭은 권한 전에도 열립니다.
 
 ## 근처 콜 알림 (음성 없음)
 
@@ -56,7 +76,8 @@
 | 콜마너 (`com.callmanerdriver2sharp1`·`2`·`3`) | **일반** · **법인** | 위와 같음 |
 
 '즉후·후불·배차' 같은 결제·상태 구분은 일부러 넣지 않았습니다(사용자 확정 사양).
-티맵콜·법인은 카카오T 등급 필터(`normal`·`rec`·`vip` 기본값) 밖에 있어도 항상 알립니다.
+카카오T 여섯 등급(제휴·저단가·일반·추천가·프리미엄·귀가지원)은 기본값에서 모두 알립니다(v1.0.8).
+티맵콜·법인은 그 등급 필터 밖에 있어도 항상 알립니다.
 
 ## 운행일지(가계부)
 
@@ -177,8 +198,9 @@
 
 ## 빌드
 
-**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v107.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v107.apk)
-(v1.0.7 · versionCode 8 — 설정의 탐색 반경·감시 앱 복원, 디버그 키로 빌드해 v1.0.5 위에 덮어 설치)
+**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v108.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v108.apk)
+(v1.0.8 · versionCode 9 — 카카오T 여섯 등급(제휴·저단가·귀가지원 포함) 기본 허용, 요금 옆 `P` 가 그림인 화면의
+`41,600` 같은 쉼표 금액도 요금으로 읽음, 첫 실행 권한 온보딩, targetSdk 36, 디버그 키로 빌드해 v1.0.7 위에 덮어 설치)
 
 GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
 `.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
@@ -194,7 +216,9 @@ gradle :app:assembleDebug
 # 결과: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 34 / minSdk 26 / targetSdk 34
+- Kotlin 1.9.24 / AGP 8.5.2 / Gradle 8.7 / compileSdk 36 / minSdk 26 / targetSdk 36
+  (Google Play 내부 테스트가 targetSdk 36 을 요구해 v1.0.8 에서 34 → 36 으로 올렸습니다. SDK 경로는 `/workspace/.toolchain/sdk`,
+  `sdkmanager "platforms;android-36" "build-tools;36.0.0"` 로 설치)
 - AndroidX 미사용(프레임워크 API 만) → 의존성 최소, APK 가 가볍습니다.
 
 ### 릴리즈 AAB (Google Play 내부 테스트)
@@ -207,7 +231,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 8 · versionName 1.0.7)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 9 · versionName 1.0.8)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
@@ -232,7 +256,7 @@ export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 - v1.0.5 까지 나눠 준 APK 는 **디버그 키**(CN=Android Debug)로 서명됐습니다. 서명이 달라 릴리즈 키 APK 는
   그 위에 덮어 설치되지 않습니다.
   - **v1.0.7 APK 는 다시 디버그 키(`47c0d4…`)로 빌드했습니다.** 이미 디버그 키 앱(v1.0.5)이 있는 기기에 그대로
-    덮어 설치됩니다. Play Store 업로드용 AAB 만 릴리즈 키로 서명합니다(versionCode 8 · 1.0.7, `jarsigner -verify` 통과).
+    덮어 설치됩니다. Play Store 업로드용 AAB 만 릴리즈 키로 서명합니다(versionCode 9 · 1.0.8 · targetSdk 36, `jarsigner -verify` 통과).
   - 릴리즈 키로 옮기려면 앱을 지우고 새로 설치합니다(기기 안 `calls.jsonl`·`driving_log.jsonl` 도 함께 지워짐).
 - 플레이 콘솔 이미지(아이콘 512×512, 그래픽 1024×500)는 `python3 tools/make_play_images.py` 로 다시 만듭니다
   (결과: `downloads/ai-call-radar-512.png`, `downloads/ai-call-radar-feature.png`).

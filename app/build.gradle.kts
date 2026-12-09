@@ -52,14 +52,15 @@ if (!releaseSigningReady) {
 
 android {
     namespace = "com.aicallradar.app"
-    compileSdk = 34
+    // Google Play 내부 테스트가 targetSdk 36 을 요구한다(2026-12-10).
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.aicallradar.app"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 8
-        versionName = "1.0.7"
+        targetSdk = 36
+        versionCode = 9
+        versionName = "1.0.8"
     }
 
     signingConfigs {

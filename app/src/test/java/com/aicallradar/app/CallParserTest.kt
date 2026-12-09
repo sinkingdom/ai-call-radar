@@ -303,4 +303,86 @@ class CallParserTest {
         assertEquals("티맵콜", CallType.TMAPCALL.labelFor("tmap"))
         assertEquals("법인", CallType.CORP.labelFor("colma"))
     }
+
+    // -------------------------------------- 카카오T 실제 화면: 요금 옆 P 가 그림(글자 없음)
+
+    /**
+     * IMG_8767 (2026-12-08) — 추천가 콜 팝업.
+     * 금액 `41,600` 옆 P 는 노란 원형 이미지라 화면 텍스트에 `원`·`P` 가 없다.
+     * 위에 깔린 콜 목록의 `33,600` 이 아니라 팝업의 `41,600` 을 요금으로 읽어야 한다.
+     */
+    private val kakaoOfferYongsan = listOf(
+        "콜 대기", "콜 수요 지도", "리스트 설정",
+        "출발지", "도착지", "실제수익",
+        "도보 926m(약18분)",
+        "출발", "용산동1가 전쟁기념관",
+        "도착", "경기 수원 팔달구 우만동 월드메르디앙아파트",
+        "약 36분 운행",
+        "실제", "수익",
+        "카드 | 확정 | 41,600",
+        "추천가", "콜발도착",
+        "1.0km", "경기 하남시 망월동", "33,600",
+        "닫기", "수락"
+    )
+
+    @Test
+    fun parsesKakaoOfferWhoseFareHasNoWonOrPointText() {
+        val parsed = CallParser.parse(kakaoOfferYongsan)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(41600, parsed.fare)
+        assertEquals(41600, parsed.netFare)
+        assertEquals("P", parsed.paymentType)
+        assertEquals(CallType.REC, parsed.type)
+        assertEquals("용산동1가 전쟁기념관", parsed.origin)
+        assertEquals("경기 수원 팔달구 우만동 월드메르디앙아파트", parsed.destination)
+    }
+
+    /**
+     * IMG_8768 — 귀가지원 콜 팝업. 위 목록의 `16,000 / 현금` 이 비처 잡혀도
+     * 팝업(`카드 | 확정 | 18,400`)을 현금으로 읽으면 수수료를 잘못 깎는다.
+     */
+    private val kakaoOfferSeongsu = listOf(
+        "종료", "성동구 성수동2가",
+        "5km", "거리순", "오픈콜",
+        "541m", "성수동2가", "중량구 신내동 신내동 산중", "16,000", "오픈콜 | 29분", "현금",
+        "839m", "성수동1가", "강동구 상일동 고덕센트럴", "20,000", "오픈콜 | 27분", "카드",
+        "콜카드 설정", "새로고침",
+        "귀가지원 콜", "프로 단독배정",
+        "약 15분 운행",
+        "출발", "성수동2가 CU 성수에이스타워점",
+        "도착", "서울 강남구 대치동 서울 강남구 선릉로82길 41",
+        "실제", "수익",
+        "카드 | 확정 | 18,400",
+        "콜발도착",
+        "거절", "1초 뒤 자동수락"
+    )
+
+    @Test
+    fun parsesHomeSupportOfferAndDoesNotTakeTheListCashRowForPayment() {
+        val parsed = CallParser.parse(kakaoOfferSeongsu)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(18400, parsed.fare)
+        assertEquals(18400, parsed.netFare)
+        assertFalse(parsed.isCash)
+        assertEquals("P", parsed.paymentType)
+        assertEquals(CallType.HOME, parsed.type)
+        assertEquals("성수동2가 CU 성수에이스타워점", parsed.origin)
+        assertTrue(parsed.destination.contains("선릉로82길"))
+    }
+
+    /** 결제 표시가 없는 화면은 쉼표 금액 중 가장 큰 값을 쓰고, 거리·시간은 건너뛴다. */
+    @Test
+    fun commaAmountFallbackSkipsDistanceAndTimeText() {
+        val parsed = CallParser.parse(
+            listOf(
+                "카카오T 드라이버", "콜 도착",
+                "출발 서울 강남구 대치동", "도착 서울 송파구 잠실동",
+                "1,024m", "약 22분", "22,500"
+            )
+        )
+        assertNotNull(parsed)
+        assertEquals(22500, parsed!!.fare)
+    }
 }

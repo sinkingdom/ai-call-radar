@@ -404,8 +404,8 @@ class NearbyCallTest {
     }
 
     /**
-     * 티맵콜·법인은 카카오T 등급 필터(kakaoTypes) 밤에 있어도 알린다 —
-     * 기본값이 normal·rec·vip 뿐이므로 그대로 두면 새 등급은 영영 알림이 안 간다.
+     * 티맵콜·법인은 카카오T 등급 필터(kakaoTypes) 밖에 있어도 알린다 —
+     * v1.0.8 부터 기본값은 여섯 등급 전부지만, 설정값이 좁아도 새 등급은 영영 막히면 안 된다.
      */
     @Test
     fun tmapAndCorporateGradesAreNotGatedByTheKakaoGradeFilter() {

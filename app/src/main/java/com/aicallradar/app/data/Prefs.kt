@@ -14,7 +14,12 @@ object Prefs {
             "com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3"
 
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")
-    val DEFAULT_KAKAO_TYPES: Set<String> = setOf("normal", "rec", "vip")
+    /**
+     * 기본으로 알릴 카카오T 등급 — 여섯 등급을 모두 허용한다(v1.0.8).
+     * 제휴·저단가·귀가지원도 기본으로 띄우고, 싫은 등급만 설정에서 끄게 한다.
+     */
+    val DEFAULT_KAKAO_TYPES: Set<String> =
+        setOf("partner", "low", "normal", "rec", "vip", "home")
 
     /** 탐색 반경 — 지도 원 크기·근방 콜 조회에 함께 쓰는 두 값(기본 500m). */
     val RADII: List<Int> = listOf(500, 1000)
@@ -157,4 +162,28 @@ object Prefs {
     fun setLogbookEnabled(c: Context, value: Boolean) {
         sp(c).edit().putBoolean("logbook_enabled", value).apply()
     }
+
+    // ------------------------------------------------------ 시작 전 권한 안내
+
+    /**
+     * '나중에'를 눌러 권한 안내 다이얼로그를 미뤄 둔 시간(ms). 미룬 적 없으면 0.
+     *
+     * 미뤄도 레이더는 잠긴 체제로 남고(온보딩 가람막), 다이얼로그만 잠시 조용해진다.
+     * 다음에 앱을 켜면 다시 묻는다.
+     */
+    fun permissionDialogSnoozeUntil(c: Context): Long = sp(c).getLong("perm_snooze_until", 0L)
+
+    fun snoozePermissionDialog(c: Context, nowMs: Long = System.currentTimeMillis()) {
+        sp(c).edit().putLong("perm_snooze_until", nowMs + PERM_SNOOZE_MS).apply()
+    }
+
+    fun clearPermissionDialogSnooze(c: Context) {
+        sp(c).edit().remove("perm_snooze_until").apply()
+    }
+
+    fun permissionDialogSnoozed(c: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
+        permissionDialogSnoozeUntil(c) > nowMs
+
+    /** '나중에'의 유예 시간 — 이 시간이 지나면 앱을 열 때 다시 묻는다. */
+    const val PERM_SNOOZE_MS = 6L * 60L * 60L * 1000L
 }

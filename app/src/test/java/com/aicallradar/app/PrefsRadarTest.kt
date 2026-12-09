@@ -2,6 +2,7 @@ package com.aicallradar.app
 
 import android.content.Context
 import com.aicallradar.app.data.CallApp
+import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,5 +90,51 @@ class PrefsRadarTest {
     @Test
     fun appOrderFollowsTheDriverApps() {
         assertEquals(listOf("kakao", "tmap", "colma", "logi"), Prefs.enabledAppIds())
+    }
+
+    // ------------------------------------------------------------ 받을 콜 등급
+
+    /** v1.0.8 — 카카오T 여섯 등급이 모두 기본 허용이다(제휴·저단가·귀가지원 포함). */
+    @Test
+    fun allKakaoGradesAreAllowedByDefault() {
+        assertEquals(
+            setOf("partner", "low", "normal", "rec", "vip", "home"),
+            Prefs.kakaoTypes(ctx)
+        )
+        for (id in CallType.KAKAO_GRADES) {
+            assertTrue("$id", Prefs.wantsCallType(ctx, id))
+        }
+    }
+
+    @Test
+    fun defaultKakaoTypesCoverEveryKakaoGrade() {
+        assertEquals(CallType.KAKAO_GRADES, Prefs.DEFAULT_KAKAO_TYPES)
+    }
+
+    /** 기본값이 넓어져도 설정에서 끈 등급은 그대로 존중한다(저장값이 있으면 그것을 쓴다). */
+    @Test
+    fun savedKakaoGradeChoiceStillFilters() {
+        Prefs.setKakaoTypes(ctx, setOf("normal", "rec", "vip"))
+        assertFalse(Prefs.wantsCallType(ctx, "partner"))
+        assertFalse(Prefs.wantsCallType(ctx, "low"))
+        assertFalse(Prefs.wantsCallType(ctx, "home"))
+        assertTrue(Prefs.wantsCallType(ctx, "rec"))
+    }
+
+    // ------------------------------------------------------ 시작 전 권한 안내
+
+    /** '나중에'를 누르면 잠시만 조용해지고, 유예 시간이 지나면 다시 묻는다. */
+    @Test
+    fun laterSnoozesThePermissionDialogOnlyForAWhile() {
+        val t0 = 1_000_000L
+        assertFalse(Prefs.permissionDialogSnoozed(ctx, t0))
+
+        Prefs.snoozePermissionDialog(ctx, t0)
+        assertTrue(Prefs.permissionDialogSnoozed(ctx, t0))
+        assertTrue(Prefs.permissionDialogSnoozed(ctx, t0 + Prefs.PERM_SNOOZE_MS - 1))
+        assertFalse(Prefs.permissionDialogSnoozed(ctx, t0 + Prefs.PERM_SNOOZE_MS + 1))
+
+        Prefs.clearPermissionDialogSnooze(ctx)
+        assertFalse(Prefs.permissionDialogSnoozed(ctx, t0))
     }
 }

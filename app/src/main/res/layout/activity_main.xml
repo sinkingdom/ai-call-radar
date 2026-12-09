@@ -5,6 +5,7 @@
   → 실시간 레이더 지도(WebView, 첫 화면) 또는 운행일지 → 하단 레이더/운행일지 전환 바.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootMain"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"

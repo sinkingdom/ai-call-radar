@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.TextView
 import com.aicallradar.app.data.DrivingLogRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -16,6 +17,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 
 /** 실제 기기 없이 액티비티가 뜨고 PRO 배지·체험 기간 계산이 맞는지 확인한다. */
@@ -191,6 +193,63 @@ class MainActivitySmokeTest {
         activity.findViewById<TextView>(R.id.tabLog).performClick()
         val shift = text(activity, R.id.tvLogShift)
         assertTrue(shift.contains("기준 오늘"))
+    }
+
+    // --------------------------------------------------- 시작 전 권한 안내
+
+    /** 첫 실행·미허용 상태 — 레이더 본문은 권한 온보딩 가람막으로 덮여 있다. */
+    @Test
+    fun radarIsCoveredByThePermissionOnboardingUntilAllFourAreOn() {
+        val activity = launch()
+        val lock = activity.findViewById<View>(R.id.radarLock)
+        assertNotNull(lock)
+        assertEquals(View.VISIBLE, lock.visibility)
+        assertTrue(containsText(lock, "위치·알림·접근성 권한을 켜야 500m 레이더가 작동합니다"))
+        assertTrue(containsText(lock, "1단계 · 위치 권한"))
+        assertTrue(containsText(lock, "3단계 · 접근성 (콜 정보 읽기)"))
+        assertTrue(containsText(lock, "자동 수락"))
+        assertTrue(containsText(lock, "접근성 켜기"))
+    }
+
+    /** 잠겨 있어도 앱 전체가 먹통은 아니다 — 설정·운행일지 탭은 그대로 쓸 수 있다. */
+    @Test
+    fun logbookTabStaysUsableWhileTheRadarIsLocked() {
+        val activity = launch()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.radarLock).visibility)
+        activity.findViewById<TextView>(R.id.tabLog).performClick()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.pageLog).visibility)
+        assertEquals("0원", text(activity, R.id.tvLogNet))
+    }
+
+    /** 상단 배너를 누르면 권한 안내 다이얼로그가 다시 뜨고, '나중에'는 유예로 저장된다. */
+    @Test
+    fun bannerReopensThePermissionDialogAndLaterSnoozesIt() {
+        val activity = launch()
+        activity.findViewById<View>(R.id.permBanner).performClick()
+        shadowOf(activity.mainLooper).idle()
+
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull(dialog)
+        assertTrue(dialog!!.isShowing)
+        assertEquals("콜레이더 시작 전 권한 허용", shadowOf(dialog).title.toString())
+        assertEquals("위치 허용하기", dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertEquals("나중에", dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).text.toString())
+
+        val ctx = RuntimeEnvironment.getApplication()
+        assertFalse(com.aicallradar.app.data.Prefs.permissionDialogSnoozed(ctx))
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(activity.mainLooper).idle()
+        assertTrue(com.aicallradar.app.data.Prefs.permissionDialogSnoozed(ctx))
+    }
+
+    private fun containsText(root: View, needle: String): Boolean {
+        if (root is TextView && root.text.contains(needle)) return true
+        if (root is android.view.ViewGroup) {
+            for (i in 0 until root.childCount) {
+                if (containsText(root.getChildAt(i), needle)) return true
+            }
+        }
+        return false
     }
 
     @Test
