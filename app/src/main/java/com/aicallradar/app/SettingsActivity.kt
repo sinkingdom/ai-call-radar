@@ -8,12 +8,14 @@ import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.TrialManager
 
 /**
  * ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 둔다.
  *  - 필수 권한 4종(접근성·위치·다른 앱 위에 표시·알림)
+ *  - 탐색 반경(500m / 1km) · 감시 앱(카카오T·티맵·로지·콜마너) 켜기/끄기
  *  - 플로팅 바 ON/OFF
  *  - PRO 코드 입력·적용 상태
  *
@@ -33,6 +35,13 @@ class SettingsActivity : Activity() {
 
     private lateinit var swFloat: Switch
 
+    private lateinit var chipRadius500: TextView
+    private lateinit var chipRadius1000: TextView
+    private lateinit var swAppKakao: Switch
+    private lateinit var swAppTmap: Switch
+    private lateinit var swAppLogi: Switch
+    private lateinit var swAppColma: Switch
+
     private lateinit var tvTierBadge: TextView
     private lateinit var tvTierLine: TextView
     private lateinit var tvTierDesc: TextView
@@ -40,6 +49,7 @@ class SettingsActivity : Activity() {
     private lateinit var btnVip: TextView
 
     private var bindingSwitch = false
+    private var bindingApps = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +58,7 @@ class SettingsActivity : Activity() {
 
         findViewById<TextView>(R.id.btnBack).setOnClickListener { finish() }
         setupChecklist()
+        setupRadar()
         setupFloat()
         setupTier()
         setupLegal()
@@ -57,6 +68,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         renderChecklist()
+        renderRadar()
         renderTier()
         // 화면에 다시 돌아올 때마다 스위치 리스너가 서비스를 또 띄우지 않게 값만 맞춘다.
         bindingSwitch = true
@@ -76,6 +88,13 @@ class SettingsActivity : Activity() {
         btnNoti = findViewById(R.id.btnNoti)
 
         swFloat = findViewById(R.id.swFloat)
+
+        chipRadius500 = findViewById(R.id.chipRadius500)
+        chipRadius1000 = findViewById(R.id.chipRadius1000)
+        swAppKakao = findViewById(R.id.swAppKakao)
+        swAppTmap = findViewById(R.id.swAppTmap)
+        swAppLogi = findViewById(R.id.swAppLogi)
+        swAppColma = findViewById(R.id.swAppColma)
 
         tvTierBadge = findViewById(R.id.tvTierBadge)
         tvTierLine = findViewById(R.id.tvTierLine)
@@ -116,6 +135,62 @@ class SettingsActivity : Activity() {
             com.aicallradar.app.data.ZoneLocator.startVisible(this)
         }
         renderChecklist()
+    }
+
+    // ----------------------------------------------------- radar radius & apps
+
+    /**
+     * 탐색 반경(500m / 1km)과 감시 앱 4개 — 기사님이 직접 바꾸는 두 가지만 둔다.
+     * 콜 등급 필터는 넣지 않는다("다 들어와도 상관없다").
+     */
+    private fun setupRadar() {
+        chipRadius500.setOnClickListener { selectRadius(Prefs.RADII[0]) }
+        chipRadius1000.setOnClickListener { selectRadius(Prefs.RADII[1]) }
+        bindAppSwitch(swAppKakao, CallApp.KAKAO)
+        bindAppSwitch(swAppTmap, CallApp.TMAP)
+        bindAppSwitch(swAppLogi, CallApp.LOGI)
+        bindAppSwitch(swAppColma, CallApp.COLMA)
+    }
+
+    private fun selectRadius(meters: Int) {
+        if (Prefs.distLimitMeters(this) == meters) return
+        Prefs.setDistLimitMeters(this, meters)
+        renderRadar()
+        toast("탐색 반경을 " + Prefs.radiusLabel(meters) + "로 바꿨습니다")
+    }
+
+    private fun bindAppSwitch(sw: Switch, app: CallApp) {
+        sw.setOnCheckedChangeListener { _, checked ->
+            if (bindingApps) return@setOnCheckedChangeListener
+            if (!Prefs.setAppEnabled(this, app.id, checked)) {
+                // 마지막 한 개는 끄지 않는다 — 다 끄면 알림이 하나도 오지 않는다.
+                bindingApps = true
+                sw.isChecked = Prefs.isAppEnabled(this, app.id)
+                bindingApps = false
+                if (!checked) toast("감시 앱은 한 개 이상 켜 두어야 합니다")
+                return@setOnCheckedChangeListener
+            }
+            toast(app.label + if (checked) " 콜을 감시합니다" else " 콜은 감시하지 않습니다")
+        }
+    }
+
+    private fun renderRadar() {
+        val radius = Prefs.distLimitMeters(this)
+        styleRadiusChip(chipRadius500, radius == Prefs.RADII[0])
+        styleRadiusChip(chipRadius1000, radius == Prefs.RADII[1])
+
+        val apps = Prefs.enabledApps(this)
+        bindingApps = true
+        swAppKakao.isChecked = apps.contains(CallApp.KAKAO.id)
+        swAppTmap.isChecked = apps.contains(CallApp.TMAP.id)
+        swAppLogi.isChecked = apps.contains(CallApp.LOGI.id)
+        swAppColma.isChecked = apps.contains(CallApp.COLMA.id)
+        bindingApps = false
+    }
+
+    private fun styleRadiusChip(chip: TextView, on: Boolean) {
+        chip.setTextColor(getColor(if (on) R.color.accent else R.color.muted))
+        chip.background = getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
     }
 
     // ----------------------------------------------------------- floating bar
@@ -219,7 +294,7 @@ class SettingsActivity : Activity() {
             null
         }
         findViewById<TextView>(R.id.tvVersion).text =
-            "AI 콜레이더 v" + (name ?: "1.0.5") + "\n" +
+            "AI 콜레이더 v" + (name ?: "1.0.7") + "\n" +
                 "화면을 읽어 알려 주기만 합니다. 콜 수락·자동 클릭·매크로 기능은 없습니다."
     }
 

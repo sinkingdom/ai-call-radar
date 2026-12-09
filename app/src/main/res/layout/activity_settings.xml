@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 남긴다.
-  필수 권한 4종 · 플로팅 바 ON/OFF · PRO 코드 입력. (서버 주소·패키지·기기 ID 는 앱이 알아서 쓴다)
+  필수 권한 4종 · 탐색 설정(반경·감시 앱) · 플로팅 바 ON/OFF · PRO 코드 입력.
+  (서버 주소·패키지·기기 ID 는 앱이 알아서 쓴다)
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -137,7 +138,7 @@
 
                         <TextView
                             style="@style/RowDesc"
-                            android:text="내 반경 500m 스팟·지도 중심 계산에 사용" />
+                            android:text="내 반경 스팟·지도 중심 계산에 사용" />
                     </LinearLayout>
 
                     <TextView
@@ -220,6 +221,147 @@
                         style="@style/Chip"
                         android:background="@drawable/bg_chip_off"
                         android:text="허용" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 탐색 설정 카드 -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="탐색 설정" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="탐색 반경" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="지도 원 크기와 근처 콜 알림 범위를 함께 바꿉니다" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/chipRadius500"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_on"
+                        android:text="500m"
+                        android:textColor="@color/accent" />
+
+                    <TextView
+                        android:id="@+id/chipRadius1000"
+                        style="@style/Chip"
+                        android:layout_marginLeft="6dp"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="1km"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="2dp"
+                    android:background="@color/stroke" />
+
+                <TextView
+                    style="@style/RowTitle"
+                    android:layout_marginTop="8dp"
+                    android:text="감시 앱" />
+
+                <TextView
+                    style="@style/RowDesc"
+                    android:text="끈 앱의 콜은 읽지도, 알리지도 않습니다 (한 개는 켜 두어야 합니다)" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="카카오T" />
+
+                    <Switch
+                        android:id="@+id/swAppKakao"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="티맵 대리" />
+
+                    <Switch
+                        android:id="@+id/swAppTmap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="로지" />
+
+                    <Switch
+                        android:id="@+id/swAppLogi"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <TextView
+                        style="@style/RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="콜마너" />
+
+                    <Switch
+                        android:id="@+id/swAppColma"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -318,7 +460,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="PRO · 실시간 순위 · 플로팅 바 · 500m 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
+                    android:text="PRO · 실시간 순위 · 플로팅 바 · 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
                     android:textColor="@color/muted"
                     android:textSize="10sp" />
             </LinearLayout>

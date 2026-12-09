@@ -202,7 +202,7 @@ class FloatingBarService : Service() {
         }
         val zoneName = ZoneLocator.currentZone(this)?.name ?: "내 구역"
         val tier = TrialManager.status(this).badge
-        label?.text = "📍 " + zoneName + " · 🔥 500m 최근 15분 " + last15 + "건 · " + tier
+        label?.text = "📍 " + zoneName + " · 🔥 " + Prefs.radiusLabel(this) + " 최근 15분 " + last15 + "건 · " + tier
     }
 
     private fun openMain() {

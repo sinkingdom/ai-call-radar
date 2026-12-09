@@ -65,6 +65,9 @@ class CallAccessibilityService : AccessibilityService() {
         }
         val pkg = e.packageName?.toString() ?: return
         if (!isWatchedPackage(pkg)) return
+        // ⚙️ 설정에서 끈 앱은 화면을 읽지도, 기록·알림하지도 않는다.
+        val watchedApp = CallApp.ofPackage(pkg)
+        if (watchedApp != null && !Prefs.isAppEnabled(this, watchedApp.id)) return
 
         val now = System.currentTimeMillis()
         if (now - lastParseAt < THROTTLE_MS) return
@@ -203,6 +206,7 @@ class CallAccessibilityService : AccessibilityService() {
     /**
      * 감시할 화면인가 — 설정에 적힌 패키지이거나, 티맵·로지·콜마너 계열 패키지이면 감시한다.
      * (설정 화면에 패키지 입력칸이 없어, 계열 이름으로 알아서 잡는다)
+     * 이 중 ⚙️ 설정에서 끈 앱은 [onAccessibilityEvent] 에서 걸러 낸다.
      */
     private fun isWatchedPackage(pkg: String): Boolean =
         Prefs.packages(this).contains(pkg) || CallApp.ofPackage(pkg) != null

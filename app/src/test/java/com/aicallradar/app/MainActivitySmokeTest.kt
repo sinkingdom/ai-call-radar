@@ -137,7 +137,7 @@ class MainActivitySmokeTest {
     @Test
     fun mainScreenHasThreeTabs() {
         val activity = launch()
-        assertEquals("📡 500m 레이더", text(activity, R.id.tabRadar))
+        assertEquals("📡 레이더", text(activity, R.id.tabRadar))
         assertEquals("📥 수신 콜", text(activity, R.id.tabCalls))
         assertEquals("📒 운행일지", text(activity, R.id.tabLog))
         assertEquals(View.GONE, activity.findViewById<View>(R.id.pageCalls).visibility)

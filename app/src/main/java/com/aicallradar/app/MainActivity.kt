@@ -15,6 +15,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
+import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.DashboardUrl
 import com.aicallradar.app.data.DrivingLogRepository
@@ -136,6 +137,8 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         }
         if (mapFailed) loadMap()
+        // 설정에서 반경·감시 앱을 바꿔 돌아왔으면 지도에 바로 반영한다.
+        if (pageReady) applyRadarHud()
         pushLocation(force = true)
         // 앱을 보고 있는 동안에도 내 주변 콜 알림이 돌게 한다(PRO · 알림 켜짐일 때만).
         if (Prefs.pushEnabled(this)) NearbyPoller.ensureStarted(this)
@@ -415,7 +418,7 @@ class MainActivity : Activity() {
 
         // 앱이 이미 알고 있는 좌표를 붙여 연다(캐시 좌표라도 없으면 지도는 기본 강남 중심으로 뜬다).
         val loc = ZoneLocator.lastLocation(this)
-        web.loadUrl(DashboardUrl.build(base, loc?.first, loc?.second))
+        web.loadUrl(DashboardUrl.build(base, loc?.first, loc?.second, Prefs.distLimitMeters(this)))
     }
 
     private fun showMapError(message: String) {
@@ -428,13 +431,53 @@ class MainActivity : Activity() {
 
     /**
      * 앱 안에서 여는 지도는 '레이더 HUD' 화면이라 웹 페이지의 자체 헤더·탭·콜 앱 칩은 감춘다.
-     * 콜 앱 선택은 카카오T 하나로 고정한다(티맵·로지·콜마너 항목은 화면에서 뺀다).
+     * 감시 앱·탐색 반경은 ⚙️ 설정 값을 그대로 넘긴다 — 끈 앱은 지도에서도 빠진다.
      */
     private fun applyRadarHud() {
         try {
-            web.evaluateJavascript(RADAR_HUD_JS, null)
+            web.evaluateJavascript(radarHudJs(), null)
         } catch (_: Exception) {
         }
+    }
+
+    /** 페이지에 넘길 HUD 스크립트 — 앱 목록·반경·감춰야 할 다른 앱 이름을 설정값으로 채운다. */
+    private fun radarHudJs(): String {
+        val apps = DashboardUrl.appsJson(Prefs.enabledApps(this))
+        val radius = Prefs.distLimitMeters(this)
+        val offLabels = CallApp.values()
+            .filter { !Prefs.isAppEnabled(this, it.id) }
+            .joinToString(",") { "'" + it.label + "'" }
+        return """
+(function(){
+  try {
+    var apps = $apps;
+    var radius = $radius;
+    if (!document.getElementById('aicallHudStyle')) {
+      var st = document.createElement('style');
+      st.id = 'aicallHudStyle';
+      st.textContent = 'header,.tabs,.app-bar{display:none!important}.wrap{padding-top:6px!important}';
+      document.head.appendChild(st);
+    }
+    try { localStorage.setItem('aicall_apps', JSON.stringify(apps)); } catch (e) {}
+    try { if (typeof selectedApps !== 'undefined') { selectedApps = apps; } } catch (e) {}
+    try { if (typeof setRadius === 'function') { setRadius(radius); } } catch (e) {}
+    if (typeof render === 'function') { render(); }
+    // 감시를 끈 앱의 이름이 남은 안내 문구는 감춘다(켜 둔 앱 언급은 그대로 둔다).
+    var off = [$offLabels];
+    if (off.length) {
+      var nodes = document.querySelectorAll('.ai-alert div');
+      for (var i = 0; i < nodes.length; i++) {
+        var t = nodes[i].textContent || '';
+        if (t.length < 120) {
+          for (var j = 0; j < off.length; j++) {
+            if (t.indexOf(off[j]) >= 0) { nodes[i].style.display = 'none'; break; }
+          }
+        }
+      }
+    }
+  } catch (e) {}
+})();
+"""
     }
 
     /** 현재 좌표를 페이지의 `aicallSetMyLocation(lat, lng)` 로 넘긴다. */
@@ -466,30 +509,5 @@ class MainActivity : Activity() {
     companion object {
         private const val TICK_MS = 4000L
         private const val MAP_TIMEOUT_MS = 12_000L
-
-        /** 앱 안 지도에서는 페이지의 자체 헤더·탭·콜 앱 칩을 감추고 카카오T만 남긴다. */
-        private const val RADAR_HUD_JS = """
-(function(){
-  try {
-    if (!document.getElementById('aicallHudStyle')) {
-      var st = document.createElement('style');
-      st.id = 'aicallHudStyle';
-      st.textContent = 'header,.tabs,.app-bar{display:none!important}.wrap{padding-top:6px!important}';
-      document.head.appendChild(st);
-    }
-    try { localStorage.setItem('aicall_apps', '["kakao"]'); } catch (e) {}
-    if (typeof selectedApps !== 'undefined') { selectedApps = ['kakao']; }
-    if (typeof render === 'function') { render(); }
-    // 지도 화면의 안내 문구에 남은 티맵·로지·콜마너 언급도 감준다.
-    var nodes = document.querySelectorAll('.ai-alert div');
-    for (var i = 0; i < nodes.length; i++) {
-      var t = nodes[i].textContent || '';
-      if (t.length < 120 && (t.indexOf('로지') >= 0 || t.indexOf('콜마너') >= 0 || t.indexOf('티맵') >= 0)) {
-        nodes[i].style.display = 'none';
-      }
-    }
-  } catch (e) {}
-})();
-"""
     }
 }

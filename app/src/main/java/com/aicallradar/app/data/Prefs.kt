@@ -16,6 +16,10 @@ object Prefs {
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")
     val DEFAULT_KAKAO_TYPES: Set<String> = setOf("normal", "rec", "vip")
 
+    /** 탐색 반경 — 지도 원 크기·근방 콜 조회에 함께 쓰는 두 값(기본 500m). */
+    val RADII: List<Int> = listOf(500, 1000)
+    const val DEFAULT_RADIUS_M = 500
+
     private const val NAME = "aicall_prefs"
 
     private fun sp(c: Context): SharedPreferences =
@@ -56,6 +60,28 @@ object Prefs {
         sp(c).edit().putStringSet("enabled_apps", HashSet(value)).apply()
     }
 
+    /** 이 기사 앱을 감시하는가 — 꺼 두면 그 앱의 콜은 읽지도, 알리지도 않는다. */
+    fun isAppEnabled(c: Context, appId: String): Boolean = enabledApps(c).contains(appId)
+
+    /**
+     * 감시 앱 켜기/끄기. 마지막 한 개는 끄지 않는다 — 다 끄면 알림이 하나도 오지 않아
+     * 고장으로 보이기 때문이다. 실제로 바뀌었으면 true.
+     */
+    fun setAppEnabled(c: Context, appId: String, on: Boolean): Boolean {
+        val current = HashSet(enabledApps(c))
+        if (on) {
+            if (!current.add(appId)) return false
+        } else {
+            if (current.size <= 1 || !current.contains(appId)) return false
+            current.remove(appId)
+        }
+        setEnabledApps(c, current)
+        return true
+    }
+
+    /** 설정 화면에 늘어놓을 순서(카카오T · 티맵 · 콜마너 · 로지). */
+    fun enabledAppIds(): List<String> = CallApp.values().map { it.id }
+
     fun kakaoTypes(c: Context): Set<String> =
         sp(c).getStringSet("kakao_types", null) ?: DEFAULT_KAKAO_TYPES
 
@@ -87,9 +113,20 @@ object Prefs {
     fun rankThreshold(c: Context): Int = sp(c).getInt("rank_threshold", 3)
 
     fun distLimitMeters(c: Context): Int {
-        val raw = sp(c).getString("dist_limit", "500") ?: "500"
-        return raw.toIntOrNull() ?: 500
+        val raw = sp(c).getString("dist_limit", DEFAULT_RADIUS_M.toString()) ?: ""
+        return raw.toIntOrNull()?.takeIf { RADII.contains(it) } ?: DEFAULT_RADIUS_M
     }
+
+    /** 탐색 반경은 500m·1km 두 값만 받는다. 그 밖의 값은 기본값으로 돌린다. */
+    fun setDistLimitMeters(c: Context, meters: Int) {
+        val value = if (RADII.contains(meters)) meters else DEFAULT_RADIUS_M
+        sp(c).edit().putString("dist_limit", value.toString()).apply()
+    }
+
+    /** 화면에 쓰는 반경 이름 — 500m · 1km */
+    fun radiusLabel(meters: Int): String = if (meters >= 1000) "1km" else "500m"
+
+    fun radiusLabel(c: Context): String = radiusLabel(distLimitMeters(c))
 
     fun packagesRaw(c: Context): String =
         sp(c).getString("packages", DEFAULT_PACKAGES) ?: DEFAULT_PACKAGES

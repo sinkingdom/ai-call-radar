@@ -51,7 +51,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:text="수신 시간차 순위 · 500m 레이더"
+                android:text="수신 시간차 순위 · 실시간 레이더"
                 android:textColor="@color/muted"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -688,7 +688,7 @@
             android:gravity="center"
             android:paddingTop="11dp"
             android:paddingBottom="11dp"
-            android:text="📡 500m 레이더"
+            android:text="📡 레이더"
             android:textColor="@color/accent"
             android:textSize="11sp"
             android:textStyle="bold" />

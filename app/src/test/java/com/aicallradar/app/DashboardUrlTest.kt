@@ -37,4 +37,37 @@ class DashboardUrlTest {
     fun emptyBaseGivesEmptyUrl() {
         assertEquals("", DashboardUrl.build("   ", 37.5, 127.0))
     }
+
+    // ------------------------------------------------------ 탐색 반경(500m / 1km)
+
+    @Test
+    fun radiusIsPassedWithTheFix() {
+        assertEquals(
+            "http://175.45.201.150:8082/?lat=37.504012&lng=127.048901&radius=500",
+            DashboardUrl.build("http://175.45.201.150:8082", 37.5040123, 127.0489012, 500)
+        )
+        assertEquals(
+            "http://175.45.201.150:8082/?lat=37.500000&lng=127.000000&radius=1000",
+            DashboardUrl.build("http://175.45.201.150:8082", 37.5, 127.0, 1000)
+        )
+    }
+
+    @Test
+    fun radiusOutsideTheTwoOptionsIsNotPassed() {
+        assertEquals(
+            "http://h:1/?lat=37.500000&lng=127.000000",
+            DashboardUrl.build("http://h:1", 37.5, 127.0, 750)
+        )
+        assertEquals(
+            "http://h:1/?lat=37.500000&lng=127.000000",
+            DashboardUrl.build("http://h:1", 37.5, 127.0, 0)
+        )
+    }
+
+    @Test
+    fun appsJsonKeepsTheDriverAppOrder() {
+        assertEquals("[\"kakao\",\"tmap\",\"logi\"]", DashboardUrl.appsJson(setOf("logi", "kakao", "tmap")))
+        assertEquals("[\"kakao\"]", DashboardUrl.appsJson(setOf("kakao")))
+        assertEquals("[]", DashboardUrl.appsJson(emptySet()))
+    }
 }

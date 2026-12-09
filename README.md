@@ -19,8 +19,8 @@
 | 익명 핑 | `스팟 · 시각 · 종류 · 실수령 · 앱` 만 서버로 전송. 출발지/도착지 원문은 보내지 않음 |
 | 500m 스팟 | 강남 7개 세부 스팟까지의 거리와 최근 30분 수신 콜 수 표시 (GPS 로 최신 좌표를 계속 받아 갱신) |
 | 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 15분 N건`), 드래그 이동, ✕ 로 닫기 |
-| 실시간 레이더 지도 | 앱을 열면 **첫 화면**이 지도다. 공유 서버 페이지(`http://175.45.201.150:8082`)를 WebView 로 열고 내 GPS 좌표를 `?lat=&lng=` 로 넘겨 지도가 내 위치에서 열린다 |
-| 근처 콜 알림 | 내 1km 안에서 다른 기사가 잡은 콜을 7초 간격으로 확인해 **음성 없이** 알림 (PRO) |
+| 실시간 레이더 지도 | 앱을 열면 **첫 화면**이 지도다. 공유 서버 페이지(`http://175.45.201.150:8082`)를 WebView 로 열고 내 GPS 좌표를 `?lat=&lng=` 로, 탐색 반경을 `&radius=500|1000` 으로 넘겨 지도가 내 위치·설정 반경으로 열린다 |
+| 근처 콜 알림 | 내 반경(500m/1km) 안에서 다른 기사가 잡은 콜을 7초 간격으로 확인해 **음성 없이** 알림 (PRO) |
 | 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **낮 12시 기준 하루**로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산 |
 | 월별 달력 | 날짜별 콜수·순수익 달력, 카카오T 수익 비교, 3초 수정(팁·경유·교통비) |
 | PRO 이용권 | 설치 후 **7일 무료 체험(PRO 무료 체험 D-7 ~ D-1)**, 지인 무료 코드 등록 시 영구 PRO |
@@ -138,14 +138,14 @@
 
 | 위치 | 무엇이 있나 |
 |---|---|
-| 맨 위 | `AI 콜레이더` · `수신 시간차 순위 · 500m 레이더` · PRO/무료 체험 뱃지 · **⚙️ 설정** |
+| 맨 위 | `AI 콜레이더` · `수신 시간차 순위 · 실시간 레이더` · PRO/무료 체험 뱃지 · **⚙️ 설정** |
 | 그 아래 (꺼졌을 때만) | 얇은 권한 배너 `권한 설정이 필요해요 (…) · 켜기 →` — 누르면 ⚙️ 설정으로 |
-| 요약 바 (HUD) | `● 실시간 감시 중` 상태 · 내 500m 스팟 · **오늘 순수익**·콜 수 |
-| 본문 | `📡 500m 레이더` = 실시간 레이더 지도(WebView) · `📥 수신 콜` = 내 폰이 포착한 콜 목록 · `📒 운행일지` = 운행일지 |
-| 맨 아래 | `📡 500m 레이더` / `📥 수신 콜` / `📒 운행일지` 3탭 바 |
+| 요약 바 (HUD) | `● 실시간 감시 중` 상태 · 내 스팟 · **오늘 순수익**·콜 수 |
+| 본문 | `📡 레이더` = 실시간 레이더 지도(WebView) · `📥 수신 콜` = 내 폰이 포착한 콜 목록 · `📒 운행일지` = 운행일지 |
+| 맨 아래 | `📡 레이더` / `📥 수신 콜` / `📒 운행일지` 3탭 바 |
 
 지도 화면에서는 웹 페이지의 자체 헤더·탭은 감추고 우리 HUD 만 보이게 한다(레이더 HUD 모드).
-설정은 **⚙️** 안에만 둔다 — 필수 권한 4종 · 플로팅 바 ON/OFF · PRO 코드 입력 · 약관 4종.
+설정은 **⚙️** 안에만 둔다 — 필수 권한 4종 · 탐색 설정(반경·감시 앱) · 플로팅 바 ON/OFF · PRO 코드 입력 · 약관 4종.
 
 ### 📥 수신 콜 (v1.0.4)
 
@@ -161,6 +161,12 @@
 ## 설정 (⚙️)
 
 - **레이더 권한**: 접근성 서비스 / 위치 / 다른 앱 위에 표시 / 알림 — 상태와 바로 가기 버튼만.
+- **탐색 설정** (v1.0.7):
+  - **탐색 반경** `500m` / `1km` — 지도 원 크기·지도 확대와 근처 콜 알림 조회(`radius_m`)가 함께 바뀐다.
+    기본 500m. 지도 WebView 주소에도 `?radius=500|1000` 으로 실려 바로 그 반경으로 열린다.
+  - **감시 앱** 켜기/끄기: 카카오T · 티맵 대리 · 로지 · 콜마너 (`Prefs.enabledApps`). 끈 앱은 접근성 서비스가
+    화면을 읽지 않고, 그 앱의 근처 콜 알림도 오지 않는다. 지도에서도 빠진다. 마지막 한 개는 끌 수 없다.
+  - 콜 등급별 체크박스는 두지 않는다 — "다 들어와도 상관없다"(사용자 확정). 티맵콜·법인은 그대로 항상 알린다.
 - **플로팅 바**: 지도·기사 앱 위에 얇은 레이더 바를 띄울지 (PRO).
 - **PRO 이용권**: 무료 체험 남은 일수, 지인 무료 코드 입력.
 - **약관 및 안내**: 공지사항·이용안내 `/guide`, 서비스 이용약관 `/terms`, 개인정보 처리방침 `/privacy`,
@@ -171,8 +177,8 @@
 
 ## 빌드
 
-**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v106.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v106.apk)
-(v1.0.6 · versionCode 7 — 카카오T·티맵 대리·로지·콜마너 콜 인식)
+**지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v107.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v107.apk)
+(v1.0.7 · versionCode 8 — 설정의 탐색 반경·감시 앱 복원, 디버그 키로 빌드해 v1.0.5 위에 덮어 설치)
 
 GitHub Actions 워크플로는 `ci/build-apk.yml` 에 들어 있습니다. Pickle GitHub 앱에 `workflows` 쓰기 권한이 없어
 `.github/workflows/` 로 직접 올리지 못했습니다. 아래처럼 옮기면 push 때마다 자동 빌드·Release 갱신이 켜집니다.
@@ -201,7 +207,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 7 · versionName 1.0.6)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 8 · versionName 1.0.7)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
@@ -220,12 +226,13 @@ export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
   → `AICALL_KEYSTORE_ENV`(기본 `../.secrets/ai-call-radar-keystore.env`) → `app/keystore.properties` 순으로 읽습니다.
   키가 없으면 release 빌드는 서명 없이 나오고 경고만 띄웁니다.
 
-### 서명 키 (v1.0.6 기준)
+### 서명 키 (v1.0.7 기준)
 
 - **릴리즈 키** `ai-call-radar-release.jks` (CN=AI Call Radar, 2026-12-09 생성) — Google Play 업로드용 AAB 와 배포용 APK.
 - v1.0.5 까지 나눠 준 APK 는 **디버그 키**(CN=Android Debug)로 서명됐습니다. 서명이 달라 릴리즈 키 APK 는
   그 위에 덮어 설치되지 않습니다.
-  - 이미 디버그 키 앱이 있는 기기를 그대로 업데이트하려면 `:app:assembleDebug` 로 빌드한 APK,
+  - **v1.0.7 APK 는 다시 디버그 키(`47c0d4…`)로 빌드했습니다.** 이미 디버그 키 앱(v1.0.5)이 있는 기기에 그대로
+    덮어 설치됩니다. Play Store 업로드용 AAB 만 릴리즈 키로 서명합니다(versionCode 8 · 1.0.7, `jarsigner -verify` 통과).
   - 릴리즈 키로 옮기려면 앱을 지우고 새로 설치합니다(기기 안 `calls.jsonl`·`driving_log.jsonl` 도 함께 지워짐).
 - 플레이 콘솔 이미지(아이콘 512×512, 그래픽 1024×500)는 `python3 tools/make_play_images.py` 로 다시 만듭니다
   (결과: `downloads/ai-call-radar-512.png`, `downloads/ai-call-radar-feature.png`).
