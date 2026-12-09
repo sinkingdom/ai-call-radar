@@ -144,4 +144,70 @@ class RideParserTest {
         assertEquals(CallApp.COLMA.id, RideParser.appForPackage("com.colma.driver"))
         assertEquals(CallApp.LOGI.id, RideParser.appForPackage("com.logi.driver"))
     }
+
+    // ------------------------------------------------------- 3단계 생애주기
+
+    @Test
+    fun assignedScreenIsTheFirstStage() {
+        assertEquals(RideParser.Stage.ASSIGNED, RideParser.stageOf(assignedKakao))
+        // 티폰 배정 화면에는 `밀이서 고객에게 도착완료` 버튼과 `도착완료 해주세요` 안내가 있다 — 완료가 아니다.
+        assertEquals(RideParser.Stage.ASSIGNED, RideParser.stageOf(assignedTPhone))
+        assertEquals(RideParser.Stage.ASSIGNED, RideParser.stageOf(assignedTongtan))
+    }
+
+    @Test
+    fun startedScreenIsRecognised() {
+        val screen = listOf(
+            "배정 완료", "운행중", "상평동 GS25 판교에미지점", "∨",
+            "서울 서초구 서초동 마제스타시티", "카드 | 확정", "35,200", "P"
+        )
+        assertEquals(RideParser.Stage.STARTED, RideParser.stageOf(screen))
+        assertEquals(RideParser.Stage.STARTED, RideParser.parse(screen, CallApp.KAKAO.id, 0L)!!.stage)
+    }
+
+    @Test
+    fun completedScreenIsRecognised() {
+        val screen = listOf(
+            "운행 완료", "상평동 GS25 판교에미지점", "∨",
+            "서울 서초구 서초동 마제스타시티", "카드 | 확정", "35,200", "P"
+        )
+        assertEquals(RideParser.Stage.COMPLETED, RideParser.stageOf(screen))
+        assertEquals(RideParser.Stage.COMPLETED, RideParser.parse(screen, CallApp.KAKAO.id, 0L)!!.stage)
+    }
+
+    @Test
+    fun plainScreenHasNoStage() {
+        assertNull(RideParser.stageOf(listOf("콜 대기", "콜 수요 지도", "리스트", "설정")))
+    }
+
+    // ------------------------------------------------------------ 콜 등급
+
+    @Test
+    fun gradesAreReadFromTheScreen() {
+        fun gradeWith(mark: String, app: String = CallApp.KAKAO.id) =
+            RideParser.parse(listOf(mark) + assignedKakao, app, 0L)!!.grade
+
+        assertEquals("normal", gradeWith("일반"))
+        assertEquals("vip", gradeWith("프리미엄"))
+        assertEquals("rec", gradeWith("추천가"))
+        assertEquals("partner", gradeWith("제휴"))
+        assertEquals("low", gradeWith("저단가"))
+        assertEquals("home", gradeWith("귀가지원"))
+        assertEquals("partner", gradeWith("070-1234-5678"))
+        assertEquals("corp", gradeWith("법인", CallApp.LOGI.id))
+        assertEquals("normal", gradeWith("일반", CallApp.LOGI.id))
+        assertEquals("tmapcall", gradeWith("일반", CallApp.TMAP.id))
+        assertEquals("partner", gradeWith("제휴", CallApp.TMAP.id))
+    }
+
+    @Test
+    fun plainAssignmentDefaultsToNormalGrade() {
+        assertEquals("normal", RideParser.parse(assignedKakao, CallApp.KAKAO.id, 0L)!!.grade)
+    }
+
+    @Test
+    fun gradeBadgeIsKeptInBadges() {
+        val ride = RideParser.parse(listOf("제휴") + assignedKakao, CallApp.KAKAO.id, 0L)!!
+        assertTrue(ride.badges.contains("제휴"))
+    }
 }

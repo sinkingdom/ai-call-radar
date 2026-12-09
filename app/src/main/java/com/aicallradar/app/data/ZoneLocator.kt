@@ -31,6 +31,12 @@ object ZoneLocator {
     /** 콜 감지 뒤 이만큼만 촘촘히 받고 다시 내린다. */
     private const val CALL_WINDOW_MS = 90_000L
 
+    /** 운행 중(배정~완료) 거리 기록용 요청 간격. */
+    private const val RIDE_INTERVAL_MS = 10_000L
+
+    /** 운행이 길어도 이만큼마다 창을 다시 잡는다(한 번에 40분). */
+    private const val RIDE_WINDOW_MS = 40L * 60L * 1000L
+
     private const val MIN_DISTANCE_M = 5f
 
     /** 정확도가 이보다 나쁜 좌표는 최근 좌표가 있을 때 버린다. */
@@ -113,6 +119,21 @@ object ZoneLocator {
         appContext = c.applicationContext
         ensureUpdates(CALL_INTERVAL_MS)
         scheduleStop(CALL_WINDOW_MS)
+    }
+
+    /**
+     * 운행이 진행되는 동안(배정→완료) 위치를 계속 받는다 — 운행일지의 배정후이동·운행 거리를
+     * 재려면 화면이 꺼져 있어도 좌표가 이어져야 한다. 완료되면 [releaseRideHold] 로 내린다.
+     */
+    fun holdForRide(c: Context, windowMs: Long = RIDE_WINDOW_MS) {
+        appContext = c.applicationContext
+        ensureUpdates(RIDE_INTERVAL_MS)
+        scheduleStop(windowMs)
+    }
+
+    /** 운행 완료 — 화면을 보고 있지 않으면 위치 요청을 내린다. */
+    fun releaseRideHold() {
+        if (!visible) stopUpdates()
     }
 
     /** 위치가 새로 들어올 때마다 화면을 다시 그리기 위한 구독. */

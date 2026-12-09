@@ -10,5 +10,13 @@
     <color name="hot">#FB7185</color>
     <color name="good">#34D399</color>
     <color name="warn">#FBBF24</color>
+    <!-- 콜 등급 배지 — 프리미엄 금·추천가 빨강·일반 초록·제휴 흰색·귀가지원 연한 파랑 -->
+    <color name="grade_vip">#F5C542</color>
+    <color name="grade_rec">#FB7185</color>
+    <color name="grade_normal">#34D399</color>
+    <color name="grade_partner">#E2E8F0</color>
+    <color name="grade_low">#A78BFA</color>
+    <color name="grade_home">#7DD3FC</color>
+    <color name="grade_corp">#93C5FD</color>
     <color name="ic_launcher_background">#0B0F17</color>
 </resources>

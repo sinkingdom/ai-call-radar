@@ -146,4 +146,58 @@ class DrivingLogRepositoryTest {
         DrivingLogRepository.appendIfNew(ctx, entry("b", at(2026, 12, 8, 17, 0), fp = "fp-b"))
         assertEquals("b", DrivingLogRepository.entries(ctx).first().id)
     }
+
+    // ------------------------------------------------ 저장 형식 하위 호환
+
+    @Test
+    fun oldSavedRowWithoutNewFieldsStillLoads() {
+        val old = org.json.JSONObject(
+            "{\"id\":\"a\",\"ts\":1000,\"app\":\"kakao\",\"origin\":\"역삼\",\"destination\":\"판교\"," +
+                "\"fare\":30000,\"payment\":\"P\",\"pct\":0,\"insurance\":0,\"tip\":0,\"stopover\":0," +
+                "\"transit\":0,\"excluded\":false,\"auto\":true,\"fp\":\"x\"}"
+        )
+        val e = RideEntry.fromJson(old)
+        assertEquals(30000, e.fare)
+        assertEquals(0L, e.startedAt)
+        assertEquals(0L, e.completedAt)
+        assertEquals(null, e.waitMin)
+        assertEquals(null, e.pickupDistM)
+        assertEquals(null, e.rideDistKm)
+        assertEquals(null, e.idleDistKm)
+        assertEquals(null, e.lat)
+        assertEquals("", e.grade)
+        assertEquals(30000, e.net)
+    }
+
+    @Test
+    fun newFieldsRoundTripThroughJson() {
+        val base = at(2026, 12, 8, 19, 0)
+        val e = RideEntry(
+            id = "a", acceptedAt = base, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교",
+            fare = 30000, startedAt = base + 60_000L, completedAt = base + 30 * 60_000L,
+            waitMin = 12, pickupDistM = 740, rideDistKm = 9.4, idleDistKm = 1.2,
+            grade = "vip", lat = 37.5001, lng = 127.0545
+        )
+        val back = RideEntry.fromJson(org.json.JSONObject(e.toJson().toString()))
+        assertEquals(e, back)
+    }
+
+    @Test
+    fun savedRowKeepsStageTimesOnDisk() {
+        val base = at(2026, 12, 8, 19, 0)
+        DrivingLogRepository.appendIfNew(
+            ctx,
+            RideEntry(
+                id = "stage", acceptedAt = base, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교",
+                fare = 25000, startedAt = base + 6 * 60_000L, completedAt = base + 40 * 60_000L,
+                waitMin = 9, pickupDistM = 420, rideDistKm = 11.3, grade = "rec"
+            )
+        )
+        val back = DrivingLogRepository.find(ctx, "stage")!!
+        assertEquals(base + 6 * 60_000L, back.startedAt)
+        assertEquals(34, back.rideMin)
+        assertEquals(9, back.waitMin)
+        assertEquals(11.3, back.rideDistKm!!, 0.001)
+        assertEquals("rec", back.grade)
+    }
 }

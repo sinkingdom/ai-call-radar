@@ -326,6 +326,43 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/tvLogTime"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="콜 0건 · 근무 0시간 · 시간당 0원"
+                        android:textColor="@color/text"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvLogWait"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="총 대기 0분 · 운행 0분"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvLogDist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="운행 0km · 배정후이동 0km · 자리이동 0km"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvLogVs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text=""
+                        android:textColor="@color/muted"
+                        android:textSize="12sp" />
+
+                    <TextView
                         android:id="@+id/tvLogFare"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

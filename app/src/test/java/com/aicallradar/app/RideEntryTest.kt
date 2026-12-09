@@ -6,7 +6,9 @@ import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
 import com.aicallradar.app.data.RideTotals
+import com.aicallradar.app.data.ShiftStats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 진짜 순수익 계산 — 앱 수수료(P 0% / 현금 20% / 로지·콜마너 20%) + 건당 보험료 + 팁·경유비 - 교통비. */
@@ -125,4 +127,76 @@ class RideEntryTest {
         assertEquals(4000, totals.getValue(CallApp.LOGI.id).net)
         assertEquals(0, totals.getValue(CallApp.COLMA.id).count)
     }
+
+    // ------------------------------------------------- 3단계 시간·거리 계산
+
+    @Test
+    fun stageTimesBecomeMoveRideAndTotalMinutes() {
+        val base = 1_700_000_000_000L
+        val e = RideEntry(
+            id = "t", acceptedAt = base, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교",
+            fare = 30000,
+            startedAt = base + 7 * 60_000L,
+            completedAt = base + 73 * 60_000L
+        )
+        assertEquals(7, e.moveMin)
+        assertEquals(66, e.rideMin)
+        assertEquals(73, e.totalMin)
+    }
+
+    @Test
+    fun missingStageTimesStayUnknown() {
+        val base = 1_700_000_000_000L
+        val e = RideEntry(
+            id = "t", acceptedAt = base, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교", fare = 30000
+        )
+        assertNull(e.moveMin)
+        assertNull(e.rideMin)
+        assertNull(e.totalMin)
+    }
+
+    @Test
+    fun shiftStatsSumTimeDistanceAndHourly() {
+        val noon = 1_700_000_000_000L
+        val a = RideEntry(
+            id = "a", acceptedAt = noon, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교",
+            fare = 30000, startedAt = noon + 7 * 60_000L, completedAt = noon + 73 * 60_000L,
+            pickupDistM = 500, rideDistKm = 12.0, idleDistKm = 0.0
+        ).copy(waitMin = null)
+        val b = RideEntry(
+            id = "b", acceptedAt = noon + 120 * 60_000L, app = CallApp.KAKAO.id, origin = "판교", destination = "잠실",
+            fare = 20000, startedAt = noon + 130 * 60_000L, completedAt = noon + 160 * 60_000L,
+            pickupDistM = 300, rideDistKm = 8.0, idleDistKm = 1.5, waitMin = 47
+        )
+        val s = ShiftStats.of(listOf(a, b), nowMs = noon + 200 * 60_000L)
+        assertEquals(2, s.count)
+        assertEquals(50000, s.fare)
+        assertEquals(50000, s.net)
+        assertEquals(47, s.waitMin)
+        assertEquals(160, s.workMin)              // 12:00 → 14:40
+        assertEquals(17, s.moveMin)               // 7 + 10
+        assertEquals(96, s.rideMin)               // 66 + 30
+        assertEquals(113, s.totalMin)
+        assertEquals(0.8, s.pickupKm, 0.001)      // 500m + 300m
+        assertEquals(20.0, s.rideKm, 0.001)
+        assertEquals(1.5, s.idleKm, 0.001)
+        assertEquals(18750, s.perHour)            // 50,000 / (160/60)
+    }
+
+    @Test
+    fun shiftStatsCountsWaitFromPreviousRideWhenMissing() {
+        val noon = 1_700_000_000_000L
+        val a = RideEntry(
+            id = "a", acceptedAt = noon, app = CallApp.KAKAO.id, origin = "역삼", destination = "판교",
+            fare = 20000, completedAt = noon + 60 * 60_000L
+        )
+        val b = RideEntry(
+            id = "b", acceptedAt = noon + 100 * 60_000L, app = CallApp.KAKAO.id, origin = "판교", destination = "잠실",
+            fare = 20000
+        )
+        val s = ShiftStats.of(listOf(a, b), nowMs = noon + 100 * 60_000L)
+        assertEquals(40, s.waitMin)
+    }
+
+    // ------------------------------------------------ 저장 형식 하위 호환
 }

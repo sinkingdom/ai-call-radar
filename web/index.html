@@ -746,48 +746,169 @@
     flex-shrink: 0;
   }
 
-  /* ===================== 운행일지(가계부) ===================== */
+  /* ===================== 운행일지(가계부) v1.0.13 ===================== */
+  /* 요약 — 숫자 중심. 순수익은 크게, 나머지는 2×2 칸으로. */
   .log-hero {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 12px;
-    background: linear-gradient(135deg, rgba(52, 211, 153, 0.14), rgba(19, 26, 38, 0.94));
-    border: 1px solid rgba(52, 211, 153, 0.32);
-    border-radius: 16px;
-    padding: 14px;
-    margin-bottom: 12px;
+    background: linear-gradient(150deg, rgba(52, 211, 153, 0.13), rgba(19, 26, 38, 0.96) 55%);
+    border: 1px solid rgba(52, 211, 153, 0.30);
+    border-radius: 18px;
+    padding: 13px 14px 12px;
+    margin-bottom: 10px;
   }
-  .log-shift { font-size: 11.5px; color: var(--good); font-weight: 700; }
-  .log-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .log-big { font-size: 27px; font-weight: 800; color: var(--good); line-height: 1.15; }
-  .log-count {
-    text-align: center;
-    padding: 9px 14px;
-    border-radius: 14px;
-    background: rgba(52, 211, 153, 0.12);
-    border: 1px solid rgba(52, 211, 153, 0.4);
+  .log-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .log-shift { font-size: 11px; color: var(--good); font-weight: 800; letter-spacing: -0.1px; }
+  .log-label { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .log-big {
+    font-size: 30px; font-weight: 850; color: var(--good); line-height: 1.1;
+    letter-spacing: -0.8px; font-variant-numeric: tabular-nums; margin-top: 1px;
   }
-  .log-count-num { font-size: 20px; font-weight: 800; color: var(--good); line-height: 1.1; }
-  .log-kv { font-size: 12px; color: var(--text); margin-top: 6px; }
-  .log-kv.sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
-  .app-cmp-row {
-    display: grid;
-    grid-template-columns: 58px 36px 1fr 74px;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 0;
-    font-size: 12px;
+  .log-fareline { font-size: 11px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .log-vs {
+    text-align: right; font-size: 11px; font-weight: 800; line-height: 1.35;
+    padding: 6px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border); font-variant-numeric: tabular-nums; flex-shrink: 0;
   }
-  .app-cmp-name { font-weight: 700; }
-  .app-cmp-name.on { color: var(--text); }
-  .app-cmp-name.off { color: var(--muted); }
-  .app-cmp-count { font-size: 11px; color: var(--muted); }
-  .app-cmp-bar { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-  .app-cmp-fill { height: 100%; background: var(--good); border-radius: 999px; }
-  .app-cmp-net { text-align: right; font-weight: 700; color: var(--good); }
-  .app-cmp-net.zero { color: var(--muted); }
+  .log-vs.good { color: var(--good); border-color: rgba(52, 211, 153, 0.35); }
+  .log-vs.hot { color: var(--hot); border-color: rgba(251, 113, 133, 0.35); }
+  .log-vs.muted { color: var(--muted); }
+  .hero-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 10px; }
+  .hg { background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border); border-radius: 10px; padding: 6px 4px; text-align: center; min-width: 0; }
+  .hg-l { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hg-v { font-size: 14px; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; margin-top: 1px; white-space: nowrap; }
+  .hg-v.good { color: var(--good); }
+  .hg-v.hot { color: var(--hot); }
+  .hg-v.warn { color: var(--warn); }
+  .log-km { font-size: 10.5px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .log-km b { color: var(--text); font-weight: 700; }
 
+  /* AI 안내 배너 */
+  .ai-banner {
+    display: flex; gap: 9px; align-items: flex-start;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.13), rgba(26, 35, 51, 0.75));
+    border: 1px solid rgba(56, 189, 248, 0.30);
+    border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 9px 11px; margin-bottom: 10px;
+  }
+  .ai-banner-ico { font-size: 15px; line-height: 1.2; }
+  .ai-banner-t { font-size: 11.5px; font-weight: 800; color: var(--accent); }
+  .ai-banner-d { font-size: 10.5px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+
+  /* ---- 표 ---- */
+  .tbl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 11px 0 2px; margin-bottom: 10px; overflow: hidden; }
+  .tbl-title { display: flex; justify-content: space-between; align-items: baseline; padding: 0 12px 8px; }
+  .tbl-title span:first-child { font-size: 12.5px; font-weight: 800; }
+  .tbl-title .tbl-hint { font-size: 9.5px; color: var(--muted); }
+  .tbl-head, .trow, .tfoot {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) 40px 28px 30px 62px;
+    align-items: center;
+    column-gap: 3px;
+  }
+  .tbl-head { padding: 0 11px 5px; font-size: 8.5px; line-height: 1.2; color: var(--muted); font-weight: 700; letter-spacing: -0.2px; }
+  .tbl-head .h-num { text-align: right; }
+  .trow { padding: 9px 11px; border-top: 1px solid rgba(148, 163, 184, 0.11); cursor: pointer; }
+  .trow:nth-child(even) { background: rgba(255, 255, 255, 0.022); }
+  .trow.open { background: rgba(56, 189, 248, 0.10); }
+  .trow.excluded { opacity: 0.42; }
+  .c-no { display: flex; justify-content: center; }
+  .nbadge {
+    width: 17px; height: 17px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9.5px; font-weight: 850; color: var(--accent);
+    background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.26);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-route { min-width: 0; }
+  .r1 { display: flex; align-items: center; gap: 4px; }
+  .r1t { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r1 .bdg, .r2 .chip, .r2 .gchip, .r2 .t-assign, .r2 .t-wait { flex-shrink: 0; white-space: nowrap; }
+  .r1 .arrow { color: var(--muted); font-weight: 600; margin: 0 2px; }
+  .r2 { display: flex; align-items: center; gap: 2px 3px; margin-top: 3px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .chip {
+    font-size: 8.5px; font-weight: 850; padding: 0.5px 3px; border-radius: 4px;
+    border: 1px solid var(--border); color: var(--muted); line-height: 1.45; flex-shrink: 0;
+  }
+  .chip.kakao { color: var(--accent); border-color: rgba(56, 189, 248, 0.32); background: rgba(56, 189, 248, 0.10); }
+  .chip.tmap { color: #a78bfa; border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.10); }
+  .chip.colma { color: #fbbf24; border-color: rgba(251, 191, 36, 0.32); background: rgba(251, 191, 36, 0.10); }
+  .chip.logi { color: #34d399; border-color: rgba(52, 211, 153, 0.32); background: rgba(52, 211, 153, 0.10); }
+  .gchip { font-size: 8.5px; font-weight: 850; padding: 0.5px 2.5px; border-radius: 4px; line-height: 1.45; border: 1px solid; flex-shrink: 0; }
+  .g-normal { color: #34d399; border-color: rgba(52, 211, 153, 0.40); background: rgba(52, 211, 153, 0.10); }
+  .g-partner { color: #e2e8f0; border-color: rgba(226, 232, 240, 0.40); background: rgba(226, 232, 240, 0.09); }
+  .g-rec { color: #fb7185; border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.10); }
+  .g-vip { color: #f5c542; border-color: rgba(245, 197, 66, 0.50); background: rgba(245, 197, 66, 0.12); }
+  .g-low { color: #a78bfa; border-color: rgba(167, 139, 250, 0.40); background: rgba(167, 139, 250, 0.10); }
+  .g-home { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.40); background: rgba(125, 211, 252, 0.10); }
+  .g-corp { color: #93c5fd; border-color: rgba(147, 197, 253, 0.40); background: rgba(147, 197, 253, 0.10); }
+  .g-tmapcall { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.40); background: rgba(196, 181, 253, 0.10); }
+  .t-assign { font-size: 8.5px; color: var(--muted); }
+  .t-wait { font-size: 8.5px; color: var(--warn); font-weight: 700; }
+  .bdg { font-size: 8.5px; font-weight: 850; padding: 0.5px 4px; border-radius: 4px; flex-shrink: 0; }
+  .bdg-good { color: var(--good); background: rgba(52, 211, 153, 0.14); }
+  .bdg-wait { color: var(--warn); background: rgba(251, 191, 36, 0.14); }
+  .bdg-move { color: var(--hot); background: rgba(251, 113, 133, 0.14); }
+  .c-num { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .c-num b { font-size: 12px; font-weight: 800; letter-spacing: -0.2px; }
+  .c-num i { font-style: normal; font-size: 8.5px; color: var(--muted); margin-left: 0.5px; font-weight: 600; }
+  .c-num em { display: block; font-style: normal; font-size: 8px; color: var(--muted); margin-top: 2px; font-weight: 600; white-space: nowrap; letter-spacing: -0.2px; }
+  .c-amt { text-align: right; font-size: 12px; font-weight: 850; color: var(--good); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+  .tfoot {
+    padding: 9px 11px 10px; margin-top: 2px;
+    border-top: 1.5px solid rgba(148, 163, 184, 0.30);
+    background: rgba(56, 189, 248, 0.07);
+    font-size: 11px; font-weight: 850; font-variant-numeric: tabular-nums;
+  }
+  .tfoot .c-num b, .tfoot .c-amt { font-size: 11.5px; }
+  .tfoot .tf-l { font-size: 10px; color: var(--accent); font-weight: 850; letter-spacing: -0.2px; }
+  .coach {
+    padding: 0 11px 11px 32px;
+    background: rgba(56, 189, 248, 0.06);
+    font-size: 10.5px; line-height: 1.55; color: var(--text);
+  }
+  .coach-line { color: var(--text); }
+  .coach-line b { color: var(--warn); }
+  .coach-edit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
+  .coach-edit input, .coach-edit select {
+    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: inherit; font-size: 11px; padding: 6px 7px;
+  }
+  .coach-acts { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .tbl-empty { padding: 16px 12px 18px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.6; }
+
+  /* ---- AI 효율 분석 카드 ---- */
+  .ai-card {
+    background: linear-gradient(160deg, rgba(56, 189, 248, 0.10), rgba(19, 26, 38, 0.97) 60%);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 17px; padding: 13px 13px 12px; margin-bottom: 10px;
+  }
+  .ai-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ai-head-t { font-size: 13px; font-weight: 850; letter-spacing: -0.2px; }
+  .ai-head-s { font-size: 9.5px; color: var(--muted); }
+  .ai-lead {
+    font-size: 11.5px; line-height: 1.55; color: var(--text);
+    margin-top: 8px; padding: 8px 9px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border);
+  }
+  .ai-lead b { color: var(--good); }
+  .ai-sec { margin-top: 11px; padding-top: 10px; border-top: 1px dashed rgba(148, 163, 184, 0.20); }
+  .ai-sec-t { font-size: 10.5px; font-weight: 850; color: var(--accent); margin-bottom: 6px; letter-spacing: -0.1px; }
+  .hbar { display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px; align-items: center; gap: 5px; font-size: 10px; margin-bottom: 4px; }
+  .hbar-l { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hbar-track { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, rgba(52, 211, 153, 0.85), rgba(34, 211, 238, 0.9)); }
+  .hbar-fill.worst { background: linear-gradient(90deg, rgba(251, 113, 133, 0.85), rgba(251, 191, 36, 0.8)); }
+  .hbar-v { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+  .hbar-v small { font-size: 8.5px; color: var(--muted); font-weight: 700; }
+  .dongrow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
+  .dq { font-size: 10px; padding: 3px 7px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+  .dq.good { color: var(--good); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.09); }
+  .dq.bad { color: var(--hot); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.09); }
+  .ai-note { font-size: 9.5px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+  .ai-strat { display: flex; gap: 6px; margin-bottom: 5px; font-size: 10.5px; line-height: 1.5; }
+  .ai-strat .n { color: var(--accent); font-weight: 850; flex-shrink: 0; }
+  .ai-strat b { color: var(--warn); }
+
+  /* ---- 달력 ---- */
   .cal-head {
     display: grid;
     grid-template-columns: 38px 1fr 38px;
@@ -832,35 +953,29 @@
     cursor: pointer;
   }
   .cal-cell.empty { background: transparent; border: 0; cursor: default; }
-  .cal-cell.has { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.28); }
+  .cal-cell.has { background: rgba(56, 189, 248, 0.10); border-color: rgba(56, 189, 248, 0.28); }
   .cal-cell.today { box-shadow: 0 0 0 1px var(--accent) inset; }
   .cal-cell.sel { border-color: var(--accent); background: rgba(56, 189, 248, 0.22); }
   .cal-day { font-size: 11px; font-weight: 700; }
   .cal-sub { font-size: 8px; color: var(--good); margin-top: 1px; white-space: nowrap; }
 
-  .log-item {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 11px;
-    margin-bottom: 7px;
+  .app-cmp-row {
+    display: grid;
+    grid-template-columns: 58px 36px 1fr 74px;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
     font-size: 12px;
   }
-  .log-item-top { display: flex; align-items: center; gap: 6px; }
-  .log-app {
-    font-size: 10px;
-    font-weight: 800;
-    color: var(--accent);
-    background: rgba(56, 189, 248, 0.12);
-    border-radius: 6px;
-    padding: 1px 6px;
-  }
-  .log-time { font-size: 10px; color: var(--muted); flex: 1; }
-  .log-net { font-size: 13px; font-weight: 800; color: var(--good); white-space: nowrap; }
-  .log-net.off { color: var(--muted); }
-  .log-route { font-size: 12px; margin-top: 3px; line-height: 1.35; }
-  .log-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  .log-actions { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .app-cmp-name { font-weight: 700; }
+  .app-cmp-name.on { color: var(--text); }
+  .app-cmp-name.off { color: var(--muted); }
+  .app-cmp-count { font-size: 11px; color: var(--muted); }
+  .app-cmp-bar { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .app-cmp-fill { height: 100%; background: var(--good); border-radius: 999px; }
+  .app-cmp-net { text-align: right; font-weight: 700; color: var(--good); font-variant-numeric: tabular-nums; }
+  .app-cmp-net.zero { color: var(--muted); }
+
   .mini-btn {
     border: 1px solid var(--border);
     background: var(--surface);
@@ -873,12 +988,6 @@
     font-family: inherit;
   }
   .mini-btn.hot { color: var(--hot); border-color: rgba(251, 113, 133, 0.45); }
-  .log-group {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--accent);
-    margin: 10px 0 4px;
-  }
   .log-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
   .log-form input, .log-form select {
     width: 100%;
@@ -892,7 +1001,10 @@
   }
   .log-form input::placeholder { color: var(--muted); }
   .log-form .wide { grid-column: 1 / -1; }
+  .log-form .third { grid-column: span 1; }
+  .form-sub { grid-column: 1 / -1; font-size: 10px; color: var(--muted); margin-top: 2px; }
   .log-empty { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
 
   /* 앱(WebView) 안 — 네이티브 헤더·탭과 겹치는 웹 헤더·탭을 접고 지도를 맨 위에 붙인다. */
   html.app-mode .wrap { padding-top: 8px; }
@@ -1134,28 +1246,61 @@
   <!-- TAB 3: 운행일지(콜레이더 가계부) -->
   <section id="tab-log" class="panel">
     <div class="log-hero">
+      <div class="log-hero-top">
+        <div style="min-width:0;">
+          <div class="log-shift" id="logShift">근무일 계산 중</div>
+          <div class="log-label">진짜 순수익 (수수료·보험·교통비 빼고)</div>
+          <div class="log-big" id="logNet">0원</div>
+          <div class="log-fareline" id="logFare">총 요금 0원</div>
+        </div>
+        <div class="log-vs muted" id="logVs">어제 비교</div>
+      </div>
+      <div class="hero-grid">
+        <div class="hg"><div class="hg-l">콜</div><div class="hg-v" id="logCount">0건</div></div>
+        <div class="hg"><div class="hg-l">근무</div><div class="hg-v" id="logWork">0분</div></div>
+        <div class="hg"><div class="hg-l">시간당</div><div class="hg-v good" id="logPerHour">0원</div></div>
+        <div class="hg"><div class="hg-l">총 대기</div><div class="hg-v warn" id="logWait">0분</div></div>
+      </div>
+      <div class="log-km" id="logKm">운행 0km · 배정후이동 0km · 자리이동 0km</div>
+      <div class="log-km" id="logFees" style="margin-top:4px;">수수료 0원 · 보험 0원 · 교통비 0원 · 팁·경유 +0원</div>
+    </div>
+
+    <div class="ai-banner">
+      <div class="ai-banner-ico">🤖</div>
       <div>
-        <div class="log-shift" id="logShift">근무일 계산 중</div>
-        <div class="log-label">진짜 순수익 (수수료·보험·교통비 빼고)</div>
-        <div class="log-big" id="logNet">0원</div>
-        <div class="log-kv sub" id="logAvg">콜 0건</div>
-      </div>
-      <div class="log-count">
-        <div class="log-count-num" id="logCount">0건</div>
-        <div class="log-label">총 콜수</div>
+        <div class="ai-banner-t">AI 자동 운행 분석</div>
+        <div class="ai-banner-d">콜마다 배정·운행·대기 시간과 이동 거리를 자동으로 분석해 효율 배지를 달고, 행을 누르면 1줄 코칭이 열립니다. 맨 아래에는 하루 총평과 내일 추천 동선이 자동으로 정리됩니다.</div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:12px;">
-      <div class="card-title"><span>오늘 정산</span><span class="mono" style="font-size:11px;">낮 12시 → 다음날 11:59</span></div>
-      <div class="log-kv" id="logFare">총 요금 0원</div>
-      <div class="log-kv sub" id="logFees">수수료 0원 · 보험료 0원</div>
-      <div class="log-kv sub" id="logTransit">교통비 0원 · 팁·경유 +0원</div>
-      <div class="log-kv sub" style="margin-top:8px;">안드로이드 앱은 기사 앱 배정 완료 화면을 읽어 자동으로 쌓고, 아이폰은 여기서 직접 넣거나 고치면 됩니다.</div>
+    <div class="tbl-card">
+      <div class="tbl-title">
+        <span>운행 표 <span style="font-size:9.5px;font-weight:700;color:var(--muted)">· 시각은 배정시각</span></span>
+        <span class="tbl-hint" id="logTableHint">행을 누르면 1줄 코칭</span>
+      </div>
+      <div class="tbl-head">
+        <div>#</div>
+        <div>출발 → 도착</div>
+        <div class="h-num">배정후이동</div>
+        <div class="h-num">운행</div>
+        <div class="h-num">총소요</div>
+        <div class="h-num">금액</div>
+      </div>
+      <div id="logTable"></div>
+      <div class="tbl-empty" id="logEmpty">아직 기록이 없습니다. 아래에 직접 넣거나 '예시 8건'으로 표 모양을 먼저 확인해 보세요.</div>
+    </div>
+
+    <div class="ai-card" id="aiCard">
+      <div class="ai-head">
+        <div class="ai-head-t">📊 AI 효율 분석</div>
+        <div class="ai-head-s" id="aiBasis">자동 계산</div>
+      </div>
+      <div class="ai-lead" id="aiLead">운행이 쌓이면 하루 총평이 여기에 자동으로 정리됩니다.</div>
+      <div id="aiBody"></div>
     </div>
 
     <div class="card" style="margin-bottom:12px;">
-      <div class="card-title"><span>앱별 수익 비교 (이번 근무일)</span></div>
+      <div class="card-title"><span>앱별 수익 비교</span><span class="mono" style="font-size:10px;" id="logAppCmpDay">이번 근무일</span></div>
       <div id="logAppCmp"></div>
     </div>
 
@@ -1169,18 +1314,15 @@
         <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
       </div>
       <div class="cal-grid" id="logCal" style="margin-top:4px;"></div>
-      <div class="setting-desc" style="margin-top:8px;">칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그날 운행만 아래에 보입니다.</div>
+      <div class="setting-desc" style="margin-top:8px;">칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그 근무일 표로 바뀝니다.</div>
       <div class="setting-row" style="border-bottom:0;padding-bottom:0;">
-        <div class="setting-label" id="logFilterLabel" style="font-size:12px;color:var(--accent)">전체 기간</div>
-        <button class="mini-btn" onclick="logClearFilter()">전체 보기</button>
+        <div class="setting-label" id="logFilterLabel" style="font-size:11.5px;color:var(--accent)">오늘</div>
+        <button class="mini-btn" onclick="logToday()">오늘로</button>
       </div>
     </div>
 
     <div class="card" style="margin-bottom:12px;">
-      <div class="card-title"><span>운행 목록</span><span style="font-size:11px;color:var(--muted)">누르면 수정</span></div>
-      <div id="logList"></div>
-      <div class="log-empty" id="logEmpty">아직 기록이 없습니다. 아래에 직접 넣거나 '예시 4건'을 눌러 달력이 어떻게 보이는지 확인해 보세요.</div>
-
+      <div class="card-title"><span>운행 직접 입력</span><span style="font-size:10px;color:var(--muted)">배정·운행·완료 시각은 비워도 됩니다</span></div>
       <div class="log-form">
         <input id="fOrigin" class="wide" placeholder="출발지 (예: 역삼동)">
         <input id="fDest" class="wide" placeholder="도착지 (예: 판교)">
@@ -1190,15 +1332,31 @@
           <option value="colma">콜마너</option>
           <option value="logi">로지</option>
         </select>
+        <select id="fGrade">
+          <option value="normal">등급 · 일반</option>
+          <option value="partner">등급 · 제휴</option>
+          <option value="rec">등급 · 추천가</option>
+          <option value="vip">등급 · 프리미엄</option>
+          <option value="low">등급 · 저단가</option>
+          <option value="home">등급 · 귀가지원</option>
+          <option value="corp">등급 · 법인</option>
+          <option value="tmapcall">등급 · 티맵콜</option>
+        </select>
         <select id="fPay">
           <option value="P">P (카드·선결제)</option>
           <option value="현금">현금</option>
         </select>
         <input id="fFare" type="number" inputmode="numeric" placeholder="요금 (원)">
         <input id="fTip" type="number" inputmode="numeric" placeholder="팁 (원, 선택)">
-        <input id="fTransit" type="number" inputmode="numeric" class="wide" placeholder="교통비 (셔틀·택시·버스, 선택)">
+        <input id="fTransit" type="number" inputmode="numeric" placeholder="교통비 (선택)">
+        <div class="form-sub">시간·거리 (선택) — 앱이 자동으로 넣는 값과 같은 칸</div>
+        <input id="fAssign" type="time" aria-label="배정시각">
+        <input id="fStart" type="time" aria-label="운행 시작">
+        <input id="fDone" type="time" aria-label="운행 완료">
+        <input id="fPickupM" type="number" inputmode="numeric" placeholder="배정후이동 (m)">
+        <input id="fRideKm" type="number" inputmode="decimal" step="0.1" placeholder="운행 (km)">
         <button class="btn btn-primary wide" onclick="logAddManual()">+ 운행 직접 입력</button>
-        <button class="btn btn-ghost" onclick="logSeed()">예시 4건</button>
+        <button class="btn btn-ghost" onclick="logSeed()">예시 8건</button>
         <button class="btn btn-ghost" onclick="logClearAll()">전부 지우기</button>
       </div>
     </div>
@@ -1215,7 +1373,7 @@
                onchange="logSaveInsurance()">
       </div>
       <div class="setting-desc" style="margin-top:8px;">기본 수수료 · 카카오T P 0% · 현금 20% · 티맵 P 0% · 로지·콜마너 20%</div>
-      <div class="setting-desc">운행일지는 이 브라우저(아이폰) 안에만 저장되고 서버로 보내지 않습니다.</div>
+      <div class="setting-desc">운행일지는 이 브라우저(아이폰) 안에만 저장되고 서버로 보내지 않습니다. 안드로이드 앱은 기사 앱 화면을 읽어 배정·운행 시작·완료까지 자동으로 남깁니다.</div>
     </div>
   </section>
 </div>
@@ -2812,25 +2970,50 @@ function fitCallMarkers() {
   kmap.setBounds(b, 34, 34, 34, 34);
 }
 
-/* ===================== 운행일지(가계부) — 아이폰 localStorage ===================== */
+/* ===================== 운행일지 — 3단계 추적 · 표 · AI 자동 분석 ===================== */
+/*
+ * 한 콜은 세 시각으로 남는다.
+ *   ts(배정=잡은 시각) → started(운행 시작) → completed(운행 완료)
+ * 안드로이드 앱이 기사 앱 화면을 읽어 자동으로 넣고, 아이폰은 여기서 직접 넣거나 고친다.
+ * 값이 없는 옛 기록도 그대로 읽도록 모든 새 칸은 '있을 때만' 쓴다.
+ */
 const LOG_KEY = 'aicall_rides';
 const LOG_INS_KEY = 'aicall_log_insurance';
-let logMonth = null;
-let logFilterDate = null;
+let logMonth = null;      // 달력에 보이는 달 (yyyy-MM)
+let viewShift = null;     // 지금 보고 있는 근무일 (yyyy-MM-dd)
+let openRideId = null;    // 코칭이 열린 행
+let clearArmed = false;
+let deleteArmedId = null;
+let dongStats = null;     // 서버 주변 콜 밀집도(/api/dong-stats) — 표본 0이면 그대로 표시
+let dongStatsAt = 0;
 
 function pad2(n) { return String(n).padStart(2, '0'); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
 
-/* 자정이 아니라 낮 12시에서 다음날 11:59 까지가 하루 */
+/* 근무일은 자정이 아니라 낮 12시에서 다음날 11:59 까지 */
 function shiftKey(ms) {
   const d = new Date(ms);
   if (d.getHours() < 12) d.setDate(d.getDate() - 1);
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function shiftStartMs(key) {
+  const p = key.split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2], 12, 0, 0).getTime();
 }
 function shiftLabel(key) {
   const p = key.split('-').map(Number);
   const start = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
   const end = new Date(start.getTime() + 24 * 3600 * 1000 - 60 * 1000);
   return pad2(p[1]) + '/' + pad2(p[2]) + ' 12:00 ~ ' + pad2(end.getMonth() + 1) + '/' + pad2(end.getDate()) + ' 11:59';
+}
+function dayLabel(key) {
+  const p = key.split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1, p[2]);
+  return p[1] + '/' + p[2] + ' (' + '일월화수목금토'[d.getDay()] + ')';
 }
 function monthOf(key) { return key.slice(0, 7); }
 function monthLabel(mk) { const p = mk.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
@@ -2840,6 +3023,21 @@ function addMonthKey(mk, delta) {
   const p = mk.split('-').map(Number);
   const d = new Date(p[0], p[1] - 1 + delta, 1);
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+}
+function addDayKey(key, delta) {
+  const p = key.split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1, p[2] + delta);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+/** 근무일 안의 `HH:MM` → ms. 12시 이전 시각은 다음 날(새벽)로 본다. */
+function atShiftTime(key, hhmm) {
+  if (!hhmm) return null;
+  const p = key.split('-').map(Number);
+  const hm = String(hhmm).split(':');
+  const h = Number(hm[0]), m = Number(hm[1] || 0);
+  if (isNaN(h)) return null;
+  const day = h < 12 ? p[2] + 1 : p[2];
+  return new Date(p[0], p[1] - 1, day, h, m, 0).getTime();
 }
 
 function logLoad() {
@@ -2870,10 +3068,81 @@ function shortWon(n) {
   if (a >= 10000) return Math.round(n / 10000) + '만';
   return Math.round(n / 1000) + '천';
 }
-function logTotals(list) {
-  const t = { count: 0, fare: 0, commission: 0, insurance: 0, tip: 0, stopover: 0, transit: 0, net: 0, excluded: 0 };
-  for (const r of list) {
-    if (r.excluded) { t.excluded++; continue; }
+function timeOf(ms) { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function fmtKm(v) { return (Math.round((v || 0) * 10) / 10) + 'km'; }
+function fmtM(v) { return v >= 1000 ? (Math.round(v / 100) / 10) + 'km' : Math.round(v) + 'm'; }
+function avg(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0; }
+function median(list) {
+  if (!list.length) return 0;
+  const s = list.slice().sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function hm(minutes) {
+  const m = Math.max(0, Math.round(minutes || 0));
+  if (m < 60) return m + '분';
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? h + '시간 ' + r + '분' : h + '시간';
+}
+/** 받침 유무에 따라 '로 / 으로' — '성수동로' 같은 어색한 조사를 막는다. */
+function josaRo(name) {
+  const s = String(name || '');
+  if (!s) return '로';
+  const c = s.charCodeAt(s.length - 1) - 0xAC00;
+  if (c < 0 || c > 11171) return '로';
+  return (c % 28) === 0 ? '로' : '으로';
+}
+
+/* ---- 콜 한 건의 세 시각 ---- */
+function rideGap(a, b) {
+  if (!a || !b || b < a) return null;
+  return Math.round((b - a) / 60000);
+}
+function moveMinOf(r) { return rideGap(r.ts, r.started); }      // 배정후이동
+function runMinOf(r) { return rideGap(r.started, r.completed); } // 운행
+function totalMinOf(r) { return rideGap(r.ts, r.completed); }    // 총소요
+function rideEnd(r) { return r.completed || r.started || r.ts; }
+
+function appLabel(id) {
+  const a = APPS.find(x => x.id === id);
+  return a ? a.label : id;
+}
+const GRADE_INFO = {
+  normal: ['일반', 'g-normal'], partner: ['제휴', 'g-partner'], rec: ['추천', 'g-rec'],
+  vip: ['프리미엄', 'g-vip'], low: ['저단가', 'g-low'], home: ['귀가지원', 'g-home'],
+  corp: ['법인', 'g-corp'], tmapcall: ['티맵콜', 'g-tmapcall']
+};
+function gradeId(r) { const g = (r.grade || '').trim(); return GRADE_INFO[g] ? g : 'normal'; }
+function gradeName(r) { return (GRADE_INFO[gradeId(r)] || GRADE_INFO.normal)[0]; }
+function gradeChip(r) {
+  const g = GRADE_INFO[gradeId(r)] || GRADE_INFO.normal;
+  return '<span class="gchip ' + g[1] + '">' + g[0] + '</span>';
+}
+
+/* ---- 하루 묶음 · 집계 ---- */
+function dayRides(all, key) {
+  return all.filter(r => shiftKey(r.ts) === key).sort((a, b) => a.ts - b.ts);
+}
+/** 콜마다의 대기(분). 저장된 값이 없으면 직전 콜이 끝난 때부터 재서 메운다. */
+function waitsOf(rides) {
+  return rides.map((r, i) => {
+    if (r.wait != null) return r.wait;
+    if (i === 0) return null;
+    const g = rideGap(rideEnd(rides[i - 1]), r.ts);
+    return (g != null && g >= 0 && g <= 600) ? g : null;
+  });
+}
+function dayStats(rides) {
+  const t = {
+    count: 0, fare: 0, commission: 0, insurance: 0, tip: 0, stopover: 0, transit: 0, net: 0,
+    excluded: 0, workMin: 0, waitMin: 0, moveMin: 0, runMin: 0, totalMin: 0,
+    rideKm: 0, pickupKm: 0, idleKm: 0, perHour: 0
+  };
+  const w = waitsOf(rides);
+  const inc = [];
+  rides.forEach((r, i) => {
+    if (r.excluded) { t.excluded++; return; }
+    inc.push(r);
     t.count++;
     t.fare += r.fare || 0;
     t.commission += rideCommission(r);
@@ -2882,53 +3151,490 @@ function logTotals(list) {
     t.stopover += r.stopover || 0;
     t.transit += r.transit || 0;
     t.net += rideNet(r);
+    t.moveMin += moveMinOf(r) || 0;
+    t.runMin += runMinOf(r) || 0;
+    t.totalMin += totalMinOf(r) || 0;
+    t.rideKm += r.ride_km || 0;
+    t.pickupKm += (r.pickup_m || 0) / 1000;
+    t.idleKm += r.idle_km || 0;
+    if (w[i] != null) t.waitMin += w[i];
+  });
+  if (inc.length) {
+    const first = inc[0];
+    const last = inc[inc.length - 1];
+    let end = rideEnd(last);
+    if (!last.completed && shiftKey(last.ts) === shiftKey(Date.now())) end = Math.max(end, Date.now());
+    end = Math.min(end, first.ts + 24 * 3600 * 1000);
+    t.workMin = Math.max(0, Math.round((end - first.ts) / 60000));
   }
+  t.perHour = t.workMin > 0 ? Math.round(t.net * 60 / t.workMin) : 0;
   return t;
 }
-function appLabel(id) {
-  const a = APPS.find(x => x.id === id);
-  return a ? a.label : id;
+/** 직전 근무일(기록이 있는) 키. */
+function previousShiftKey(all, key) {
+  const keys = Array.from(new Set(all.map(r => shiftKey(r.ts)))).sort();
+  let prev = null;
+  keys.forEach(k => { if (k < key) prev = k; });
+  return prev;
 }
-function timeOf(ms) {
-  const d = new Date(ms);
-  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+function latestShiftKey(all) {
+  const keys = Array.from(new Set(all.map(r => shiftKey(r.ts)))).sort();
+  return keys.length ? keys[keys.length - 1] : null;
+}
+function dongOf(text) {
+  const m = String(text || '').match(/([가-힣]{2,6}(?:동|가|읍|면))/);
+  return m ? m[1] : '';
 }
 
+/* ============================ AI 분석 ============================ */
+/**
+ * 하루치 운행을 계산해 (1) 콜마다 배지·1줄 코칭, (2) 시간대·동네·앱등급 요약,
+ * (3) 다음 근무 전략을 만든다. 바깥 API 없이 일지 데이터만으로 계산한다.
+ */
+function analyzeDay(rides, all) {
+  const out = { rows: [], bands: [], dongs: [], grades: [], strategy: [], sample: 0, warn: '' };
+  const inc = rides.filter(r => !r.excluded);
+  out.sample = inc.length;
+  if (!inc.length) return out;
+
+  const w = waitsOf(rides);
+  const waitOfRide = new Map();
+  rides.forEach((r, i) => waitOfRide.set(r.id, w[i]));
+
+  const perMinOf = (r) => {
+    const tm = totalMinOf(r);
+    const use = (tm && tm > 0) ? tm : runMinOf(r);
+    return (use && use > 0) ? rideNet(r) / use : null;
+  };
+  const pms = inc.map(perMinOf).filter(x => x != null && x > 0);
+  const medPerMin = median(pms);
+
+  // 1) 시간대 (2시간 밴드)
+  const bands = [];
+  for (let h = 0; h < 24; h += 2) bands.push({ h, label: pad2(h) + '~' + pad2(h + 2) + '시', count: 0, net: 0, wait: 0, min: 0, perHour: 0, firstTs: 0, lastEnd: 0 });
+  inc.forEach((r, i) => {
+    const b = bands[Math.floor(new Date(r.ts).getHours() / 2)];
+    b.count++;
+    b.net += rideNet(r);
+    b.wait += waitOfRide.get(r.id) || 0;
+    if (!b.firstTs) b.firstTs = r.ts;
+    b.lastEnd = Math.max(b.lastEnd, rideEnd(r));
+  });
+  bands.forEach(b => {
+    if (!b.count) return;
+    b.min = Math.max(5, Math.round((b.lastEnd - b.firstTs) / 60000));
+    b.perHour = Math.round(b.net * 60 / b.min);
+  });
+  out.bands = bands.filter(b => b.count);
+
+  // 2) 동네 — 직전 콜 도착 동네에서 다음 콜을 잡기까지의 대기
+  const dmap = {};
+  inc.forEach((r, i) => {
+    if (i === 0) return;
+    const wv = waitOfRide.get(r.id);
+    if (wv == null) return;
+    const prev = inc[i - 1];
+    const dong = dongOf(prev.destination) || dongOf(prev.origin);
+    if (!dong) return;
+    const e = dmap[dong] || (dmap[dong] = { dong, count: 0, waits: [], net: 0, hours: [] });
+    e.count++;
+    e.waits.push(wv);
+    e.net += rideNet(r);
+    e.hours.push(new Date(r.ts).getHours());
+  });
+  out.dongs = Object.values(dmap).map(e => ({
+    dong: e.dong, count: e.count,
+    avgWait: Math.round(avg(e.waits)),
+    maxWait: Math.max.apply(null, e.waits),
+    avgNet: Math.round(e.net / e.count),
+    hours: e.hours
+  })).sort((a, b) => a.avgWait - b.avgWait);
+
+  // 3) 앱 · 등급별 진짜 효율
+  const gmap = {};
+  inc.forEach(r => {
+    const gid = gradeId(r);
+    const k = r.app + '|' + gid;
+    const e = gmap[k] || (gmap[k] = { app: r.app, grade: gid, count: 0, net: 0, min: 0, move: 0, total: 0, pickup: 0, wait: 0 });
+    e.count++;
+    e.net += rideNet(r);
+    const tm = (totalMinOf(r) || runMinOf(r) || 0);
+    e.min += tm;
+    e.total += tm;
+    e.move += moveMinOf(r) || 0;
+    e.pickup += (r.pickup_m || 0) / 1000;
+    e.wait += waitOfRide.get(r.id) || 0;
+  });
+  out.grades = Object.values(gmap).map(e => Object.assign({}, e, {
+    avgNet: Math.round(e.net / e.count),
+    perMin: e.min > 0 ? e.net / e.min : null,
+    moveRatio: e.total > 0 ? e.move / e.total : null,
+    avgWait: Math.round(e.wait / e.count)
+  })).sort((a, b) => (b.perMin || 0) - (a.perMin || 0) || b.count - a.count);
+
+  // 4) 콜마다 배지 · 1줄 코칭
+  out.rows = rides.map((r, i) => {
+    if (r.excluded) return { badge: null, coach: '순수익에서 뺀 콜입니다. 되살리려면 행을 눌러 <b>되살리기</b>를 누르세요.' };
+    const wv = waitOfRide.get(r.id);
+    const mv = moveMinOf(r) || 0;
+    const pickup = r.pickup_m || 0;
+    const idle = r.idle_km || 0;
+    const pm = perMinOf(r);
+    const alt = altDongFor(r, out.dongs);
+    const longWait = wv != null && wv >= 20;
+    const bigIdle = idle >= 2.5;
+    const longMove = mv >= 10 || pickup >= 1000;
+    let badge = null, coach = '';
+
+    if (longWait || bigIdle) {
+      badge = { kind: 'wait', label: '⏱ 대기김' };
+      const bits = [];
+      if (longWait) bits.push('대기 ' + wv + '분');
+      if (idle >= 0.3) bits.push('자리이동 ' + idle.toFixed(1) + 'km');
+      coach = '<b>' + bits.join(' · ') + '</b> — ';
+      if (alt && alt.avgWait < Math.max(6, (wv != null ? wv : 30) - 5)) {
+        coach += '같은 시각 <b>' + esc(alt.dong) + '</b> 권역이 평균 대기 ' + alt.avgWait + '분으로 회전이 빨랐습니다. 다음엔 완료 후 그쪽' + josaRo(alt.dong) + ' 붙으세요.';
+      } else if (idle >= 1.0) {
+        coach += '공차로 ' + idle.toFixed(1) + 'km 움직인 값이 대기보다 컸습니다. 첫 콜은 이동 없이 현위치에서 기다리는 편이 유리합니다.';
+      } else {
+        coach += '그 자리에서 기다린 편이 나았습니다(내 일지 표본 기준).';
+      }
+    } else if (longMove) {
+      badge = { kind: 'move', label: '🚗 이동김' };
+      const drop = (pm != null && medPerMin > 0) ? Math.round((1 - pm / medPerMin) * 100) : null;
+      coach = '<b>배정후이동 ' + mv + '분' + (pickup ? ' · ' + fmtM(pickup) : '') + '</b> 소모 — ' +
+        (drop != null && drop > 0 ? '하루 평균보다 분당 수익이 <b>' + drop + '%</b> 낮았습니다. ' : '') +
+        '근거리 콜 대비 손해라, 이동 10분 넘는 콜은 요금이 충분한지 보고 잡는 게 좋습니다.';
+    } else if (pm != null && medPerMin > 0 && pm >= medPerMin * 1.15 && (wv == null || wv <= 10)) {
+      badge = { kind: 'good', label: '👍 알짜' };
+      coach = '<b>' + Math.round(pm) + '원/분</b> — 하루 평균 ' + Math.round(medPerMin) + '원/분보다 ' +
+        Math.round((pm / medPerMin - 1) * 100) + '% 높은 알짜 콜(' + gradeName(r) + ' · ' + appLabel(r.app) + '). 이 시간대·자리를 기억해 두세요.';
+    } else {
+      coach = '무난하게 지나간 콜입니다' + (pm != null ? ' (분당 ' + Math.round(pm) + '원)' : '') + '.';
+    }
+    return { badge, coach };
+  });
+
+  // 5) 다음 근무 전략
+  const st = dayStats(rides);
+  const activeBands = out.bands.slice().sort((a, b) => b.perHour - a.perHour);
+  const best = activeBands[0] || null;
+  const worst = activeBands.length > 1 ? activeBands[activeBands.length - 1] : null;
+  const longWaitRides = inc.filter(r => (waitOfRide.get(r.id) || 0) >= 20);
+  const longWaitMin = longWaitRides.reduce((a, r) => a + (waitOfRide.get(r.id) || 0), 0);
+  const goodDong = out.dongs[0] || null;
+  const badDong = out.dongs.length > 1 ? out.dongs[out.dongs.length - 1] : null;
+  const bestGrade = out.grades.find(g => g.count >= 1 && g.perMin != null) || null;
+  const worstGrade = out.grades.length > 1 ? out.grades[out.grades.length - 1] : null;
+
+  if (out.sample < 5) {
+    out.warn = '표본 ' + out.sample + '건 누적 중 — 5건이 넘으면 시간대·동네 정밀 분석이 열립니다.';
+    if (best) out.strategy.push('지금까지는 <b>' + best.label + '</b>가 시간당 ' + won(best.perHour) + '로 가장 좋았습니다.');
+    if (goodDong) out.strategy.push('완료 후 <b>' + esc(goodDong.dong) + '</b>에서 잡은 콜의 평균 대기가 ' + goodDong.avgWait + '분이었습니다.');
+    out.strategy.push('이틀만 더 쌓이면 "어디로 가야 빨리 잡는지"를 동네별로 짚어 드립니다.');
+    return out;
+  }
+
+  if (best) {
+    let line = '<b>' + best.label + '</b> 시간당 ' + won(best.perHour) + '(' + best.count + '건)';
+    if (worst) line += ' vs <b>' + worst.label + '</b> ' + won(worst.perHour) + ' — ' + best.label + '에 승부를 거세요.';
+    out.strategy.push(line);
+  }
+  if (goodDong && badDong) {
+    out.strategy.push('완료 후 <b>' + esc(goodDong.dong) + '</b>(대기 ' + goodDong.avgWait + '분) vs <b>' + esc(badDong.dong) + '</b>(' + badDong.avgWait + '분) — ' +
+      esc(badDong.dong) + '에서 길게 서지 말고 ' + esc(goodDong.dong) + josaRo(goodDong.dong) + ' 자리를 옮기세요.');
+  } else if (goodDong) {
+    out.strategy.push('완료 후 <b>' + esc(goodDong.dong) + '</b>에서 다음 콜이 평균 ' + goodDong.avgWait + '분 만에 잡혔습니다.');
+  }
+  if (bestGrade) {
+    let line = '<b>' + appLabel(bestGrade.app) + ' ' + (GRADE_INFO[bestGrade.grade] || GRADE_INFO.normal)[0] + '</b> 분당 ' +
+      Math.round(bestGrade.perMin) + '원(' + bestGrade.count + '건, 배정후이동 ' + Math.round((bestGrade.moveRatio || 0) * 100) + '%)';
+    if (worstGrade) line += ' · <b>' + appLabel(worstGrade.app) + ' ' + (GRADE_INFO[worstGrade.grade] || GRADE_INFO.normal)[0] + '</b> 분당 ' + Math.round(worstGrade.perMin || 0) + '원';
+    line += ' — 단가가 낮은 등급은 이동이 긴 콜을 피하세요.';
+    out.strategy.push(line);
+  }
+  if (longWaitRides.length) {
+    const pct = st.workMin > 0 ? Math.round(longWaitMin / st.workMin * 100) : 0;
+    out.strategy.push('20분 이상 대기 <b>' + longWaitRides.length + '건 · ' + longWaitMin + '분</b>(' + '근무의 ' + pct + '%) — 첫 콜 전 공차 이동을 줄이고 ' +
+      (goodDong ? esc(goodDong.dong) + ' 쪽에서 시작하세요.' : '대기 짧은 자리로 먼저 붙으세요.'));
+  }
+  if (st.idleKm >= 3) {
+    out.strategy.push('자리이동 합계 <b>' + fmtKm(st.idleKm) + '</b> — 공차 이동을 1km 줄일 때마다 시간당 수익이 조금씩 올라갑니다.');
+  }
+  return out;
+}
+
+/** 대기 길었던 콜에 "그때 어디로 갔어야 했나" — 서버 주변 콜 표본 → 내 일지 순으로 고른다. */
+function altDongFor(ride, dongs) {
+  const hour = new Date(ride.ts).getHours();
+  const s = pickServerDong(hour);
+  if (s) return { dong: s.dong, avgWait: null, count: s.count, source: 'server' };
+  const cand = (dongs || []).filter(d => d.count >= 1 && d.dong !== dongOf(ride.destination));
+  if (!cand.length) return null;
+  return { dong: cand[0].dong, avgWait: cand[0].avgWait, count: cand[0].count, source: 'log' };
+}
+/** 서버가 모은 같은 시간대 콜 밀집 동네 — 표본이 없으면 null. */
+function pickServerDong(hour) {
+  if (!dongStats || !dongStats.dongs || !dongStats.sample) return null;
+  const hh = String(hour);
+  const rows = dongStats.dongs
+    .map(d => ({ dong: d.dong, count: (d.hours && d.hours[hh]) || 0 }))
+    .filter(d => d.count >= 2)
+    .sort((a, b) => b.count - a.count);
+  return rows.length ? rows[0] : null;
+}
+function fetchDongStats() {
+  if (Date.now() - dongStatsAt < 5 * 60 * 1000) return;
+  dongStatsAt = Date.now();
+  fetch('/api/dong-stats').then(r => r.json()).then(j => {
+    dongStats = j && j.ok ? j : null;
+    // 표본이 새로 들어왔으면 AI 분석만 다시 그린다(입력 중인 칸은 건드리지 않는다).
+    if (!openRideId) renderLog();
+  }).catch(() => { });
+}
+
+/* ============================ 화면 ============================ */
 function renderLog() {
-  const all = logLoad().sort((a, b) => b.ts - a.ts);
-  const todayKey = shiftKey(Date.now());
-  if (!logMonth) logMonth = monthOf(todayKey);
-  const todays = all.filter(r => shiftKey(r.ts) === todayKey);
-  const t = logTotals(todays);
+  const all = logLoad();
+  const today = shiftKey(Date.now());
+  const hasToday = all.some(r => shiftKey(r.ts) === today);
+  if (!viewShift) viewShift = hasToday ? today : (latestShiftKey(all) || today);
+  if (!logMonth) logMonth = monthOf(today);
+  const rides = dayRides(all, viewShift);
+  const stats = dayStats(rides);
+  const an = analyzeDay(rides, all);
 
-  document.getElementById('logShift').textContent = shiftLabel(todayKey) + ' 기준 오늘';
-  document.getElementById('logNet').textContent = won(t.net);
-  document.getElementById('logCount').textContent = t.count + '건';
-  document.getElementById('logAvg').textContent = t.count
-    ? ('콜 ' + t.count + '건 · 평균 ' + won(Math.round(t.net / t.count)))
-    : '콜 0건';
-  document.getElementById('logFare').textContent = '총 요금 ' + won(t.fare);
-  document.getElementById('logFees').textContent = '수수료 ' + won(t.commission) + ' · 보험료 ' + won(t.insurance);
-  document.getElementById('logTransit').textContent = '교통비 ' + won(t.transit) + ' · 팁·경유 +' + won(t.tip + t.stopover);
+  renderHero(all, rides, stats, an);
+  renderTable(rides, stats, an);
+  renderAnalysis(rides, stats, an);
+  renderApps(rides);
+  renderCalendar(all);
+
   document.getElementById('logInsurance').value = logInsuranceValue();
+  const isToday = viewShift === today;
+  document.getElementById('logFilterLabel').textContent =
+    (isToday ? '오늘 · ' : '근무일 · ') + dayLabel(viewShift) + ' · ' + stats.count + '건 · 순수익 ' + won(stats.net);
+}
 
-  const perApp = APPS.map(a => ({ a, st: logTotals(todays.filter(r => r.app === a.id)) }));
+function renderHero(all, rides, s, an) {
+  const today = shiftKey(Date.now());
+  const isToday = viewShift === today;
+  document.getElementById('logShift').textContent =
+    (isToday ? '오늘 · ' : '마감 · ') + shiftLabel(viewShift) + ' 기준';
+  document.getElementById('logNet').textContent = won(s.net);
+  document.getElementById('logFare').textContent = '총 요금 ' + won(s.fare) + (s.excluded ? ' · 제외 ' + s.excluded + '건' : '');
+  document.getElementById('logCount').textContent = s.count + '건';
+  document.getElementById('logWork').textContent = s.workMin ? hm(s.workMin) : '0분';
+  const ph = document.getElementById('logPerHour');
+  ph.textContent = won(s.perHour);
+  ph.className = 'hg-v ' + (s.perHour > 0 ? 'good' : '');
+  document.getElementById('logWait').textContent = s.waitMin + '분';
+  document.getElementById('logKm').innerHTML =
+    '운행 <b>' + fmtKm(s.rideKm) + '</b> · 배정후이동 <b>' + fmtKm(s.pickupKm) + '</b> · 자리이동 <b>' + fmtKm(s.idleKm) + '</b>';
+  document.getElementById('logFees').textContent =
+    '수수료 ' + won(s.commission) + ' · 보험 ' + won(s.insurance) + ' · 교통 ' + won(s.transit) + ' · 팁·경유 +' + won(s.tip + s.stopover);
+
+  // 어제(직전 근무일) 같은 시각까지와 비교
+  const vs = document.getElementById('logVs');
+  const prevKey = previousShiftKey(all, viewShift);
+  if (!prevKey) {
+    vs.className = 'log-vs muted';
+    vs.innerHTML = '비교할 이전<br>근무일 없음';
+    return;
+  }
+  const prevRides = dayRides(all, prevKey);
+  const elapsed = Math.max(0, Math.round((Date.now() - shiftStartMs(viewShift)) / 60000));
+  const limit = shiftStartMs(prevKey) + elapsed * 60000;
+  const prevNet = prevRides.filter(r => !r.excluded && r.ts <= limit).reduce((a, r) => a + rideNet(r), 0);
+  const diff = s.net - prevNet;
+  vs.className = 'log-vs ' + (diff > 0 ? 'good' : diff < 0 ? 'hot' : 'muted');
+  vs.innerHTML = '어제 같은 시각<br>' + (diff >= 0 ? '+' : '−') + Math.abs(diff).toLocaleString('ko-KR') + '원 ' +
+    (diff > 0 ? '▲' : diff < 0 ? '▼' : '') + '<br><span style="font-weight:600;font-size:9.5px;opacity:.8">어제 ' + s2won(prevNet) + '</span>';
+}
+function s2won(n) { return Number(Math.round(n || 0)).toLocaleString('ko-KR') + '원'; }
+
+function renderTable(rides, s, an) {
+  const body = document.getElementById('logTable');
+  const empty = document.getElementById('logEmpty');
+  empty.style.display = rides.length ? 'none' : 'block';
+  if (!rides.length) { body.innerHTML = ''; return; }
+  const w = waitsOf(rides);
+  let html = '';
+  rides.forEach((r, i) => {
+    const mv = moveMinOf(r), rn = runMinOf(r), tt = totalMinOf(r);
+    const a = an && an.rows[i] ? an.rows[i] : null;
+    const open = openRideId === r.id;
+    html += '<div class="trow ' + (open ? 'open ' : '') + (r.excluded ? 'excluded' : '') + '" onclick="logToggle(\'' + esc(r.id) + '\')">' +
+      '<div class="c-no"><span class="nbadge">' + (i + 1) + '</span></div>' +
+      '<div class="c-route">' +
+        '<div class="r1">' +
+          '<span class="r1t">' + esc(r.origin || '출발지 ?') + '<span class="arrow">→</span>' + esc(r.destination || '도착지 ?') + '</span>' +
+          (a && a.badge ? '<span class="bdg bdg-' + a.badge.kind + '">' + a.badge.label + '</span>' : '') +
+        '</div>' +
+        '<div class="r2">' +
+          '<span class="chip ' + r.app + '">' + esc(appLabel(r.app)) + '</span>' +
+          gradeChip(r) +
+          '<span class="t-assign">' + timeOf(r.ts) + '</span>' +
+          (w[i] != null ? '<span class="t-wait">⏱' + w[i] + '분</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="c-num">' + (mv != null ? '<b>' + mv + '</b><i>분</i>' : '<b>-</b>') +
+        (r.pickup_m ? '<em>' + fmtM(r.pickup_m) + '</em>' : '') + '</div>' +
+      '<div class="c-num">' + (rn != null ? '<b>' + rn + '</b><i>분</i>' : '<b>-</b>') + '</div>' +
+      '<div class="c-num">' + (tt != null ? '<b>' + tt + '</b><i>분</i>' : '<b>-</b>') +
+        (r.ride_km ? '<em>' + r.ride_km + 'km</em>' : '') + '</div>' +
+      '<div class="c-amt">' + (r.excluded ? '제외' : won(rideNet(r))) + '</div>' +
+      '</div>';
+    if (open) html += coachHtml(r, a);
+  });
+  html += '<div class="tfoot">' +
+    '<div class="tf-l" style="grid-column: 1 / span 2;">합계 ' + s.count + '건</div>' +
+    '<div class="c-num"><b>' + s.moveMin + '</b><i>분</i><em>' + fmtKm(s.pickupKm) + '</em></div>' +
+    '<div class="c-num"><b>' + s.runMin + '</b><i>분</i></div>' +
+    '<div class="c-num"><b>' + s.totalMin + '</b><i>분</i></div>' +
+    '<div class="c-amt">' + won(s.fare) + '</div>' +
+    '</div>';
+  body.innerHTML = html;
+  document.getElementById('logTableHint').textContent = '합계 ' + s.count + '건 · 순수익 ' + won(s.net);
+}
+
+function coachHtml(r, a) {
+  const line = a && a.coach ? a.coach : '눌러서 이 콜의 시간·거리를 고칠 수 있습니다.';
+  return '<div class="coach" onclick="event.stopPropagation()">' +
+    '<div class="coach-line">' + line + '</div>' +
+    '<div class="coach-edit">' +
+      '<input id="ceTip-' + esc(r.id) + '" type="number" inputmode="numeric" placeholder="팁" value="' + (r.tip || '') + '">' +
+      '<input id="ceStop-' + esc(r.id) + '" type="number" inputmode="numeric" placeholder="경유" value="' + (r.stopover || '') + '">' +
+      '<input id="ceTransit-' + esc(r.id) + '" type="number" inputmode="numeric" placeholder="교통" value="' + (r.transit || '') + '">' +
+    '</div>' +
+    '<div class="coach-edit">' +
+      '<input id="ceAssign-' + esc(r.id) + '" type="time" value="' + timeOf(r.ts) + '">' +
+      '<input id="ceStart-' + esc(r.id) + '" type="time" value="' + (r.started ? timeOf(r.started) : '') + '">' +
+      '<input id="ceDone-' + esc(r.id) + '" type="time" value="' + (r.completed ? timeOf(r.completed) : '') + '">' +
+    '</div>' +
+    '<div class="coach-acts">' +
+      '<button class="mini-btn" onclick="logSaveRow(\'' + esc(r.id) + '\')">저장</button>' +
+      '<button class="mini-btn" onclick="logExclude(\'' + esc(r.id) + '\')">' + (r.excluded ? '되살리기' : '제외') + '</button>' +
+      '<button class="mini-btn hot" onclick="logDelete(\'' + esc(r.id) + '\')">' + (deleteArmedId === r.id ? '정말 삭제' : '삭제') + '</button>' +
+    '</div>' +
+    '</div>';
+}
+
+/* ---- AI 효율 분석 카드 ---- */
+function renderAnalysis(rides, s, an) {
+  const basis = document.getElementById('aiBasis');
+  const lead = document.getElementById('aiLead');
+  const body = document.getElementById('aiBody');
+  const today = shiftKey(Date.now());
+  basis.textContent = (viewShift === today ? '오늘' : dayLabel(viewShift) + ' 마감') + ' · 자동 계산';
+
+  if (!an.sample) {
+    lead.innerHTML = '이 근무일에는 아직 콜 기록이 없습니다. 앱이 배정 화면을 읽으면 자동으로 쌓이고, 그날 마감이 끝나면 다음 날 아침 여기서 하루 총평을 바로 보실 수 있습니다.';
+    body.innerHTML = '';
+    return;
+  }
+
+  const waitPct = s.workMin > 0 ? Math.round(s.waitMin / s.workMin * 100) : 0;
+  const rollingHour = s.workMin > s.waitMin ? Math.round(s.net * 60 / (s.workMin - s.waitMin)) : 0;
+  const topBand = an.bands.slice().sort((a, b) => b.perHour - a.perHour)[0];
+  lead.innerHTML = '콜 <b>' + s.count + '건</b> · 순수익 <b>' + won(s.net) + '</b> · 시간당 <b>' + won(s.perHour) + '</b> · 근무 ' + hm(s.workMin) +
+    '<br>대기 ' + s.waitMin + '분(근무의 ' + waitPct + '%) · 운행 ' + fmtKm(s.rideKm) +
+    (rollingHour ? ' · 대기를 뺀 시간당 <b>' + won(rollingHour) + '</b>' : '') +
+    (topBand ? ' · 최고 시간대 <b>' + topBand.label + '</b>' : '');
+
+  let html = '';
+
+  // 1) 시간대별 효율
+  const bands = an.bands.slice().sort((a, b) => a.h - b.h);
+  const maxPh = Math.max.apply(null, bands.map(b => b.perHour).concat([1]));
+  const minPh = Math.min.apply(null, bands.map(b => b.perHour).concat([0]));
+  html += '<div class="ai-sec"><div class="ai-sec-t">① 시간대별 시간당 순수익</div>';
+  bands.forEach(b => {
+    const pct = Math.max(4, Math.round(b.perHour / maxPh * 100));
+    const worst = bands.length > 1 && b.perHour === minPh;
+    html += '<div class="hbar"><div class="hbar-l">' + b.label + '</div>' +
+      '<div class="hbar-track"><div class="hbar-fill ' + (worst ? 'worst' : '') + '" style="width:' + pct + '%"></div></div>' +
+      '<div class="hbar-v">' + won(b.perHour) + ' <small>' + b.count + '건·대기' + b.wait + '분</small></div></div>';
+  });
+  html += '</div>';
+
+  // 2) 동네 연계 효율 — 대기 짧은 곳 vs 긴 곳
+  html += '<div class="ai-sec"><div class="ai-sec-t">② 동네 연계 효율 (완료 후 다음 콜까지)</div>';
+  if (an.dongs.length) {
+    const chips = an.dongs.length > 4
+      ? an.dongs.slice(0, 3).concat([an.dongs[an.dongs.length - 1]])
+      : an.dongs;
+    html += '<div class="dongrow">';
+    chips.forEach((d, i) => {
+      const cls = i === 0 ? 'good' : (chips.length > 1 && i === chips.length - 1 ? 'bad' : '');
+      html += '<span class="dq ' + cls + '">' + esc(d.dong) + ' 대기 ' + d.avgWait + '분 <span style="opacity:.65">(' + d.count + ')</span></span>';
+    });
+    html += '</div>';
+    const good = an.dongs[0], bad = an.dongs.length > 1 ? an.dongs[an.dongs.length - 1] : null;
+    html += '<div class="ai-note">' + esc(good.dong) + '에서 잡은 다음 콜이 가장 빨랐습니다(평균 ' + good.avgWait + '분).' +
+      (bad ? ' ' + esc(bad.dong) + '은 ' + bad.avgWait + '분으로 가장 길었습니다 — 오래 서 있을 자리는 아닙니다.' : '') + '</div>';
+  } else {
+    html += '<div class="ai-note">동네별 대기를 재려면 콜이 2건 이상 있어야 합니다. 오늘은 자리이동 ' + fmtKm(s.idleKm) + '를 기록했습니다.</div>';
+  }
+  if (dongStats && dongStats.sample) {
+    const top = (dongStats.dongs || []).slice(0, 3).map(d => esc(d.dong) + ' ' + d.count + '건').join(' · ');
+    html += '<div class="ai-note">서버가 모은 최근 ' + (dongStats.hours || 36) + '시간 콜 표본 ' + dongStats.sample + '건: ' + top + '</div>';
+  } else {
+    html += '<div class="ai-note">주변 콜 데이터 누적 중 — 지금은 내 일지의 동선·대기시간 기준으로만 진단합니다.</div>';
+  }
+  html += '</div>';
+
+  // 3) 앱 · 등급별 진짜 효율
+  html += '<div class="ai-sec"><div class="ai-sec-t">③ 앱 · 등급별 진짜 효율</div>';
+  const validGrades = an.grades.filter(g => g.perMin != null);
+  const maxPm = Math.max.apply(null, validGrades.map(g => g.perMin).concat([1]));
+  if (validGrades.length) {
+    validGrades.slice(0, 6).forEach(g => {
+      const name = (GRADE_INFO[g.grade] || GRADE_INFO.normal)[0];
+      const pct = Math.max(4, Math.round(g.perMin / maxPm * 100));
+      html += '<div class="hbar"><div class="hbar-l">' + esc(appLabel(g.app)) + ' ' + name + '</div>' +
+        '<div class="hbar-track"><div class="hbar-fill" style="width:' + pct + '%"></div></div>' +
+        '<div class="hbar-v">' + Math.round(g.perMin) + '원/분 <small>' + g.count + '건·' + won(g.avgNet) + '</small></div></div>';
+    });
+    const low = validGrades[validGrades.length - 1];
+    html += '<div class="ai-note">배정후이동 비중이 큰 등급은 분당 단가가 떨어집니다. ' +
+      (validGrades.length > 1 ? (GRADE_INFO[validGrades[0].grade] || GRADE_INFO.normal)[0] + ' ' + Math.round(validGrades[0].perMin) + '원/분 ↩ ' +
+        (GRADE_INFO[low.grade] || GRADE_INFO.normal)[0] + ' ' + Math.round(low.perMin) + '원/분' : '') + '</div>';
+  } else {
+    html += '<div class="ai-note">등급·시간이 남은 콜이 쌓이면 등급별 분당 단가를 비교해 드립니다.</div>';
+  }
+  html += '</div>';
+
+  // 4) 다음 근무 전략
+  html += '<div class="ai-sec"><div class="ai-sec-t">④ 다음 근무 핵심 전략</div>';
+  if (an.strategy.length) {
+    an.strategy.slice(0, 4).forEach((line, i) => {
+      html += '<div class="ai-strat"><span class="n">' + (i + 1) + '</span><span>' + line + '</span></div>';
+    });
+  }
+  if (an.warn) html += '<div class="ai-note">' + an.warn + '</div>';
+  html += '</div>';
+
+  body.innerHTML = html;
+  lead.title = '';
+}
+
+function renderApps(rides) {
+  const perApp = APPS.map(a => ({ a, st: dayStats(rides.filter(r => r.app === a.id)) }));
   const maxNet = Math.max(0, ...perApp.map(x => x.st.net));
+  document.getElementById('logAppCmpDay').textContent = dayLabel(viewShift) + ' 기준';
   document.getElementById('logAppCmp').innerHTML = perApp.map(({ a, st }) => {
     const pct = (st.count > 0 && maxNet > 0) ? Math.max(2, Math.round(st.net / maxNet * 100)) : 0;
-    return `<div class="app-cmp-row">
-      <div class="app-cmp-name ${st.count ? 'on' : 'off'}">${a.label}</div>
-      <div class="app-cmp-count">${st.count}건</div>
-      <div class="app-cmp-bar"><div class="app-cmp-fill" style="width:${pct}%"></div></div>
-      <div class="app-cmp-net ${st.count ? '' : 'zero'}">${st.count ? won(st.net) : '-'}</div>
-    </div>`;
+    return '<div class="app-cmp-row">' +
+      '<div class="app-cmp-name ' + (st.count ? 'on' : 'off') + '">' + a.label + '</div>' +
+      '<div class="app-cmp-count">' + st.count + '건</div>' +
+      '<div class="app-cmp-bar"><div class="app-cmp-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="app-cmp-net ' + (st.count ? '' : 'zero') + '">' + (st.count ? won(st.net) : '-') + '</div>' +
+      '</div>';
   }).join('');
-
-  renderLogCalendar(all);
-  renderLogList(all);
 }
 
-function renderLogCalendar(all) {
+function renderCalendar(all) {
   document.getElementById('logMonth').textContent = monthLabel(logMonth);
   const byDay = {};
   all.forEach(r => {
@@ -2943,136 +3649,114 @@ function renderLogCalendar(all) {
   for (let d = 1; d <= days; d++) {
     const key = logMonth + '-' + pad2(d);
     const rows = byDay[key] || [];
-    const st = logTotals(rows);
+    const st = dayStats(rows);
     const cls = ['cal-cell'];
     if (st.count > 0) cls.push('has');
     if (key === todayKey) cls.push('today');
-    if (key === logFilterDate) cls.push('sel');
-    html += `<div class="${cls.join(' ')}" onclick="logPick('${key}')">
-      <div class="cal-day">${d}</div>
-      ${st.count > 0 ? `<div class="cal-sub">${st.count}·${shortWon(st.net)}</div>` : ''}
-    </div>`;
+    if (key === viewShift) cls.push('sel');
+    html += '<div class="' + cls.join(' ') + '" onclick="logPick(\'' + key + '\')">' +
+      '<div class="cal-day">' + d + '</div>' +
+      (st.count > 0 ? '<div class="cal-sub">' + st.count + '·' + shortWon(st.net) + '</div>' : '') +
+      '</div>';
   }
   const tail = (first + days) % 7;
   if (tail) for (let i = 0; i < 7 - tail; i++) html += '<div class="cal-cell empty"></div>';
   document.getElementById('logCal').innerHTML = html;
 }
 
-function renderLogList(all) {
-  const rows = (logFilterDate ? all.filter(r => shiftKey(r.ts) === logFilterDate) : all).slice(0, 60);
-  const label = document.getElementById('logFilterLabel');
-  if (logFilterDate) {
-    const st = logTotals(all.filter(r => shiftKey(r.ts) === logFilterDate));
-    label.textContent = logFilterDate + ' · ' + st.count + '건 · 순수익 ' + won(st.net);
-  } else {
-    label.textContent = '전체 기간 · 최근 ' + rows.length + '건';
-  }
-  document.getElementById('logEmpty').style.display = rows.length ? 'none' : 'block';
-
-  let html = '';
-  let lastShift = '';
-  rows.forEach(r => {
-    const key = shiftKey(r.ts);
-    if (!logFilterDate && key !== lastShift) {
-      lastShift = key;
-      const st = logTotals(all.filter(x => shiftKey(x.ts) === key));
-      html += `<div class="log-group">${shiftLabel(key)} · ${st.count}건 · ${won(st.net)}</div>`;
-    }
-    const meta = ['요금 ' + won(r.fare)];
-    if (r.tip) meta.push('팁 +' + won(r.tip));
-    if (r.stopover) meta.push('경유 +' + won(r.stopover));
-    if (r.transit) meta.push((r.transitKind || '교통') + ' -' + won(r.transit));
-    if (r.memo) meta.push(r.memo);
-    const actions = r.excluded
-      ? `<button class="mini-btn" onclick="logRestore('${r.id}')">되살리기</button>
-         <button class="mini-btn hot" onclick="logDelete('${r.id}')">삭제</button>`
-      : `<button class="mini-btn" onclick="logEdit('${r.id}','tip')">팁 +</button>
-         <button class="mini-btn" onclick="logEdit('${r.id}','stopover')">경유 +</button>
-         <button class="mini-btn" onclick="logEdit('${r.id}','transit')">교통 +</button>
-         <button class="mini-btn" onclick="logExclude('${r.id}')">제외</button>
-         <button class="mini-btn hot" onclick="logDelete('${r.id}')">삭제</button>`;
-    html += `<div class="log-item">
-      <div class="log-item-top">
-        <span class="log-app">${appLabel(r.app)}</span>
-        <span class="log-time">${timeOf(r.ts)} · ${r.payment} · ${r.pct}%${r.auto ? '' : ' · 직접'}</span>
-        <span class="log-net ${r.excluded ? 'off' : ''}">${r.excluded ? '제외' : won(rideNet(r))}</span>
-      </div>
-      <div class="log-route">${(r.origin || '출발지 ?')} → ${(r.destination || '도착지 ?')}</div>
-      <div class="log-meta">${meta.join(' · ')}</div>
-      <div class="log-actions">${actions}</div>
-    </div>`;
-  });
-  document.getElementById('logList').innerHTML = html;
-}
-
-function logPick(key) {
-  logFilterDate = (logFilterDate === key) ? null : key;
+/* ============================ 조작 ============================ */
+function logToggle(id) {
+  openRideId = (openRideId === id) ? null : id;
+  deleteArmedId = null;
   renderLog();
 }
-function logClearFilter() { logFilterDate = null; renderLog(); }
-function logMoveMonth(delta) { logMonth = addMonthKey(logMonth || monthOf(shiftKey(Date.now())), delta); renderLog(); }
+function logPick(key) {
+  viewShift = key;
+  openRideId = null;
+  logMonth = monthOf(key);
+  renderLog();
+}
+function logToday() {
+  viewShift = shiftKey(Date.now());
+  openRideId = null;
+  renderLog();
+}
+function logMoveMonth(delta) {
+  logMonth = addMonthKey(logMonth || monthOf(shiftKey(Date.now())), delta);
+  renderLog();
+}
 function logSaveInsurance() {
   const v = parseInt(document.getElementById('logInsurance').value || '0', 10) || 0;
   localStorage.setItem(LOG_INS_KEY, String(Math.max(0, v)));
   renderLog();
 }
-
 function logFind(id) {
   const all = logLoad();
   return { all, ride: all.find(r => r.id === id) };
 }
-
-function logEdit(id, field) {
+function numOf(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  return Math.max(0, parseInt(String(el.value || '0').replace(/[^0-9]/g, ''), 10) || 0);
+}
+function logSaveRow(id) {
   const { all, ride } = logFind(id);
   if (!ride) return;
-  const names = { tip: '팁', stopover: '경유비', transit: '교통비(셔틀·택시·버스)' };
-  const current = ride[field] || 0;
-  const input = window.prompt(names[field] + ' 금액을 넣어 주세요 (원)', String(current || ''));
-  if (input === null) return;
-  const value = Math.max(0, parseInt(String(input).replace(/[^0-9]/g, '') || '0', 10) || 0);
-  ride[field] = value;
-  if (field === 'transit' && value > 0 && !ride.transitKind) ride.transitKind = '교통';
+  const key = shiftKey(ride.ts);
+  ride.tip = numOf('ceTip-' + id);
+  ride.stopover = numOf('ceStop-' + id);
+  ride.transit = numOf('ceTransit-' + id);
+  const a = atShiftTime(key, (document.getElementById('ceAssign-' + id) || {}).value);
+  const s = atShiftTime(key, (document.getElementById('ceStart-' + id) || {}).value);
+  const d = atShiftTime(key, (document.getElementById('ceDone-' + id) || {}).value);
+  if (a) ride.ts = a;
+  if (s) ride.started = s; else delete ride.started;
+  if (d) ride.completed = d; else delete ride.completed;
   logStore(all);
   renderLog();
 }
-
 function logExclude(id) {
   const { all, ride } = logFind(id);
   if (!ride) return;
-  if (!window.confirm('배정취소·중복이라 순수익에서 뺄까요?')) return;
-  ride.excluded = true;
-  logStore(all);
-  renderLog();
-}
-function logRestore(id) {
-  const { all, ride } = logFind(id);
-  if (!ride) return;
-  ride.excluded = false;
+  ride.excluded = !ride.excluded;
   logStore(all);
   renderLog();
 }
 function logDelete(id) {
   const { all, ride } = logFind(id);
   if (!ride) return;
-  if (!window.confirm((ride.origin || '출발지 ?') + ' → ' + (ride.destination || '도착지 ?') + ' 기록을 지울까요?')) return;
+  if (deleteArmedId !== id) {
+    deleteArmedId = id;
+    renderLog();
+    return;
+  }
+  deleteArmedId = null;
   logStore(all.filter(r => r.id !== id));
+  openRideId = null;
   renderLog();
 }
 
 function logAddManual() {
   const fare = parseInt(String(document.getElementById('fFare').value || '0').replace(/[^0-9]/g, ''), 10) || 0;
-  if (fare <= 0) { window.alert('요금을 넣어 주세요'); return; }
+  if (fare <= 0) { logFlash('요금을 넣어 주세요'); return; }
   const app = document.getElementById('fApp').value;
   const payment = document.getElementById('fPay').value;
+  const grade = document.getElementById('fGrade').value;
+  const key = viewShift || shiftKey(Date.now());
+  const assignInput = document.getElementById('fAssign').value;
+  const ts = assignInput ? atShiftTime(key, assignInput) : Date.now();
+  const startedAt = atShiftTime(shiftKey(ts), document.getElementById('fStart').value);
+  const doneAt = atShiftTime(shiftKey(ts), document.getElementById('fDone').value);
   const ride = {
     id: 'web-' + Date.now(),
-    ts: Date.now(),
+    ts: ts,
     app: app,
     origin: document.getElementById('fOrigin').value.trim(),
     destination: document.getElementById('fDest').value.trim(),
     fare: fare,
     payment: payment,
     pct: commissionPct(app, payment),
+    grade: grade,
     insurance: logInsuranceValue(),
     tip: parseInt(document.getElementById('fTip').value || '0', 10) || 0,
     stopover: 0,
@@ -3082,54 +3766,85 @@ function logAddManual() {
     excluded: false,
     auto: false
   };
+  if (startedAt) ride.started = startedAt;
+  if (doneAt) ride.completed = doneAt;
+  const pickup = parseInt(document.getElementById('fPickupM').value || '0', 10) || 0;
+  const km = parseFloat(document.getElementById('fRideKm').value || '0') || 0;
+  if (pickup > 0) ride.pickup_m = pickup;
+  if (km > 0) ride.ride_km = Math.round(km * 10) / 10;
+
   const all = logLoad();
   all.push(ride);
   logStore(all);
-  document.getElementById('fFare').value = '';
-  document.getElementById('fTip').value = '';
-  document.getElementById('fTransit').value = '';
-  document.getElementById('fOrigin').value = '';
-  document.getElementById('fDest').value = '';
-  logMonth = monthOf(shiftKey(ride.ts));
-  logFilterDate = shiftKey(ride.ts);
+  ['fFare', 'fTip', 'fTransit', 'fOrigin', 'fDest', 'fStart', 'fDone', 'fPickupM', 'fRideKm', 'fAssign'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  viewShift = shiftKey(ride.ts);
+  logMonth = monthOf(viewShift);
+  openRideId = ride.id;
   renderLog();
-  window.alert('운행 1건을 넣었습니다 · 순수익 ' + won(rideNet(ride)));
+  logFlash('1건을 넣었습니다 · 순수익 ' + won(rideNet(ride)));
 }
 
+/** 알림창 대신 화면 위에 잠깐 뜨는 안내(미니앱에서는 alert 이 뜨지 않는다). */
+function logFlash(text) {
+  let el = document.getElementById('logFlash');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'logFlash';
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+      'background:rgba(19,26,38,.97);border:1px solid var(--accent);color:var(--text);font-size:12px;font-weight:700;' +
+      'padding:9px 14px;border-radius:12px;z-index:1200;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:88%;text-align:center;';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.display = 'block';
+  clearTimeout(logFlash._t);
+  logFlash._t = setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+
+/** 예시 8건 — 표·코칭·분석이 어떻게 보이는지 바로 확인용(배정·운행·완료 시각과 거리 포함). */
 function logSeed() {
   const now = Date.now();
-  const day = 24 * 3600 * 1000;
+  const base = shiftKey(now);
+  const p = base.split('-').map(Number);
+  const at = (dayOffset, h, m) => new Date(p[0], p[1] - 1, p[2] + (h < 12 ? dayOffset + 1 : dayOffset), h, m, 0).getTime();
+  const mk = (o) => Object.assign({
+    id: 'seed-' + now + '-' + Math.random().toString(36).slice(2, 7),
+    app: 'kakao', payment: 'P', pct: 0, insurance: logInsuranceValue(), tip: 0, stopover: 0,
+    transit: 0, transitKind: '', memo: '', excluded: false, auto: false, grade: 'normal'
+  }, o);
   const samples = [
-    { app: 'kakao', origin: '삼평동 GS25 판교에미지점', destination: '서울 서초구 서초동 마제스타시티', fare: 35200, payment: 'P', ts: now - 2 * 3600 * 1000 },
-    { app: 'kakao', origin: '청계동 동탄역 그랜비아스타', destination: '서울 강남구 개포동 개포로 264', fare: 35200, payment: 'P', ts: now - 4 * 3600 * 1000 },
-    { app: 'kakao', origin: '성남시분당구 삼평동 672-4', destination: '용인시수지구 풍덕천동 동부아파트', fare: 24000, payment: 'P', ts: now - 6 * 3600 * 1000, insurance: 300 },
-    { app: 'kakao', origin: '역삼동 테헤란로', destination: '잠실동 잠실주공5단지', fare: 12500, payment: '현금', ts: now - day - 3 * 3600 * 1000 }
+    mk({ origin: '고잔동', destination: '신사동', fare: 40800, grade: 'normal', ts: at(0, 18, 24), started: at(0, 18, 31), completed: at(0, 19, 37), wait: 34, pickup_m: 160, ride_km: 24.8, idle_km: 0 }),
+    mk({ origin: '신사동', destination: '청담동', fare: 15200, grade: 'normal', ts: at(0, 19, 56), started: at(0, 20, 2), completed: at(0, 20, 12), wait: 17, pickup_m: 100, ride_km: 3.1, idle_km: 0.4 }),
+    mk({ origin: '청담동', destination: '신정동', fare: 40800, grade: 'vip', ts: at(0, 20, 35), started: at(0, 20, 47), completed: at(0, 21, 25), wait: 22, pickup_m: 1100, ride_km: 18.6, idle_km: 3.2 }),
+    mk({ origin: '여의도동', destination: '성수동2가', fare: 32000, grade: 'rec', ts: at(0, 22, 22), started: at(0, 22, 35), completed: at(0, 23, 3), wait: 56, pickup_m: 570, ride_km: 13.4, idle_km: 6.1 }),
+    mk({ origin: '신성동2가', destination: '서초구', fare: 24800, grade: 'normal', ts: at(0, 23, 17), started: at(0, 23, 20), completed: at(0, 23, 44), wait: 13, pickup_m: 360, ride_km: 9.9, idle_km: 0.9 }),
+    mk({ origin: '역삼동', destination: '안양동', fare: 32000, grade: 'normal', ts: at(0, 0, 8), started: at(0, 0, 12), completed: at(0, 0, 44), wait: 22, pickup_m: 270, ride_km: 21.2, idle_km: 1.4 }),
+    mk({ origin: '인양동', destination: '삼전동', fare: 47200, grade: 'vip', ts: at(0, 1, 2), started: at(0, 1, 10), completed: at(0, 1, 48), wait: 17, pickup_m: 0, ride_km: 25.5, idle_km: 0.0 }),
+    mk({ origin: '역삼동', destination: '대야동', fare: 30400, grade: 'partner', ts: at(0, 2, 40), started: at(0, 2, 54), completed: at(0, 3, 27), wait: 50, pickup_m: 190, ride_km: 17.3, idle_km: 4.8 })
   ];
   const all = logLoad();
-  samples.forEach((s, i) => {
-    all.push({
-      id: 'seed-' + now + '-' + i,
-      ts: s.ts,
-      app: s.app,
-      origin: s.origin,
-      destination: s.destination,
-      fare: s.fare,
-      payment: s.payment,
-      pct: commissionPct(s.app, s.payment),
-      insurance: s.insurance || logInsuranceValue(),
-      tip: 0, stopover: 0, transit: 0, transitKind: '', memo: '',
-      excluded: false, auto: true
-    });
-  });
+  all.push.apply(all, samples);
   logStore(all);
-  logMonth = monthOf(shiftKey(now));
+  viewShift = base;
+  logMonth = monthOf(base);
   renderLog();
+  logFlash('예시 8건을 넣었습니다 (지우려면 전부 지우기)');
 }
 
 function logClearAll() {
-  if (!window.confirm('이 브라우저에 저장된 운행일지를 모두 지울까요?')) return;
+  if (!clearArmed) {
+    clearArmed = true;
+    logFlash('한 번 더 누르면 이 브라우저의 운행일지가 모두 지워집니다');
+    setTimeout(() => { clearArmed = false; }, 4000);
+    return;
+  }
+  clearArmed = false;
   logStore([]);
-  logFilterDate = null;
+  openRideId = null;
+  viewShift = null;
   renderLog();
 }
 
@@ -3148,6 +3863,8 @@ document.addEventListener('visibilitychange', function () {
 
 render();
 renderLog();
+fetchDongStats();
+setInterval(fetchDongStats, 5 * 60 * 1000);
 </script>
 <div class="float-bar" id="floatBar">
   <span id="floatBarText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>

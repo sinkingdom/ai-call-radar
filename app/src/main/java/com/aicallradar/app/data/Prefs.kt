@@ -175,6 +175,28 @@ object Prefs {
         sp(c).edit().putBoolean("logbook_enabled", value).apply()
     }
 
+    /**
+     * 직전 콜이 끝난 자리(좌표·시각) — 다음 콜의 '자리이동' 거리를 재는 기준.
+     * 기기에만 남고 서버로 나가지 않는다.
+     */
+    fun setLastRideEnd(c: Context, lat: Double?, lng: Double?, atMs: Long) {
+        val e = sp(c).edit()
+        if (lat == null || lng == null || lat.isNaN() || lng.isNaN()) {
+            e.remove("last_end_lat").remove("last_end_lng").remove("last_end_at")
+        } else {
+            e.putString("last_end_lat", lat.toString())
+                .putString("last_end_lng", lng.toString())
+                .putLong("last_end_at", atMs)
+        }
+        e.apply()
+    }
+
+    fun lastRideEndLat(c: Context): Double? = sp(c).getString("last_end_lat", null)?.toDoubleOrNull()
+
+    fun lastRideEndLng(c: Context): Double? = sp(c).getString("last_end_lng", null)?.toDoubleOrNull()
+
+    fun lastRideEndAt(c: Context): Long = sp(c).getLong("last_end_at", 0L)
+
     // ------------------------------------------------------ 시작 전 권한 안내
 
     /**

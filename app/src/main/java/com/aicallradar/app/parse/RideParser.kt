@@ -1,6 +1,7 @@
 package com.aicallradar.app.parse
 
 import com.aicallradar.app.data.CallApp
+import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
 
@@ -12,6 +13,9 @@ import com.aicallradar.app.data.RideRules
  */
 object RideParser {
 
+    /** 배정 → 운행 시작 → 완료, 콜 하나의 세 단계. */
+    enum class Stage { ASSIGNED, STARTED, COMPLETED }
+
     data class ParsedRide(
         val app: String,
         val origin: String,
@@ -21,15 +25,40 @@ object RideParser {
         val commissionPct: Int,
         val badges: List<String>,
         val fp: String,
-        val raw: String
+        val raw: String,
+        /** 이 화면이 콜 생애주기의 어디인가. */
+        val stage: Stage = Stage.ASSIGNED,
+        /** 콜 등급 id(CallType) — "normal"·"partner"·"rec"·"vip"·"low"·"home"·"corp"·"tmapcall". */
+        val grade: String = ""
     )
 
     private val AMOUNT = Regex("""(?<![\d,])(\d{1,3}(?:,\d{3})+|\d{4,6})(?![\d,])""")
     private val TIME_UNIT = Regex("""\d+\s*(초|분|시간|km|m)\b""")
     private val PRICE = Regex("""\d[\d,]{3,}\s*(원|P)""")
 
+    /** 제휴 콜 화면에 적히는 070 번호 — 제휴(070) 등급 판정에 쓴다. */
+    private val phone070 = Regex("""(^|[^0-9])0?70[\s\-)]?\d{3,4}[\s\-]?\d{4}""")
+
     /** 배정 완료 화면에만 나오는 표시들 — 하나라도 있으면 '잡은 콜'로 본다. */
-    private val ASSIGNED_MARKS = listOf("배정완료", "운행중", "운행시작", "탑승완료", "픽업완료", "도착완료")
+    private val ASSIGNED_MARKS = listOf("배정완료", "배정 완료")
+
+    /** 운행 시작 — 고객을 태우고 달리기 시작한 화면. */
+    private val STARTED_MARKS = listOf("운행중", "운행 중", "운행시작", "운행 시작", "탑승완료", "탑승 완료", "픽업완료", "픽업 완료")
+
+    /** 운행 완료 — 정산·완료 화면. */
+    private val COMPLETED_MARKS = listOf("운행완료", "운행 완료", "운행종료", "운행 종료", "정산완료", "정산 완료")
+
+    /**
+     * 완료 표시처럼 보이지만 완료가 아닌 줄 — 버튼 문구와 안내문.
+     *
+     * 배정 화면에는 `밀어서 고객에게 도착알림`(다음 단계 버튼)과
+     * `출발지에 도착하시면 도착완료 해주세요.`(안내)가 같이 있어서, 이것을 완료로 읽으면
+     * 잡자마자 운행이 끝난 것으로 기록된다. 그래서 완료 표시는 그런 줄을 빼고 본다.
+     */
+    private val COMPLETED_NOISE = listOf(
+        "밀어서", "도착하시면", "해주세요", "해 주세요", "도착알림", "도착 알림", "출발지에",
+        "버튼", "누르면", "미세요"
+    )
 
     /** 아직 잡지 않은 콜 제안 화면(수락/거절) — 일지에 넣으면 안 된다. */
     private val OFFER_MARKS = listOf("거절", "자동수락")
@@ -60,7 +89,7 @@ object RideParser {
         val joined = lines.joinToString("\n")
         val compact = joined.replace(" ", "").replace("\u00A0", "")
 
-        if (!isAssignedScreen(compact)) return null
+        val stage = stageOf(lines) ?: return null
         if (OFFER_MARKS.any { compact.contains(it) }) return null
 
         val fare = findFare(lines) ?: return null
@@ -69,7 +98,8 @@ object RideParser {
         val (origin, destination) = routes(lines)
         if (origin.isBlank() && destination.isBlank()) return null
 
-        val badges = badgesOf(compact)
+        val badges = badgesOf(lines, compact, app)
+        val grade = gradeOf(lines, compact, app)
         val fp = fingerprint(app, origin, destination, fare, payment)
         return ParsedRide(
             app = app,
@@ -80,12 +110,43 @@ object RideParser {
             commissionPct = commission,
             badges = badges,
             fp = fp,
-            raw = joined.take(400)
+            raw = joined.take(400),
+            stage = stage,
+            grade = grade
         )
     }
 
+    /**
+     * 화면이 콜 생애주기의 어느 단계인지 — 요금·주소를 못 읽어도 단계만은 알아야
+     * 운행 시작·완료 시각을 놓 치지 않는다. 콜 화면이 아니면 null.
+     */
+    fun stageOf(texts: List<String>): Stage? {
+        val lines = normalize(texts)
+        if (lines.isEmpty()) return null
+        if (isCompletedScreen(lines)) return Stage.COMPLETED
+        val compact = lines.joinToString("\n").replace(" ", "").replace("\u00A0", "")
+        if (STARTED_MARKS.any { compact.contains(it.replace(" ", "")) }) return Stage.STARTED
+        if (ASSIGNED_MARKS.any { compact.contains(it.replace(" ", "")) }) return Stage.ASSIGNED
+        return null
+    }
+
+    /** 완료 화면인지 — 버튼·안내문(`밀어서 …`, `…해주세요`)은 완료로 치지 않는다. */
+    private fun isCompletedScreen(lines: List<String>): Boolean {
+        val compactAll = lines.joinToString("\n").replace(" ", "")
+        if (COMPLETED_MARKS.any { compactAll.contains(it.replace(" ", "")) }) return true
+        for (line in lines) {
+            val t = line.replace(" ", "")
+            if (!t.contains("도착완료") && !t.contains("도착 완료")) continue
+            if (COMPLETED_NOISE.any { t.contains(it) }) continue
+            // `도착완료` 만 덩그러니 있는 상태 문구는 완료 화면이다.
+            return true
+        }
+        return false
+    }
+
     /** 배정 완료 화면인지 — '배정 완료' 같은 표시가 있어야 한다. */
-    fun isAssignedScreen(compact: String): Boolean = ASSIGNED_MARKS.any { compact.contains(it) }
+    fun isAssignedScreen(compact: String): Boolean =
+        ASSIGNED_MARKS.any { compact.contains(it.replace(" ", "")) }
 
     private fun normalize(texts: List<String>): List<String> {
         val out = ArrayList<String>(texts.size)
@@ -214,7 +275,36 @@ object RideParser {
         return null
     }
 
-    private fun badgesOf(compact: String): List<String> {
+    /**
+     * 화면에 적힌 콜 등급 — 카카오T 여섯 등급과 다른 앱의 등급(제휴·법인·티맵콜)을 모두 가린다.
+     *
+     * 카카오T 배정 화면에는 늘 `배정취소` 버튼이 있어서, 그것으로는 제휴를 가리지 않는다(제휴는 070 번호·`제휴` 글자로).
+     * 아무 표시도 없으면 그 앱의 기본 등급(카카오T·로지·콜마너 = 일반, 티맵 = 티맵콜)이다.
+     */
+    fun gradeOf(lines: List<String>, compact: String, app: String): String {
+        val joined = compact
+        return when (app) {
+            CallApp.TMAP.id -> when {
+                joined.contains("제휴") || joined.contains("오픈콜") -> CallType.PARTNER.id
+                else -> CallType.TMAPCALL.id
+            }
+            CallApp.COLMA.id, CallApp.LOGI.id -> when {
+                joined.contains("법인") -> CallType.CORP.id
+                joined.contains("추천") -> CallType.REC.id
+                else -> CallType.NORMAL.id
+            }
+            else -> when {
+                phone070.containsMatchIn(joined) || joined.contains("제휴") -> CallType.PARTNER.id
+                joined.contains("추천가") || joined.contains("추천가콜") -> CallType.REC.id
+                joined.contains("귀가지원") -> CallType.HOME.id
+                joined.contains("프리미엄") || joined.contains("VIP") || joined.contains("vip") -> CallType.VIP.id
+                joined.contains("저단가") || joined.contains("칼질") -> CallType.LOW.id
+                else -> CallType.NORMAL.id
+            }
+        }
+    }
+
+    private fun badgesOf(lines: List<String>, compact: String, app: String): List<String> {
         val out = ArrayList<String>()
         if (compact.contains("무료보험")) out.add("무료보험")
         if (compact.contains("추천가")) out.add("추천가")
@@ -223,6 +313,10 @@ object RideParser {
         if (compact.contains("프로단독배정") || compact.contains("단독배정")) out.add("프로 단독배정")
         if (compact.contains("배정취소가능")) out.add("배정취소 가능")
         if (compact.contains("콜받도착")) out.add("콜받도착")
+        // 제휴·법인 같은 등급 글자가 화면에 있으면 배지로도 남긴다(알림·목록에서 바로 보이게).
+        if (compact.contains("제휴")) out.add("제휴")
+        if (compact.contains("법인")) out.add("법인")
+        if (compact.contains("저단가") || compact.contains("칼질")) out.add("저단가")
         return out
     }
 

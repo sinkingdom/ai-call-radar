@@ -16,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.aicallradar.app.data.AppTotal
 import com.aicallradar.app.data.CallApp
+import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideEntry
@@ -23,6 +24,8 @@ import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
 import com.aicallradar.app.data.RideTotals
 import com.aicallradar.app.data.ShiftClock
+import com.aicallradar.app.data.ShiftCompare
+import com.aicallradar.app.data.ShiftStats
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,6 +45,10 @@ class LogbookPanel(private val activity: Activity) {
     private lateinit var tvShift: TextView
     private lateinit var tvNet: TextView
     private lateinit var tvCount: TextView
+    private lateinit var tvTime: TextView
+    private lateinit var tvWait: TextView
+    private lateinit var tvDist: TextView
+    private lateinit var tvVs: TextView
     private lateinit var tvFare: TextView
     private lateinit var tvFees: TextView
     private lateinit var tvTransit: TextView
@@ -88,11 +95,8 @@ class LogbookPanel(private val activity: Activity) {
         lastVersion = version
 
         val all = DrivingLogRepository.entries(ctx)
-        val today = ShiftClock.shiftDate(System.currentTimeMillis())
-        val todays = all.filter { it.shiftDate == today }
-
-        renderSummary(todays)
-        renderApps(todays)
+        renderSummary(all)
+        renderApps(all.filter { it.shiftDate == ShiftClock.shiftDate(System.currentTimeMillis()) })
         renderCalendar(all)
         renderList(all)
     }
@@ -101,6 +105,10 @@ class LogbookPanel(private val activity: Activity) {
         tvShift = activity.findViewById(R.id.tvLogShift)
         tvNet = activity.findViewById(R.id.tvLogNet)
         tvCount = activity.findViewById(R.id.tvLogCount)
+        tvTime = activity.findViewById(R.id.tvLogTime)
+        tvWait = activity.findViewById(R.id.tvLogWait)
+        tvDist = activity.findViewById(R.id.tvLogDist)
+        tvVs = activity.findViewById(R.id.tvLogVs)
         tvFare = activity.findViewById(R.id.tvLogFare)
         tvFees = activity.findViewById(R.id.tvLogFees)
         tvTransit = activity.findViewById(R.id.tvLogTransit)
@@ -155,21 +163,52 @@ class LogbookPanel(private val activity: Activity) {
 
     // --------------------------------------------------------------- summary
 
-    private fun renderSummary(todays: List<RideEntry>) {
-        val t = RideTotals.of(todays)
+    private fun renderSummary(all: List<RideEntry>) {
         val today = ShiftClock.shiftDate(System.currentTimeMillis())
+        val todays = all.filter { it.shiftDate == today }
+        val t = RideTotals.of(todays)
+        val s = ShiftStats.of(todays)
+
         tvShift.text = ShiftClock.label(today) + " 기준 오늘"
         tvNet.text = won(t.net)
         tvCount.text = t.count.toString() + "건"
+        tvTime.text = "콜 " + t.count + "건 · 근무 " + hm(s.workMin) + " · 시간당 " + won(s.perHour)
+        tvWait.text = "총 대기 " + s.waitMin + "분 · 운행 " + s.rideMin + "분"
+        tvDist.text = "운행 " + km(s.rideKm) + " · 배정후이동 " + km(s.pickupKm) + " · 자리이동 " + km(s.idleKm)
         tvFare.text = "총 요금 " + won(t.fare)
         tvFees.text = "수수료 " + won(t.commission) + " · 보험료 " + won(t.insurance)
         tvTransit.text = "교통비 " + won(t.transit) + " · 팁·경유 +" + won(t.tip + t.stopover)
         tvHint.text = if (t.count == 0) {
-            "기사 앱에서 콜을 수락하면 배정 완료 화면을 읽어 자동으로 한 줄 남깁니다."
+            "기사 앱에서 콜을 수락하면 배정 완료 화면을 읽어 자동으로 쏙니다. 콜을 잡은 시각 · 운행 시작 · 운행 완료까지 저절로 기록됩니다."
         } else {
             "콜 " + t.count + "건 평균 순수익 " + won(if (t.count == 0) 0 else t.net / t.count) +
                 (if (t.excludedCount > 0) " · 제외 " + t.excludedCount + "건" else "")
         }
+        renderVs(all, today, t.net)
+    }
+
+    /** 어제(직전 근무일) '같은 시각까지'와 견준다. */
+    private fun renderVs(all: List<RideEntry>, today: String, todayNet: Int) {
+        val prevKey = ShiftClock.addDays(today, -1)
+        val prev = all.filter { it.shiftDate == prevKey }
+        if (prev.isEmpty()) {
+            tvVs.text = "어제 같은 시각 기록 없음 — 하루 지나면 비교가 나옵니다"
+            tvVs.setTextColor(color(R.color.muted))
+            return
+        }
+        val now = System.currentTimeMillis()
+        val elapsedMin = ((now - ShiftClock.shiftStartMs(today)) / 60_000L).toInt().coerceAtLeast(0)
+        val prevNet = ShiftCompare.netUntil(prev, prevKey, elapsedMin)
+        val diff = todayNet - prevNet
+        if (prevNet == 0 && todayNet == 0) {
+            tvVs.text = "어제 같은 시각과 달리 아직 기록이 없습니다"
+            tvVs.setTextColor(color(R.color.muted))
+            return
+        }
+        val arrow = if (diff >= 0) "▲" else "▼"
+        tvVs.text = "어제 같은 시각 대비 " + (if (diff >= 0) "+" else "-") +
+            wonFmt.format(Math.abs(diff)) + "원 " + arrow + " · 어제 " + won(prevNet)
+        tvVs.setTextColor(color(if (diff >= 0) R.color.good else R.color.hot))
     }
 
     private fun renderApps(todays: List<RideEntry>) {
@@ -383,9 +422,25 @@ class LogbookPanel(private val activity: Activity) {
             textSize = 10f
             setTextColor(color(R.color.accent))
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, dp(6), 0)
+            setPadding(0, 0, dp(5), 0)
         }
         top.addView(app)
+        if (entry.grade.isNotBlank()) {
+            val chip = TextView(ctx).apply {
+                text = entry.gradeLabel()
+                textSize = 9.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(gradeColor(entry.grade)))
+                setPadding(dp(5), dp(1), dp(5), dp(1))
+                background = activity.getDrawable(R.drawable.bg_card)
+            }
+            val p = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            p.marginEnd = dp(5)
+            top.addView(chip, p)
+        }
         val time = TextView(ctx).apply {
             text = timeFmt.format(Date(entry.acceptedAt)) + " · " + entry.paymentLabel() +
                 " · " + entry.commissionPct + "%"
@@ -410,6 +465,24 @@ class LogbookPanel(private val activity: Activity) {
             setPadding(0, dp(2), 0, 0)
         }
         row.addView(route)
+
+        // 배정 시각 · 배정후이동 · 운행 · 총소요 · 거리 — 앱이 자동으로 잡아 둔 시간/거리.
+        val timing = ArrayList<String>()
+        timing.add(timeFmt.format(Date(entry.acceptedAt)) + " 배정")
+        entry.waitMin?.let { if (it > 0) timing.add("⏱ " + it + "분 대기") }
+        entry.moveMin?.let { timing.add("이동 " + it + "분") }
+        entry.rideMin?.let { timing.add("운행 " + it + "분") }
+        entry.totalMin?.let { timing.add("총 " + it + "분") }
+        val kmText = ArrayList<String>()
+        entry.pickupDistM?.let { kmText.add(it.toString() + "m") }
+        entry.rideDistKm?.let { kmText.add(String.format(Locale.KOREA, "%.1f", it) + "km") }
+        val timingView = TextView(ctx).apply {
+            text = timing.joinToString(" · ") + (if (kmText.isEmpty()) "" else " · " + kmText.joinToString(" / "))
+            textSize = 10f
+            setTextColor(color(R.color.muted))
+            setPadding(0, dp(3), 0, 0)
+        }
+        row.addView(timingView)
 
         val metaText = StringBuilder("요금 " + won(entry.fare))
         if (entry.tip > 0) metaText.append(" · 팁 +" + won(entry.tip))
@@ -515,6 +588,8 @@ class LogbookPanel(private val activity: Activity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(6), dp(18), 0)
         }
+        var grade = entry.grade
+        gradePicker(box, entry.grade) { grade = it }
         val tip = numberField(box, "팁 (원)", entry.tip)
         val stopover = numberField(box, "경유비 (원)", entry.stopover)
         val transit = numberField(box, "교통비 (원)", entry.transit)
@@ -539,6 +614,7 @@ class LogbookPanel(private val activity: Activity) {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 save(
                     entry.copy(
+                        grade = grade,
                         tip = tip.text.toString().toIntOrNull() ?: 0,
                         stopover = stopover.text.toString().toIntOrNull() ?: 0,
                         transit = transit.text.toString().toIntOrNull() ?: 0,
@@ -564,6 +640,7 @@ class LogbookPanel(private val activity: Activity) {
         }
         val app = CallApp.KAKAO.id
         var payment = RidePayment.PREPAID
+        var grade = CallType.NORMAL.id
 
         val payRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         box.addView(labelView("결제"))
@@ -578,6 +655,8 @@ class LogbookPanel(private val activity: Activity) {
             payRow.addView(chip)
         }
         box.addView(payRow)
+
+        gradePicker(box, grade) { grade = it }
 
         val origin = textField(box, "출발지", "")
         val destination = textField(box, "도착지", "")
@@ -611,7 +690,8 @@ class LogbookPanel(private val activity: Activity) {
                     insurance = Prefs.insurancePerRide(ctx),
                     tip = tip.text.toString().toIntOrNull() ?: 0,
                     transit = transit.text.toString().toIntOrNull() ?: 0,
-                    auto = false
+                    auto = false,
+                    grade = grade
                 )
                 DrivingLogRepository.appendIfNew(ctx, entry)
                 refreshAll(force = true)
@@ -620,6 +700,45 @@ class LogbookPanel(private val activity: Activity) {
             }
         }
         dialog.show()
+    }
+
+    /**
+     * 콜 등급 고르기 — 일반·제휴·추천·프리미엄 (+ 저단가·귀가지원·법인).
+     * 직접 입력하거나 고칠 때 등급을 정하면 표에서 등급 배지와 등급별 효율에 같이 쓰인다.
+     */
+    private fun gradePicker(parent: LinearLayout, initial: String, onChange: (String) -> Unit) {
+        parent.addView(labelView("콜 등급"))
+        val flow = FlowLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            rowGap = dp(4)
+        }
+        val grades = listOf(
+            CallType.NORMAL, CallType.PARTNER, CallType.REC, CallType.VIP,
+            CallType.LOW, CallType.HOME, CallType.CORP
+        )
+        val picked = initial.ifBlank { CallType.NORMAL.id }
+        val chips = ArrayList<Pair<TextView, String>>()
+        for (g in grades) {
+            val chip = TextView(ctx).apply {
+                text = g.labelFor(CallApp.KAKAO.id)
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+                background = activity.getDrawable(R.drawable.bg_chip_off)
+                isClickable = true
+                setTextColor(color(if (g.id == picked) gradeColor(g.id) else R.color.muted))
+            }
+            chip.setOnClickListener {
+                for ((c, id) in chips) c.setTextColor(color(if (id == g.id) gradeColor(id) else R.color.muted))
+                onChange(g.id)
+            }
+            chips.add(chip to g.id)
+            flow.addView(chip)
+        }
+        parent.addView(flow)
     }
 
     private fun labelView(text: String): TextView =
@@ -677,6 +796,17 @@ class LogbookPanel(private val activity: Activity) {
 
     private fun won(value: Int): String = wonFmt.format(value) + "원"
 
+    /** 분 → `11시간 42분` */
+    private fun hm(minutes: Int): String {
+        if (minutes <= 0) return "0분"
+        val h = minutes / 60
+        val m = minutes % 60
+        return if (h > 0) h.toString() + "시간 " + m + "분" else m.toString() + "분"
+    }
+
+    /** km → `168.1km` */
+    private fun km(value: Double): String = String.format(Locale.KOREA, "%.1f", value) + "km"
+
     private fun shortWon(value: Int): String = when {
         value == 0 -> "0"
         value >= 10000 -> (value / 10000) .toString() + "만"
@@ -685,6 +815,17 @@ class LogbookPanel(private val activity: Activity) {
     }
 
     private fun color(res: Int): Int = activity.getColor(res)
+
+    /** 등급 색 — 프리미엄 금·추천가 빨강·일반 초록·제휴 흰색·귀가지원 연한 파랑·법인 파랑. */
+    private fun gradeColor(grade: String): Int = when (grade) {
+        CallType.VIP.id -> R.color.grade_vip
+        CallType.REC.id -> R.color.grade_rec
+        CallType.PARTNER.id -> R.color.grade_partner
+        CallType.LOW.id -> R.color.grade_low
+        CallType.HOME.id -> R.color.grade_home
+        CallType.CORP.id -> R.color.grade_corp
+        else -> R.color.grade_normal
+    }
 
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 

@@ -7,10 +7,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
-import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
-import com.aicallradar.app.data.RideEntry
+import com.aicallradar.app.data.RideTracker
 import com.aicallradar.app.data.ZoneLocator
 import com.aicallradar.app.parse.CallParser
 import com.aicallradar.app.parse.RideParser
@@ -52,6 +51,8 @@ class CallAccessibilityService : AccessibilityService() {
         Notifier.ensureChannels(this)
         // 근처 콜 알림 폴러는 PRO · 알림 켜짐일 때만 실제로 돈다.
         NearbyPoller.ensureStarted(this)
+        // 운행일지 거리 기록용 좌표 콜백(배정~완료 동안만 위치 요청을 유지한다).
+        RideTracker.attach(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -83,8 +84,8 @@ class CallAccessibilityService : AccessibilityService() {
         }
         val parsed = CallParser.parse(texts, CallApp.ofPackage(pkg))
 
-        // 배정 완료(수락된) 화면이면 운행일지에 자동으로 한 줄 남긴다. (읽기만 한다)
-        maybeLogRide(texts, pkg, now)
+        // 배정 완료 화면이면 운행일지에 자동으로 한 줄 남긴다. (읽기만 한다)
+        maybeTrackRide(texts, pkg, now)
 
         if (parsed == null) {
             // 콜 카드가 사라졌으면(10초 안) 다른 기사에게 알릴 'vanished' 신호를 보낸다.
@@ -149,34 +150,28 @@ class CallAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 배정 완료 화면 → 운행일지 자동 기록.
-     * 같은 콜의 화면이 여러 번 다시 그려져도 지문(fp)이 같으면 한 건만 남는다(2시간 창).
+     * 기사 앱 화면 → 운행일지 3단계 추적.
+     *
+     * 배정(잡은 시각·좌표) → 운행 시작(배정후이동) → 운행 완료(운행·총소요·거리) 를
+     * [RideTracker] 가 이어서 남긴다. 화면을 읽기만 하고 아무 것도 누르지 않는다.
      */
-    private fun maybeLogRide(texts: List<String>, pkg: String, now: Long) {
+    private fun maybeTrackRide(texts: List<String>, pkg: String, now: Long) {
         if (!Prefs.logbookEnabled(this)) return
         val appId = RideParser.appForPackage(pkg)
+        val stage = try {
+            RideParser.stageOf(texts)
+        } catch (t: Throwable) {
+            Log.w(TAG, "ride stage failed", t)
+            null
+        } ?: return
         val ride = try {
             RideParser.parse(texts, appId, now)
         } catch (t: Throwable) {
             Log.w(TAG, "ride parse failed", t)
             null
-        } ?: return
-        val entry = RideEntry(
-            id = "ride-" + now + "-" + ride.fp,
-            acceptedAt = now,
-            app = ride.app,
-            origin = ride.origin,
-            destination = ride.destination,
-            fare = ride.fare,
-            payment = ride.payment,
-            commissionPct = ride.commissionPct,
-            insurance = Prefs.insurancePerRide(this),
-            fp = ride.fp,
-            auto = true
-        )
-        if (DrivingLogRepository.appendIfNew(this, entry)) {
-            Log.i(TAG, "ride logged: " + ride.origin + " → " + ride.destination + " " + ride.fare)
         }
+        val loc = ZoneLocator.lastLocation(this)
+        RideTracker.onScreen(this, appId, stage, ride, now, loc?.first, loc?.second)
     }
 
     /** 화면에서 콜 카드가 사라졌을 때 10초 안이면 'vanished' 핑을 보낸다(로컬 기록·알림 없음). */
@@ -201,6 +196,16 @@ class CallAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         // 사용자가 접근성 서비스를 끄면 여기로 온다. 따로 정리할 상태는 없다.
+    }
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        RideTracker.detach()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        RideTracker.detach()
+        super.onDestroy()
     }
 
     /**
