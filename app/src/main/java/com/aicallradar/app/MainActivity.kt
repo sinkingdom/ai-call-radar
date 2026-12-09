@@ -31,9 +31,9 @@ import java.util.Locale
  * AI 콜레이더 첫 화면 — 앱을 열면 바로 실시간 레이더 지도가 뜬다.
  *
  * 위에서부터: 헤더(AI 콜레이더 · PRO 뱃지 · ⚙️) → 권한 안내 배너(꺼졌을 때만)
- * → 오늘 순수익·실시간 감시 상태 요약 바 → 지도(WebView) 또는 운행일지 → 하단 레이더/운행일지 바.
+ * → 오늘 순수익·실시간 감시 상태 요약 바 → 지도(WebView) / 수신 콜 / 운행일지 → 하단 3탭 바.
  *
- * 설정 항목(권한·플로팅 바·PRO 코드)은 [SettingsActivity] 로 모두 옮겼다.
+ * 설정 항목(권한·플로팅 바·PRO 코드·약관)은 [SettingsActivity] 로 모두 옮겼다.
  */
 class MainActivity : Activity() {
 
@@ -48,8 +48,10 @@ class MainActivity : Activity() {
     private lateinit var tvToday: TextView
 
     private lateinit var pageRadar: View
+    private lateinit var pageCalls: View
     private lateinit var pageLog: View
     private lateinit var tabRadar: TextView
+    private lateinit var tabCalls: TextView
     private lateinit var tabLog: TextView
 
     private lateinit var web: WebView
@@ -58,7 +60,12 @@ class MainActivity : Activity() {
     private lateinit var tvMapError: TextView
 
     private lateinit var logbook: LogbookPanel
-    private var logTabSelected = false
+    private lateinit var callsPanel: CallsPanel
+
+    /** 메인 화면 탭 — 500m 레이더(지도) · 수신 콜 · 운행일지. */
+    private enum class Tab { RADAR, CALLS, LOG }
+
+    private var currentTab = Tab.RADAR
 
     private var pageReady = false
     private var mapFailed = false
@@ -71,11 +78,13 @@ class MainActivity : Activity() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (logTabSelected) {
-                logbook.refreshAll()
-            } else {
-                renderHeader()
-                renderSummary()
+            when (currentTab) {
+                Tab.LOG -> logbook.refreshAll()
+                Tab.CALLS -> callsPanel.refreshAll()
+                Tab.RADAR -> {
+                    renderHeader()
+                    renderSummary()
+                }
             }
             handler.postDelayed(this, TICK_MS)
         }
@@ -119,6 +128,7 @@ class MainActivity : Activity() {
         renderSummary()
         updatePermissionBanner()
         logbook.refreshAll(force = true)
+        callsPanel.refreshAll(force = true)
         handler.removeCallbacks(tick)
         handler.post(tick)
         try {
@@ -154,8 +164,8 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (logTabSelected) {
-            selectTab(log = false)
+        if (currentTab != Tab.RADAR) {
+            selectTab(Tab.RADAR)
             return
         }
         super.onBackPressed()
@@ -175,8 +185,10 @@ class MainActivity : Activity() {
         tvToday = findViewById(R.id.tvToday)
 
         pageRadar = findViewById(R.id.pageRadar)
+        pageCalls = findViewById(R.id.pageCalls)
         pageLog = findViewById(R.id.pageLog)
         tabRadar = findViewById(R.id.tabRadar)
+        tabCalls = findViewById(R.id.tabCalls)
         tabLog = findViewById(R.id.tabLog)
 
         web = findViewById(R.id.webView)
@@ -195,7 +207,7 @@ class MainActivity : Activity() {
         // PRO 뱃지를 눌러도 설정(이용권 상태)으로 간다.
         tvTier.setOnClickListener(openSettings)
         // 오늘 순수익을 누르면 운행일지로 바로 넘어간다.
-        findViewById<View>(R.id.hudToday).setOnClickListener { selectTab(log = true) }
+        findViewById<View>(R.id.hudToday).setOnClickListener { selectTab(Tab.LOG) }
     }
 
     // ----------------------------------------------------------- tabs
@@ -203,22 +215,29 @@ class MainActivity : Activity() {
     private fun setupTabs() {
         logbook = LogbookPanel(this)
         logbook.setup()
-        tabRadar.setOnClickListener { selectTab(log = false) }
-        tabLog.setOnClickListener { selectTab(log = true) }
-        selectTab(log = false)
+        callsPanel = CallsPanel(this)
+        callsPanel.setup()
+        tabRadar.setOnClickListener { selectTab(Tab.RADAR) }
+        tabCalls.setOnClickListener { selectTab(Tab.CALLS) }
+        tabLog.setOnClickListener { selectTab(Tab.LOG) }
+        selectTab(Tab.RADAR)
     }
 
-    private fun selectTab(log: Boolean) {
-        logTabSelected = log
-        pageRadar.visibility = if (log) View.GONE else View.VISIBLE
-        pageLog.visibility = if (log) View.VISIBLE else View.GONE
-        styleTab(tabRadar, !log)
-        styleTab(tabLog, log)
-        if (log) {
-            logbook.refreshAll(force = true)
-        } else {
-            renderSummary()
-            pushLocation(force = true)
+    private fun selectTab(tab: Tab) {
+        currentTab = tab
+        pageRadar.visibility = if (tab == Tab.RADAR) View.VISIBLE else View.GONE
+        pageCalls.visibility = if (tab == Tab.CALLS) View.VISIBLE else View.GONE
+        pageLog.visibility = if (tab == Tab.LOG) View.VISIBLE else View.GONE
+        styleTab(tabRadar, tab == Tab.RADAR)
+        styleTab(tabCalls, tab == Tab.CALLS)
+        styleTab(tabLog, tab == Tab.LOG)
+        when (tab) {
+            Tab.LOG -> logbook.refreshAll(force = true)
+            Tab.CALLS -> callsPanel.refreshAll(force = true)
+            Tab.RADAR -> {
+                renderSummary()
+                pushLocation(force = true)
+            }
         }
     }
 

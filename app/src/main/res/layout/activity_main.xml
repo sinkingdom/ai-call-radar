@@ -267,6 +267,65 @@
             </LinearLayout>
         </FrameLayout>
 
+        <!-- PAGE: MY CALLS (내 수신 콜 — 내 폰이 포착한 콜 전부, 최신순) -->
+        <ScrollView
+            android:id="@+id/pageCalls"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="16dp"
+                android:paddingTop="4dp"
+                android:paddingRight="16dp"
+                android:paddingBottom="20dp">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="내 수신 콜" />
+
+                    <TextView
+                        android:id="@+id/tvCallsSummary"
+                        style="@style/RowDesc"
+                        android:text="기록을 불러오는 중" />
+
+                    <TextView
+                        android:id="@+id/tvCallsHint"
+                        style="@style/RowDesc"
+                        android:layout_marginTop="2dp"
+                        android:text="내 폰에 들어왔던 콜을 최신순으로 모읍니다. 배정이 완료된 콜만 보는 운행일지와 다릅니다.\n순위 자리의 — 는 아직 순위 집계 전이라는 뜻입니다." />
+
+                    <TextView
+                        android:id="@+id/tvCallsEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="3dp"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="14dp"
+                        android:text="아직 수신 콜 기록이 없습니다.\n접근성 서비스를 켜면 콜이 뜰 때마다 여기에 쌓입니다."
+                        android:textColor="@color/muted"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/callsList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
         <!-- PAGE: LOGBOOK (운행일지) -->
         <ScrollView
             android:id="@+id/pageLog"
@@ -629,9 +688,22 @@
             android:gravity="center"
             android:paddingTop="11dp"
             android:paddingBottom="11dp"
-            android:text="📡 레이더 (지도)"
+            android:text="📡 500m 레이더"
             android:textColor="@color/accent"
-            android:textSize="12sp"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tabCalls"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp"
+            android:text="📥 수신 콜"
+            android:textColor="@color/muted"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -644,7 +716,7 @@
             android:paddingBottom="11dp"
             android:text="📒 운행일지"
             android:textColor="@color/muted"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

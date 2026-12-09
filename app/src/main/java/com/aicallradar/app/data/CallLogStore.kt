@@ -59,6 +59,17 @@ object CallLogStore {
         }
     }
 
+    /** 테스트용 — 캐시와 파일을 비운다(실제 기기 동작에는 쓰이지 않는다). */
+    fun resetForTest(c: Context) {
+        synchronized(lock) {
+            cache = null
+            try {
+                file(c).delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun rewrite(c: Context, list: List<CallRecord>) {
         try {
             val target = file(c)

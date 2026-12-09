@@ -1,6 +1,8 @@
 package com.aicallradar.app
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.Switch
@@ -48,6 +50,7 @@ class SettingsActivity : Activity() {
         setupChecklist()
         setupFloat()
         setupTier()
+        setupLegal()
         setupVersion()
     }
 
@@ -186,6 +189,29 @@ class SettingsActivity : Activity() {
         tvTierBadge.background = getDrawable(if (status.isPro) R.drawable.bg_pill_good else R.drawable.bg_chip_off)
     }
 
+    // ----------------------------------------------------------------- legal
+
+    /**
+     * 설정 아래 약관·안내 4종 — 누르면 공유 서버의 해당 페이지를 연다.
+     * 서버 주소는 앱이 쓰는 값(Prefs.serverUrl)을 그대로 따르므로, 서버를 바꿔도 링크가 같이 움직인다.
+     */
+    private fun setupLegal() {
+        findViewById<TextView>(R.id.btnGuide).setOnClickListener { openLegal("/guide") }
+        findViewById<TextView>(R.id.btnTerms).setOnClickListener { openLegal("/terms") }
+        findViewById<TextView>(R.id.btnPrivacy).setOnClickListener { openLegal("/privacy") }
+        findViewById<TextView>(R.id.btnLocTerms).setOnClickListener { openLegal("/location-terms") }
+    }
+
+    private fun openLegal(path: String) {
+        val base = Prefs.serverUrl(this).trim().trimEnd('/')
+        val url = if (base.isEmpty()) "http://175.45.201.150:8082" + path else base + path
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            toast("약관 페이지를 열 수 있는 앱이 없습니다: " + url)
+        }
+    }
+
     private fun setupVersion() {
         val name = try {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -193,7 +219,7 @@ class SettingsActivity : Activity() {
             null
         }
         findViewById<TextView>(R.id.tvVersion).text =
-            "AI 콜레이더 v" + (name ?: "1.0.3") + "\n" +
+            "AI 콜레이더 v" + (name ?: "1.0.4") + "\n" +
                 "화면을 읽어 알려 주기만 합니다. 콜 수락·자동 클릭·매크로 기능은 없습니다."
     }
 

@@ -1,0 +1,242 @@
+package com.aicallradar.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.aicallradar.app.data.CallLogStore
+import com.aicallradar.app.data.CallRank
+import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.CallTypeStyle
+import com.aicallradar.app.data.ShiftClock
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 📥 내 수신 콜 — 내 폰이 포착한 콜을 최신순으로 보여 준다.
+ *
+ * 운행일지([LogbookPanel])는 **배정이 완료된 운행**만 다루고, 여기에는 콜 카드가 떴던 모든 콜이 남는다
+ * (기기 안 `calls.jsonl`, 최대 1,200건). 시각 · 등급 색 배지 · 출발→도착 · 요금을 한 줄씩 보여 주고,
+ * 한 건을 누르면 상세(결제·실수령·배지·스팟)를 띄운다.
+ */
+class CallsPanel(private val activity: Activity) {
+
+    private lateinit var tvSummary: TextView
+    private lateinit var tvHint: TextView
+    private lateinit var list: LinearLayout
+    private lateinit var tvEmpty: TextView
+
+    private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
+    private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
+    private val dayFmt = SimpleDateFormat("MM/dd", Locale.KOREA)
+
+    private val ctx: Context get() = activity
+
+    /** 마지막으로 그린 기록의 서명 — 같은 데이터면 다시 그리지 않는다. */
+    private var lastKey: String = ""
+
+    fun setup() {
+        tvSummary = activity.findViewById(R.id.tvCallsSummary)
+        tvHint = activity.findViewById(R.id.tvCallsHint)
+        list = activity.findViewById(R.id.callsList)
+        tvEmpty = activity.findViewById(R.id.tvCallsEmpty)
+        refreshAll(force = true)
+    }
+
+    fun refreshAll(force: Boolean = false) {
+        if (!::list.isInitialized) return
+        val all = CallLogStore.recent(ctx, MAX_ROWS)
+        val now = System.currentTimeMillis()
+        val key = all.size.toString() + "|" + (all.firstOrNull()?.id ?: "") + "|" + (now / 60_000L)
+        if (!force && key == lastKey) return
+        lastKey = key
+
+        val last15 = all.count { now - it.receivedAt <= 15L * 60_000L }
+        val shift = ShiftClock.shiftDate(now)
+        val today = all.count { ShiftClock.shiftDate(it.receivedAt) == shift }
+        tvSummary.text = "최근 15분 " + last15 + "건 · 이번 근무일 " + today + "건 · 전체 " + all.size + "건"
+        tvHint.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+
+        list.removeAllViews()
+        tvEmpty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+
+        var lastDay = ""
+        for (record in all) {
+            val day = dayFmt.format(Date(record.receivedAt))
+            if (day != lastDay) {
+                lastDay = day
+                list.addView(dayHeader(record.receivedAt, all.count {
+                    dayFmt.format(Date(it.receivedAt)) == day
+                }))
+            }
+            list.addView(callRow(record))
+        }
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    private fun dayHeader(at: Long, count: Int): TextView {
+        val label = if (ShiftClock.shiftDate(at) == ShiftClock.shiftDate(System.currentTimeMillis())) {
+            "오늘 (" + ShiftClock.label(ShiftClock.shiftDate(at)) + ")"
+        } else {
+            dayFmt.format(Date(at)) + " · " + ShiftClock.label(ShiftClock.shiftDate(at))
+        }
+        return TextView(ctx).apply {
+            text = label + " · " + count + "건"
+            textSize = 11f
+            setTextColor(color(R.color.accent))
+            setPadding(0, dp(10), 0, dp(4))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    }
+
+    private fun callRow(record: CallRecord): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = activity.getDrawable(R.drawable.bg_chip_off)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            isClickable = true
+            setOnClickListener { showDetail(record) }
+            val p = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            p.topMargin = dp(6)
+            layoutParams = p
+        }
+
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val badge = TextView(ctx).apply {
+            text = CallType.fromId(record.type).short
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(CallTypeStyle.colorInt(record.type) ?: color(R.color.muted))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            background = pill(CallTypeStyle.colorInt(record.type))
+        }
+        top.addView(badge)
+
+        val time = TextView(ctx).apply {
+            text = timeFmt.format(Date(record.receivedAt)) + " · " + record.appLabel()
+            textSize = 10f
+            setTextColor(color(R.color.muted))
+            setPadding(dp(7), 0, 0, 0)
+        }
+        top.addView(time, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        // 순위 자리 — 서버가 같은 콜을 받은 기기 수·순서를 주기 전에는 '—' 로 비워 둔다(가짜 숫자 없음).
+        val rank = CallRank.of(record)
+        top.addView(TextView(ctx).apply {
+            text = rank.label()
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(color(if (rank.known) R.color.accent else R.color.muted))
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+            background = pill(if (rank.known) color(R.color.accent) else null)
+            contentDescription = rank.describe()
+            val p = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            p.marginEnd = dp(7)
+            layoutParams = p
+        })
+
+        top.addView(TextView(ctx).apply {
+            text = money(record.fare, record.isCash)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(color(if (record.fare > 0) R.color.good else R.color.muted))
+        })
+        row.addView(top)
+
+        row.addView(TextView(ctx).apply {
+            text = routeLabel(record)
+            textSize = 12.5f
+            setTextColor(color(R.color.text))
+            maxLines = 2
+            setPadding(0, dp(3), 0, 0)
+        })
+
+        val meta = StringBuilder("실수령 " + money(record.netFare, record.isCash))
+        if (record.isCash) meta.append(" (수수료 20% 반영)")
+        if (record.badges.isNotEmpty()) meta.append(" · " + record.badges.joinToString(" · "))
+        row.addView(TextView(ctx).apply {
+            text = meta.toString()
+            textSize = 10f
+            setTextColor(color(R.color.muted))
+            setPadding(0, dp(1), 0, 0)
+        })
+
+        return row
+    }
+
+    private fun showDetail(record: CallRecord) {
+        val body = StringBuilder()
+        body.append("시각  ").append(timeFmt.format(Date(record.receivedAt))).append("\n")
+        body.append("콜 종류  ").append(record.typeLabel()).append("\n")
+        body.append("콜 앱  ").append(record.appLabel()).append("\n")
+        body.append("출발  ").append(record.origin.ifBlank { "-" }).append("\n")
+        body.append("도착  ").append(record.destination.ifBlank { "-" }).append("\n")
+        body.append("표시 요금  ").append(money(record.fare, record.isCash)).append("\n")
+        body.append("결제  ").append(if (record.isCash) "현금" else "P(선결제)").append("\n")
+        body.append("실수령  ").append(money(record.netFare, record.isCash)).append("\n")
+        if (record.zoneId.isNotBlank() && record.zoneId != "unknown") {
+            body.append("스팟  ").append(record.zoneId).append("\n")
+        }
+        val rank = CallRank.of(record)
+        body.append("수신 순위  ").append(rank.describe())
+        if (record.badges.isNotEmpty()) {
+            body.append("배지  ").append(record.badges.joinToString(" · "))
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("수신 콜 상세")
+            .setMessage(body.toString().trim())
+            .setPositiveButton("닫기", null)
+            .show()
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    private fun routeLabel(record: CallRecord): String {
+        val from = record.origin.ifBlank { "-" }
+        val to = record.destination.ifBlank { "-" }
+        return from + " → " + to
+    }
+
+    /** 현금 콜은 '원', 선결제(P) 콜은 'P'로 표기한다. */
+    private fun money(value: Int, cash: Boolean): String =
+        wonFmt.format(value) + if (cash) "원" else "P"
+
+    private fun pill(tint: Int?): GradientDrawable {
+        val c = tint ?: color(R.color.muted)
+        return GradientDrawable().apply {
+            cornerRadius = dp(7).toFloat()
+            setColor((c and 0x00FFFFFF) or 0x1A000000)
+            setStroke(dp(1), (c and 0x00FFFFFF) or 0x40000000)
+        }
+    }
+
+    private fun color(id: Int): Int = activity.getColor(id)
+
+    private fun dp(value: Int): Int =
+        (value * activity.resources.displayMetrics.density).toInt()
+
+    companion object {
+        /** 기기에 남는 기록(1,200건) 중 화면에는 최근 300건까지 보여 준다. */
+        private const val MAX_ROWS = 300
+    }
+}

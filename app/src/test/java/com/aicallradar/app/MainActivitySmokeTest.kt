@@ -2,6 +2,7 @@ package com.aicallradar.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import android.widget.TextView
 import com.aicallradar.app.data.DrivingLogRepository
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** 실제 기기 없이 액티비티가 뜨고 PRO 배지·체험 기간 계산이 맞는지 확인한다. */
@@ -128,6 +130,45 @@ class MainActivitySmokeTest {
         val activity = launch()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.pageRadar).visibility)
         assertEquals(View.GONE, activity.findViewById<View>(R.id.pageLog).visibility)
+    }
+
+    // --------------------------------------------------- 메인 3탭 (레이더·수신 콜·운행일지)
+
+    @Test
+    fun mainScreenHasThreeTabs() {
+        val activity = launch()
+        assertEquals("📡 500m 레이더", text(activity, R.id.tabRadar))
+        assertEquals("📥 수신 콜", text(activity, R.id.tabCalls))
+        assertEquals("📒 운행일지", text(activity, R.id.tabLog))
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.pageCalls).visibility)
+    }
+
+    // ------------------------------------------------------------- 약관·안내
+
+    @Test
+    fun settingsScreenHasAllFourLegalLinks() {
+        val settings = launchSettings()
+        for (id in listOf(R.id.btnGuide, R.id.btnTerms, R.id.btnPrivacy, R.id.btnLocTerms)) {
+            assertNotNull(settings.findViewById<View>(id))
+        }
+    }
+
+    @Test
+    fun eachLegalLinkOpensItsPageOnTheServer() {
+        val paths = mapOf(
+            R.id.btnGuide to "/guide",
+            R.id.btnTerms to "/terms",
+            R.id.btnPrivacy to "/privacy",
+            R.id.btnLocTerms to "/location-terms"
+        )
+        for ((id, path) in paths) {
+            val settings = launchSettings()
+            settings.findViewById<View>(id).performClick()
+            val intent = shadowOf(settings).nextStartedActivity
+            assertNotNull("$path 열기", intent)
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertTrue(intent.data.toString(), intent.data.toString().endsWith(path))
+        }
     }
 
     @Test

@@ -323,6 +323,142 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
+            <!-- ============== 약관 및 안내 ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="약관 및 안내" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="공지사항 · 이용안내" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="설치·권한 설정, 화면 안내, 버전 소식" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnGuide"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="보기" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="서비스 이용약관" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="서비스 내용·금지 행위·책임 범위" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnTerms"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="보기" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="개인정보 처리방침" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="수집 항목·보관 기간·접근성 권한 사용 목적" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnPrivacy"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="보기" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="2dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="위치정보 이용약관" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="위치 수집 목적·보유 기간·이용자 권리" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnLocTerms"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="보기" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="약관 전문은 공유 서버의 웹 페이지로 열립니다."
+                    android:textColor="@color/muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tvVersion"
                 android:layout_width="match_parent"
