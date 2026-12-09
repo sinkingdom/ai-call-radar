@@ -1721,6 +1721,18 @@ function followCircleToCenter() {
     radarRaf = 0;
     if (!kmeCircle || !kmap) return;
     kmeCircle.setPosition(kmap.getCenter());
+    /* 드래그·확대 중에도 4방향 원이 파란 원 둘레에 붙어 함께 움직이게 한다(정북 0°·정동 90°·정남 180°·정서 270°).
+       방향 칩으로 자리를 고정한 동안(ringPin)은 그 배치를 그대로 지킨다. */
+    if (!ringPin && Object.keys(kRingCircles).length) {
+      const c = kmap.getCenter();
+      const spread = ringSpreadM(radarRadius);
+      RING_DIRS.forEach(d => {
+        const circ = kRingCircles[d.id];
+        if (!circ) return;
+        const p = offsetLatLng(c.getLat(), c.getLng(), d.bearing, spread);
+        circ.setPosition(new kakao.maps.LatLng(p.lat, p.lng));
+      });
+    }
   });
 }
 
@@ -1755,10 +1767,14 @@ function setRadarCenter(lat, lng, opts) {
     myZone.lat = la; myZone.lng = ln;
   }
   ensureMeOverlay();
+  /* 파란 원이 움직였으면 4방향 원 좌표·지도 원도 같은 중심으로 즉시 맞춘다(5m 이상이면 재계산).
+     이름·집계 네트워크 호출은 buildRingZones 안의 80m/8초 스로틀이 맡는다. */
+  if (ringAnchorPoint()) ensureRingOverlays();
   if (!o.force && moved < 25) return;
   render();
-  pollSummary(true);
-  pollRecentCalls(true);
+  /* /api/summary·recent-calls 는 8초/9초 스로틀을 그대로 지킨다 — 80m 넘게 움직였을 때만 앞당긴다. */
+  pollSummary(moved >= 80);
+  pollRecentCalls(moved >= 80);
 }
 
 function updateRadiusUi() {
@@ -1814,10 +1830,10 @@ function allZones() {
    최대 5개. 지역을 옮기면 자동으로 그 동네 기준으로 바뀐다(멀리 있는 0건 구역은 숨긴다). */
 function zoneListForView(zones) {
   const me = zones.find(z => z.id === '__me') || null;
-  /* 위치가 잡혔으면 [내 위치] 다음에 북(12시)→동(3시)→남(6시)→서(9시) 순서 그대로. */
+  /* 위치가 잡혔으면 동·서·남·북 4개 칩만 — 북(12시)→동(3시)→남(6시)→서(9시) 순서 그대로.
+     [내 위치] 칩은 넣지 않는다: 지도 위 📍 내 위치 버튼이 같은 일을 하고, 칩은 4방향만 남긴다. */
   if (ringAnchorPoint()) {
-    const ring = zones.filter(z => z.ring);
-    return me ? [me].concat(ring) : ring;
+    return zones.filter(z => z.ring);
   }
   const others = zones.filter(z => z.id !== '__me');
   if (!refPoint()) return zones;   // 위치를 아직 모르면 기존처럼 전체 표시
@@ -1937,19 +1953,30 @@ function offsetLatLng(lat, lng, bearing, distM) {
   return { lat: lat + dLat, lng: lng + dLng };
 }
 
+/* 4방향 원 좌표는 파란 원(radarCenter)과 항상 같은 중심을 써야 한다.
+   그래서 좌표 재계산은 5m만 움직여도 즉시 하고, 비싼 네트워크(역지오코딩·집계)만 80m/8초로 묶는다. */
+const RING_STEP_M = 5;          // 이만큼만 움직여도 4방향 원을 새 중심으로 다시 계산
+const RING_GEO_STEP_M = 80;     // 동네 이름 역지오코딩은 80m 이상 움직였을 때만
+const RING_GEO_GAP_MS = 8000;   // 이름이 비어 있을 때도 8초에 한 번까지만
+let ringGeoAnchor = null;       // 마지막으로 역지오코딩을 요청한 기준 좌표
+let ringGeoSentAt = 0;
+
 /* 기준 좌표·반경이 그대로면 만들어 둔 4개 구역을 다시 준다. */
 function buildRingZones(force) {
   const a = ringAnchorPoint();
   if (!a) {
-    if (ringZones.length) { ringZones = []; ringDongs = {}; }
+    if (ringZones.length) { ringZones = []; ringDongs = {}; ringAnchor = null; }
     return ringZones;
   }
   const moved = ringAnchor ? distMeters(ringAnchor.lat, ringAnchor.lng, a.lat, a.lng) : Infinity;
-  if (!force && ringZones.length && moved < 60 && ringAnchorRadius === radarRadius) return ringZones;
+  const radiusChanged = ringAnchorRadius !== radarRadius;
+  if (!force && ringZones.length && moved < RING_STEP_M && !radiusChanged) return ringZones;
   ringAnchor = { lat: a.lat, lng: a.lng };
   ringAnchorRadius = radarRadius;
   const spread = ringSpreadM(radarRadius);
-  ringDongs = {};
+  const geoMoved = ringGeoAnchor ? distMeters(ringGeoAnchor.lat, ringGeoAnchor.lng, a.lat, a.lng) : Infinity;
+  /* 300m 넘게 옮겨 왔으면 예전 동네 이름은 틀린 이름이 된다 — 지우고 새로 조회한다. */
+  if (!ringGeoAnchor || geoMoved >= 300) ringDongs = {};
   ringZones = RING_DIRS.map(d => {
     const c = offsetLatLng(a.lat, a.lng, d.bearing, spread);
     const key = c.lat.toFixed(3) + ',' + c.lng.toFixed(3);
@@ -1961,7 +1988,14 @@ function buildRingZones(force) {
     };
   });
   applyRingNames();
-  reverseGeocodeRing();
+  /* 좌표는 위에서 이미 맞췄다. 동네 이름만 80m 이동 또는 8초 간격으로 다시 조회한다. */
+  const missingName = ringZones.some(z => !ringDongs[z.id]);
+  if (radiusChanged || geoMoved >= RING_GEO_STEP_M ||
+      (missingName && Date.now() - ringGeoSentAt >= RING_GEO_GAP_MS)) {
+    ringGeoAnchor = { lat: a.lat, lng: a.lng };
+    ringGeoSentAt = Date.now();
+    reverseGeocodeRing();
+  }
   return ringZones;
 }
 
