@@ -807,7 +807,7 @@
   .tbl-head { padding: 0 11px 5px; font-size: 8.5px; line-height: 1.2; color: var(--muted); font-weight: 700; letter-spacing: -0.2px; }
   .tbl-head .h-num { text-align: right; }
   .trow { padding: 9px 11px; border-top: 1px solid rgba(148, 163, 184, 0.11); cursor: pointer; }
-  .trow:nth-child(even) { background: rgba(255, 255, 255, 0.022); }
+  .trow.alt { background: rgba(255, 255, 255, 0.022); }
   .trow.open { background: rgba(56, 189, 248, 0.10); }
   .trow.excluded { opacity: 0.42; }
   .c-no { display: flex; justify-content: center; }
@@ -3464,7 +3464,7 @@ function renderTable(rides, s, an) {
     const mv = moveMinOf(r), rn = runMinOf(r), tt = totalMinOf(r);
     const a = an && an.rows[i] ? an.rows[i] : null;
     const open = openRideId === r.id;
-    html += '<div class="trow ' + (open ? 'open ' : '') + (r.excluded ? 'excluded' : '') + '" onclick="logToggle(\'' + esc(r.id) + '\')">' +
+    html += '<div class="trow ' + (i % 2 ? 'alt ' : '') + (open ? 'open ' : '') + (r.excluded ? 'excluded' : '') + '" onclick="logToggle(\'' + esc(r.id) + '\')">' +
       '<div class="c-no"><span class="nbadge">' + (i + 1) + '</span></div>' +
       '<div class="c-route">' +
         '<div class="r1">' +
