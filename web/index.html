@@ -2198,7 +2198,8 @@ function setMyLocation(lat, lng, opts) {
   ensureMeOverlay();
 
   if (kmap && followRadar) {
-    if (firstFix || o.center === true) focusRadarView();
+    // 처음 잡힌 위치·앱이 새로 연 화면·멀리(400m+) 옮겨 온 자리면 4방향 원이 다 보이게 화면을 다시 맞춘다.
+    if (firstFix || o.center === true || movedGps > 400) focusRadarView();
     kmap.panTo(new kakao.maps.LatLng(la, ln));
     myCentered = true;
   }
