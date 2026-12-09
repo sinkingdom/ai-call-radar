@@ -1218,28 +1218,28 @@ const ZONES = [
   { id: 'hanti',       name: '한티역 사거리',   short: '한티역',       x: 248, y: 222 }
 ];
 
-/* 시계 방향 6방향 주변 바운더리 — 내 위치(또는 GPS 가 없을 때 지도 중심)를 기준으로
-   12시(북) · 2시(북동) · 4시(남동) · 6시(남) · 8시(남서) · 10시(북서) 방향에 자동 생성한다.
-   방향별 중심은 '내 반경' 원(반경 500m/1km)에 딱 붙거나 살짝 겹치게 둔다. */
+/* 동·서·남·북 4방향 주변 바운더리 — 지금 보고 있는 중심(내 위치 또는 지도 중심)을 기준으로
+   북(12시, 0°) · 동(3시, 90°) · 남(6시, 180°) · 서(9시, 270°) 방향에 자동 생성한다.
+   90° 간격이라 4개 원끼리 겹치지 않고, 중심을 반경의 2배(+50m)에 두어 내 원과도 겹치지 않는다. */
 const RING_DIRS = [
   { id: '__ring_0',   bearing: 0,   clock: '12시', compass: '북' },
-  { id: '__ring_60',  bearing: 60,  clock: '2시',  compass: '북동' },
-  { id: '__ring_120', bearing: 120, clock: '4시',  compass: '남동' },
+  { id: '__ring_90',  bearing: 90,  clock: '3시',  compass: '동' },
   { id: '__ring_180', bearing: 180, clock: '6시',  compass: '남' },
-  { id: '__ring_240', bearing: 240, clock: '8시',  compass: '남서' },
-  { id: '__ring_300', bearing: 300, clock: '10시', compass: '북서' }
+  { id: '__ring_270', bearing: 270, clock: '9시',  compass: '서' }
 ];
 
-/* 주변 바운더리 중심까지의 거리 — 반경 원끼리 접하거나(500m) 살짝 겹치게(1km) */
-function ringSpreadM(r) { return r >= 1000 ? 1800 : 1000; }
+/* 주변 바운더리 중심까지의 거리 — 반경의 정확히 2배(+50m)라 내 원과 4개 원이 서로 겹치지 않는다.
+   2r × √2 > 2r 이므로 90° 간격이면 원끼리는 2r 이상 떨어져 살짝 여유가 생긴다. 500m→1,050m · 1km→2,050m */
+function ringSpreadM(r) { return r * 2 + 50; }
 
-let ringZones = [];          // 지금 기준 좌표 둘레의 6개 구역(방향 순서 그대로)
-let ringAnchor = null;       // 이 6개 구역을 만든 기준 좌표
+let ringZones = [];          // 지금 기준 좌표 둘레의 4개 구역(방향 순서 그대로)
+let ringAnchor = null;       // 이 4개 구역을 만든 기준 좌표
 let ringAnchorRadius = 0;    // 만들 때의 반경(바뀌면 다시 만든다)
 let ringDongs = {};          // zone id → 역지오코딩으로 찾은 동 이름
 let ringDongCache = {};      // 'lat,lng' → 동 이름(자리를 다시 볼 때 재사용)
 let ringGeoSeq = 0;
 let liveRing = {};           // zone id → 서버가 센 방향별 실수신 집계
+let ringPin = null;          // 방향 칩을 눌러 들여다보는 동안 고정한 기준 좌표 — 지도가 그 구역으로 옮겨 가도 4방향 배치·칩이 그대로 남는다
 
 let selectedApps = (() => {
   try {
@@ -1341,7 +1341,7 @@ function realFor(z) {
     };
   }
   if (z.ring) {
-    /* 6방향 바운더리 집계 — 서버가 그 방향 구역 중심 반경으로 센 값만 쓴다. */
+    /* 4방향 바운더리 집계 — 서버가 그 방향 구역 중심 반경으로 센 값만 쓴다. */
     const r = liveRing[z.id];
     if (!r) return null;
     return {
@@ -1423,6 +1423,9 @@ function showTab(id, el) {
 }
 
 function moveToZone(id) {
+  /* 방향 칩을 누르면 지도만 그 구역으로 옮기고 4방향 배치는 지금 자리에 고정한다(칩·원이 사라지지 않게).
+     내 위치나 다른 곳으로 돌아가면 고정을 풀고 새 중심 기준으로 4방향을 다시 만든다. */
+  if (String(id).indexOf('__ring_') === 0) pinRingAnchor(); else unpinRingAnchor();
   currentZoneId = id;
   zonePickPinned = true;
   followMe = (id === '__me');
@@ -1479,7 +1482,7 @@ function render() {
 
   const zones = allZones();
   if (currentZoneId === '__me' && !myZone) currentZoneId = ringZones[0] ? ringZones[0].id : 'seolleung_s';
-  /* 위치가 잡혀 6방향 구역으로 바뀌면, 예전에 고른 강남 스팟은 이 목록에 없다. */
+  /* 위치가 잡혀 4방향 구역으로 바뀌면, 예전에 고른 강남 스팟은 이 목록에 없다. */
   if (!zones.some(z => z.id === currentZoneId)) {
     currentZoneId = myZone ? '__me' : (ringZones[0] ? ringZones[0].id : currentZoneId);
     zonePickPinned = false;
@@ -1512,7 +1515,7 @@ function render() {
   rankEl.textContent = cs.rank ? `${cs.rank}순위` : '—';
   rankEl.style.color = cs.rank === 1 ? 'var(--good)' : (cs.rank && cs.rank <= 2) ? 'var(--accent)' : cs.rank ? 'var(--warn)' : 'var(--muted)';
 
-  /* 추천: 주변 6방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
+  /* 추천: 주변 4방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
      위치를 모를 때는 예전처럼 반경 10km 안의 강남 스팟에서 고른다. */
   let pool;
   if (ringAnchorPoint()) {
@@ -1679,7 +1682,7 @@ function fmtRadius(m) { return m >= 1000 ? (m / 1000) + 'km' : m + 'm'; }
 /* 반경이 화면에 다 들어오는 지도 확대 단계(500m=6, 1km=7) */
 function radiusLevel() { return radarRadius >= 1000 ? 7 : 6; }
 
-/* 내 반경 원 + 주변 6방향 원이 한 화면에 들어오게 맞춘다(위치를 알 때만).
+/* 내 반경 원 + 주변 4방향 원이 한 화면에 들어오게 맞춘다(위치를 알 때만).
    위치가 없으면 예전처럼 반경에 맞는 확대 단계로 돌아간다. */
 function fitRingView() {
   const a = ringAnchorPoint();
@@ -1780,8 +1783,9 @@ function setRadius(r, opts) {
     }
   } catch (e) {}
   if (kmeCircle) kmeCircle.setRadius(v);
-  // 반경이 바뀌면 6방향 바운더리의 자리도 바뀐다 — 그 구역을 보던 중이면 내 위치로 되돌린다.
-  if (ringAnchorPoint() && ringZones.some(z => z.id === currentZoneId)) {
+  // 반경이 바뀌면 4방향 바운더리의 자리도 바뀐다 — 그 구역을 보던 중이면 내 위치로 되돌린다.
+  // 방향 칩을 눌러 들여다보는 중(고정)이면 그 자리를 지키고 원만 새 반경으로 다시 그린다.
+  if (!ringPin && ringAnchorPoint() && ringZones.some(z => z.id === currentZoneId)) {
     currentZoneId = myZone ? '__me' : (ringZones[0] ? ringZones[0].id : currentZoneId);
     zonePickPinned = false;
     followMe = true;
@@ -1800,7 +1804,7 @@ function setRadius(r, opts) {
 }
 
 function allZones() {
-  /* 위치를 알면 [내 위치] + 시계 방향 6방향, 모를 때만 강남 7개 고정 스팟을 폴백으로 쓴다. */
+  /* 위치를 알면 [내 위치] + 동·서·남·북 4방향, 모를 때만 강남 7개 고정 스팟을 폴백으로 쓴다. */
   if (!ringAnchorPoint()) return ZONES.slice();
   const ring = buildRingZones();
   return myZone ? [myZone].concat(ring) : ring.slice();
@@ -1810,7 +1814,7 @@ function allZones() {
    최대 5개. 지역을 옮기면 자동으로 그 동네 기준으로 바뀐다(멀리 있는 0건 구역은 숨긴다). */
 function zoneListForView(zones) {
   const me = zones.find(z => z.id === '__me') || null;
-  /* 위치가 잡혔으면 [내 위치] 다음에 12시→2시→4시→6시→8시→10시 순서 그대로. */
+  /* 위치가 잡혔으면 [내 위치] 다음에 북(12시)→동(3시)→남(6시)→서(9시) 순서 그대로. */
   if (ringAnchorPoint()) {
     const ring = zones.filter(z => z.ring);
     return me ? [me].concat(ring) : ring;
@@ -1844,7 +1848,7 @@ function zoneDistM(z) {
   const p = refPoint();
   if (!z || !p) return null;
   if (z.id === '__me') return 0;
-  /* 6방향 바운더리는 자기 중심 좌표를 갖고 있다. */
+  /* 4방향 바운더리는 자기 중심 좌표를 갖고 있다. */
   if (z.lat != null && z.lng != null) return distMeters(p.lat, p.lng, z.lat, z.lng);
   const g = ZONE_GEO[z.id];
   if (!g) return null;
@@ -1907,13 +1911,23 @@ function reverseGeocode(lat, lng) {
   } catch (e) { fallback(); }
 }
 
-/* ===== 내 주변 바운더리: 내 위치 둘레 시계 방향 6방향 ===== */
-/* GPS 가 있으면 언제나 내 위치, 아직 없으면 지도 중심(사용자가 끌어 놓은 자리)을 기준으로 삼는다.
-   구역 칩을 눌러 지도를 옮겨도 기준이 흔들리지 않도록 내 위치를 먼저 본다. */
+/* ===== 내 주변 바운더리: 지금 보는 중심 둘레 동·서·남·북 4방향 ===== */
+/* 기준은 '지금 보고 있는 중심'(지도 중심)이고, 아직 없으면 내 GPS 다.
+   - 지도를 끌거나 위치가 바뀌면 새 중심 기준으로 4방향을 다시 만든다.
+   - 방향 칩을 눌러 그 구역을 들여다보는 동안만(ringPin) 누른 시점의 기준을 고정해 칩·원이 흔들리지 않게 한다.
+   - 📍 내 위치나 다른 구역으로 돌아가면 고정을 풀고 다시 새 중심 기준으로 만든다. */
 function ringAnchorPoint() {
-  if (myLoc) return myLoc;
-  return radarCenter || null;
+  if (ringPin) return ringPin;
+  return radarCenter || myLoc || null;
 }
+
+/* 방향 칩을 누른 순간의 기준을 고정한다(그 구역으로 지도만 옮겨 간다). */
+function pinRingAnchor() {
+  const a = ringAnchorPoint();
+  if (a) ringPin = { lat: a.lat, lng: a.lng };
+}
+
+function unpinRingAnchor() { ringPin = null; }
 
 /* 기준 좌표에서 방위각(bearing)·거리(m) 만큼 떨어진 좌표 */
 function offsetLatLng(lat, lng, bearing, distM) {
@@ -1923,7 +1937,7 @@ function offsetLatLng(lat, lng, bearing, distM) {
   return { lat: lat + dLat, lng: lng + dLng };
 }
 
-/* 기준 좌표·반경이 그대로면 만들어 둔 6개 구역을 다시 준다. */
+/* 기준 좌표·반경이 그대로면 만들어 둔 4개 구역을 다시 준다. */
 function buildRingZones(force) {
   const a = ringAnchorPoint();
   if (!a) {
@@ -1943,7 +1957,7 @@ function buildRingZones(force) {
     return {
       id: d.id, bearing: d.bearing, clock: d.clock, compass: d.compass,
       lat: c.lat, lng: c.lng, dynamic: true, ring: true,
-      name: `${d.clock} 방향`, short: d.clock
+      name: `${d.compass}쪽`, short: `${d.compass}쪽`
     };
   });
   applyRingNames();
@@ -1951,27 +1965,16 @@ function buildRingZones(force) {
   return ringZones;
 }
 
-/* 같은 동 이름이 둘 이상이면 방향을 괄호로 붙여 구분한다(예: 논현동(4시)). */
+/* 칩 이름은 동서남북 방향을 앞에 붙인다(예: 북 압구정동) — 동 이름이 겹쳐도 바로 구분된다. */
 function applyRingNames() {
-  const count = {};
-  RING_DIRS.forEach(d => {
-    const n = ringDongs[d.id];
-    if (n) count[n] = (count[n] || 0) + 1;
-  });
   ringZones.forEach(z => {
     const n = ringDongs[z.id];
-    if (!n) {
-      z.name = `${z.clock} 방향`;
-      z.short = z.clock;
-      return;
-    }
-    const dup = (count[n] || 0) > 1;
-    z.name = dup ? `${n}(${z.clock})` : n;
-    z.short = dup ? `${n}(${z.clock})` : n;
+    z.name = n ? `${z.compass} ${n}` : `${z.compass}쪽`;
+    z.short = z.name;
   });
 }
 
-/* 6방향 중심 좌표의 법정동 이름을 카카오 Geocoder 로 비동기 조회한다.
+/* 4방향 중심 좌표의 법정동 이름을 카카오 Geocoder 로 비동기 조회한다.
    한 번 찾은 이름은 좌표 키로 기억해 두고, 끝나면 칩·추천 문구를 한 번만 다시 그린다. */
 function reverseGeocodeRing() {
   if (!window.kakao || !kakao.maps || !kakao.maps.services) return;
@@ -2106,7 +2109,7 @@ function ensureMeOverlay() {
   }
 }
 
-/* ===== 지도 위 주변 바운더리 — 내 반경 원 바깥을 삥 두른 6방향 원 =====
+/* ===== 지도 위 주변 바운더리 — 내 반경 원 바깥을 삥 두른 동·서·남·북 4방향 원 =====
    기본은 아주 옅은 점선, 콜이 1건 이상이면 조금 더 선명한 시안, 선택한 구역은 핑크로 강조한다. */
 let kRingCircles = {};
 
@@ -2162,7 +2165,12 @@ function setMyLocation(lat, lng, opts) {
   if (la === 0 && ln === 0) return;
   const prev = myLoc;
   const firstFix = !prev;
-  const followRadar = firstFix || followMe;   // 지도가 내 위치를 따라가는 중에만 원 중심도 따라온다
+  const movedGps = prev ? distMeters(prev.lat, prev.lng, la, ln) : Infinity;
+  /* 실제로 자리를 옮겼으면(80m+) 그 자리를 새 기준으로 삼는다. 지도를 다른 곳에 옮겨 두었거나
+     방향 칩을 눌러 고정해 둔 상태였어도, 4방향 원·동네 이름·집계를 새 위치 기준으로 다시 그린다. */
+  const movedReal = firstFix || movedGps > 80;
+  if (movedReal) unpinRingAnchor();
+  const followRadar = movedReal || followMe;   // 지도가 내 위치를 따라가는 중에만 원 중심도 따라온다
   myLoc = { lat: la, lng: ln, at: Date.now() };
 
   const near = nearestZoneByGeo(la, ln);
@@ -2171,7 +2179,6 @@ function setMyLocation(lat, lng, opts) {
   // 원 중심(지금 보는 500m/1km 구역)은 지도 중심을 따른다.
   // 처음 잡힌 위치거나 '내 위치' 추적 중이면 내 좌표로, 사용자가 지도를 옮겨 놓았으면 그 자리를 지킨다.
   if (followRadar) {
-    const movedGps = prev ? distMeters(prev.lat, prev.lng, la, ln) : Infinity;
     if (movedGps > 150) { myDong = ''; myDongKey = ''; }
     radarCenter = { lat: la, lng: ln };
     buildMyZone(la, ln);
@@ -2180,7 +2187,9 @@ function setMyLocation(lat, lng, opts) {
   }
   if (!prev) currentZoneId = '__me';
   // 다른 동네로 옮겨가면 목록·선택도 그 동네 기준으로 따라간다.
-  if (prev && distMeters(prev.lat, prev.lng, la, ln) > 200) zonePickPinned = false;
+  if (prev && movedGps > 200) zonePickPinned = false;
+  // 자리를 옮겼으면 방향 4개 원을 새 중심으로 즉시 다시 그리고 이름도 다시 조회한다.
+  if (movedReal && ringAnchorPoint()) buildRingZones(true);
 
   ensureMeOverlay();
 
@@ -2193,18 +2202,19 @@ function setMyLocation(lat, lng, opts) {
   refreshGeoStatus();
 
   render();
-  pollSummary();
-  pollRecentCalls();
+  pollSummary(movedReal);   // 새 기준 좌표의 4방향 집계를 바로 다시 받는다
+  pollRecentCalls(movedReal);
 }
 
 /* 앱(WebDashboardActivity)이 좌표를 주기적으로 밀어 넣을 때 쓰는 진입점.
-   사용자가 다른 스팟을 보고 있으면 지도를 끌어오지 않고 마커·원만 갱신한다. */
+   80m 넘게 움직였으면 지도·4방향 원도 새 위치로 따라가고, 제자리 근처의 미세한 흔들림이면 마커만 옮긴다. */
 window.aicallSetMyLocation = function (lat, lng) {
   setMyLocation(lat, lng, { center: false });
 };
 
 function focusMyLocation() {
   followMe = true;
+  unpinRingAnchor();   // 📍 내 위치 — 고정을 풀고 내 자리 기준으로 4방향을 다시 만든다
   updateLocateBtn();
   if (myLoc && kmap) {
     focusRadarView();
@@ -2297,6 +2307,7 @@ function initKakaoMap() {
         kmap.setDraggable(true);
         kakao.maps.event.addListener(kmap, 'dragstart', function () {
           followMe = false;
+          unpinRingAnchor();   // 지도를 끌어 다른 동네를 보면 고정을 풀고 새 중심 기준으로 4방향을 다시 만든다
           updateLocateBtn();
         });
         // 원은 지도 중심을 따라간다 — 드래그 중에도 화면 중심에 붙어 있게 한다.
@@ -2331,7 +2342,7 @@ function initKakaoMap() {
         if (myLoc && myDongKey !== myLoc.lat.toFixed(4) + ',' + myLoc.lng.toFixed(4)) {
           reverseGeocode(myLoc.lat, myLoc.lng);   // SDK(services) 준비 후 동네 이름 조회
         }
-        // 6방향 구역 이름도 SDK(services)가 준비된 뒤에 한 번 더 시도한다(그 전에 만들었으면 방향 이름으로 남아 있다).
+        // 4방향 구역 이름도 SDK(services)가 준비된 뒤에 한 번 더 시도한다(그 전에 만들었으면 방향 이름으로 남아 있다).
         buildRingZones();
         reverseGeocodeRing();
         renderMap(allZones().find(z => z.id === currentZoneId) || (myZone || ZONES[3]));
@@ -2388,7 +2399,7 @@ async function pollSummary(force) {
       q.set('lng', p.lng.toFixed(6));
       q.set('radius', String(radarRadius));
     }
-    // 주변 6방향 바운더리 집계도 같은 응답에 받아 온다(내 위치 기준).
+    // 주변 4방향 바운더리 집계도 같은 응답에 받아 온다(지금 보는 중심 기준).
     const ra = ringAnchorPoint();
     if (ra) {
       q.set('ring', String(RING_DIRS.length));
