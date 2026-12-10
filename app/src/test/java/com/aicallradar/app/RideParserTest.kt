@@ -180,6 +180,27 @@ class RideParserTest {
         assertEquals("normal", ride.grade)
     }
 
+    /**
+     * 2026-12-10 사용자 실제 테스트 알림 캡처 — 카카오 T 대리 버튼 문구 `바로 길안내` 가
+     * 출발지 바로 다음 줄에 있어 출발지로 잘못 읽혔다(`바로 길안내 → 서울 중랑구 묵동 …`).
+     * 버튼 문구는 주소가 아니므로 출발지는 그 위 줄이어야 한다.
+     */
+    @Test
+    fun wayFindingButtonIsNotReadAsTheOrigin() {
+        val screen = listOf(
+            "배정 완료", "배정취소", "메뉴",
+            "묵동", "아름드리치과의원", "바로 길안내",
+            "∨",
+            "서울 중랑구 묵동 아름드리치과의원", "현금 | 확정", "16,000원",
+            "고객과 통화", "밀어서 고객에게 도착알림"
+        )
+        val ride = RideParser.parse(screen, CallApp.KAKAO.id, 0L)
+        assertNotNull(ride)
+        assertTrue("출발지가 버튼 문구가 아니어야 한다: ${ride!!.origin}", !ride.origin.contains("길안내"))
+        assertEquals("묵동 아름드리치과의원", ride.origin)
+        assertEquals("서울 중랑구 묵동 아름드리치과의원", ride.destination)
+    }
+
     // ------------------------------------------------------- 3단계 생애주기
 
     @Test
