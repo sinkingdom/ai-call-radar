@@ -1171,7 +1171,7 @@
       <div class="logo">📡</div>
       <div>
         <h1>AI 콜레이더</h1>
-        <div class="sub">500m 최근 수신 순서 · 공백 푸시</div>
+        <div class="sub">500m AI 분석 · 공백 푸시</div>
       </div>
     </div>
     <div class="live-pill"><span class="dot"></span>500m 레이더</div>
@@ -1199,7 +1199,7 @@
         </div>
         <div class="rank-badge">
           <div class="rank-num mono" id="myRankNum">—</div>
-          <div class="rank-label">최근 수신 순서(추정)</div>
+          <div class="rank-label">AI 분석 순번</div>
           <div class="rank-label" id="myRankSample" style="opacity:.75">표본 없음</div>
         </div>
       </div>
@@ -1290,7 +1290,7 @@
       </div>
     </div>
 
-    <div class="rank-note">AI 분석 최근 수신 순서(추정) · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
+    <div class="rank-note">AI 분석 순번(추정) · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
 
     <div class="card call-log-card">
       <div class="call-log-head">
@@ -1314,7 +1314,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">표시 및 알림 받을 콜 앱</div>
-          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 최근 수신 순서만 집계됩니다</div>
+          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 AI 분석 순번만 집계됩니다</div>
         </div>
       </div>
       <div class="chips" id="settingsAppChips" style="padding-top:4px;margin-bottom:10px;"></div>
@@ -1879,7 +1879,7 @@ function render() {
   const mainEl = document.getElementById('myStatusMain');
   const subEl = document.getElementById('myStatusSub');
   if (cs.hasData) {
-    mainEl.textContent = cs.ahead > 0 ? `앞서 수신한 기사 약 ${cs.ahead}명(추정)` : '앞서 수신한 기사 없음(실수신 기준)';
+    mainEl.textContent = cs.ahead > 0 ? `AI 분석 기준 앞 순서 약 ${cs.ahead}명` : 'AI 분석 기준 앞 순서 없음(실수신 기준)';
     subEl.textContent = `${WIN_TXT} 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
   } else {
     // 0건일 때도 어느 창의 숫자인지 보이게 — `최근 10분 실수신 0건` / `수집 대기 중`
@@ -1936,7 +1936,7 @@ function render() {
   const zoneNoteEl = document.getElementById('zoneListNote');
   if (zoneNoteEl) zoneNoteEl.textContent = refIsMe() ? '내 주변' : '지도 중심';
 
-  // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · 최근 수신 순서만 담백하게.
+  // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · AI 분석 순번만 담백하게.
   // 위치를 알면 [현위치 · 북 · 동 · 남 · 서] 5칸이 한 화면에 들어오도록 이름은 짧게(전체 이름은 title).
   const ringMode = !!ringAnchorPoint();
   const zoneListEl = document.getElementById('zoneList');
