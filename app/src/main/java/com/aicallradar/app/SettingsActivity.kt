@@ -36,6 +36,7 @@ class SettingsActivity : Activity() {
 
     private lateinit var chipRadius500: TextView
     private lateinit var chipRadius1000: TextView
+    private lateinit var swCallAlerts: Switch
     private lateinit var swAppKakao: Switch
     private lateinit var swAppTmap: Switch
     private lateinit var swAppLogi: Switch
@@ -83,6 +84,7 @@ class SettingsActivity : Activity() {
 
         chipRadius500 = findViewById(R.id.chipRadius500)
         chipRadius1000 = findViewById(R.id.chipRadius1000)
+        swCallAlerts = findViewById(R.id.swCallAlerts)
         swAppKakao = findViewById(R.id.swAppKakao)
         swAppTmap = findViewById(R.id.swAppTmap)
         swAppLogi = findViewById(R.id.swAppLogi)
@@ -138,6 +140,13 @@ class SettingsActivity : Activity() {
     private fun setupRadar() {
         chipRadius500.setOnClickListener { selectRadius(Prefs.RADII[0]) }
         chipRadius1000.setOnClickListener { selectRadius(Prefs.RADII[1]) }
+        // 상단 콜 알림(근처·내 콜 팝업) — 첫 화면의 같은 버튼과 Prefs 하나를 같이 본다(v1.0.20).
+        swCallAlerts.setOnCheckedChangeListener { _, checked ->
+            if (bindingApps) return@setOnCheckedChangeListener
+            Prefs.setCallAlertsEnabled(this, checked)
+            if (!checked) Notifier.clearCallAlerts(this)
+            toast(if (checked) "상단 콜 알림을 켰습니다" else "상단 콜 알림을 껐습니다 · 수신 콜은 그대로 쌓입니다")
+        }
         bindAppSwitch(swAppKakao, CallApp.KAKAO)
         bindAppSwitch(swAppTmap, CallApp.TMAP)
         bindAppSwitch(swAppLogi, CallApp.LOGI)
@@ -173,6 +182,7 @@ class SettingsActivity : Activity() {
 
         val apps = Prefs.enabledApps(this)
         bindingApps = true
+        swCallAlerts.isChecked = Prefs.callAlertsEnabled(this)
         swAppKakao.isChecked = apps.contains(CallApp.KAKAO.id)
         swAppTmap.isChecked = apps.contains(CallApp.TMAP.id)
         swAppLogi.isChecked = apps.contains(CallApp.LOGI.id)

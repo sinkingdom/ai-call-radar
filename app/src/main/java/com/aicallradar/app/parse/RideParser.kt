@@ -40,13 +40,35 @@ object RideParser {
     private val phone070 = Regex("""(^|[^0-9])0?70[\s\-)]?\d{3,4}[\s\-]?\d{4}""")
 
     /** 배정 완료 화면에만 나오는 표시들 — 하나라도 있으면 '잡은 콜'로 본다. */
-    private val ASSIGNED_MARKS = listOf("배정완료", "배정 완료")
+    private val ASSIGNED_MARKS = listOf(
+        "배정완료", "배정 완료",
+        // 로지(D1/D2/D3): 콜을 잠으면 `상세배차정보` 화면에 전화·지도·경로안내·`완료처리` 버튼이 뜬다.
+        // 이 화면은 운행이 끝난 것이 아니라 **잠은 콜의 진행 화면**이다(v1.0.20).
+        "상세배차정보", "상세 배차정보"
+    )
 
     /** 운행 시작 — 고객을 태우고 달리기 시작한 화면. */
     private val STARTED_MARKS = listOf("운행중", "운행 중", "운행시작", "운행 시작", "탑승완료", "탑승 완료", "픽업완료", "픽업 완료")
 
     /** 운행 완료 — 정산·완료 화면. */
-    private val COMPLETED_MARKS = listOf("운행완료", "운행 완료", "운행종료", "운행 종료", "정산완료", "정산 완료")
+    private val COMPLETED_MARKS = listOf(
+        "운행완료", "운행 완료", "운행종료", "운행 종료", "정산완료", "정산 완료", "정산내역", "정산 내역"
+    )
+
+    /**
+     * 이미 잡은 콜의 진행·종료 화면 문구 (v1.0.20).
+     *
+     * `운행종료` 확인 팝업·정산·결제 완료 화면은 단계 표시(`배정 완료`·`운행중`)가 없는 것이 있어서
+     * `stageOf` 가 null 을 돌려준다. 그때 일반 콜 파서([com.aicallradar.app.parse.CallParser])로 내려가면
+     * 그 화면의 요금·출발·도착이 **새 수신 콜**로 잡힌다(사용자 제보: "마지막에 운행종료 누를 때도 잡힌 것 같아").
+     * 그래서 이런 문구가 보이는 화면은 콜 제안 화면이 아닌 한 새 콜로 세지 않는다.
+     */
+    private val LIFECYCLE_NOISE = listOf(
+        "운행종료", "운행 종료", "운행완료", "운행 완료", "정산완료", "정산 완료", "정산내역", "정산 내역",
+        "운행중", "운행 중", "탑승완료", "탑승 완료", "운행시작", "운행 시작",
+        "도착알림", "도착 알림", "도착완료", "도착 완료", "고객에게 도착", "고객 도착",
+        "배정취소", "배정 취소", "배정이 취소", "배차취소", "배차 취소", "배정 완료", "배정완료"
+    )
 
     /**
      * 완료 표시처럼 보이지만 완료가 아닌 줄 — 버튼 문구와 안내문.
@@ -57,11 +79,31 @@ object RideParser {
      */
     private val COMPLETED_NOISE = listOf(
         "밀어서", "도착하시면", "해주세요", "해 주세요", "도착알림", "도착 알림", "출발지에",
-        "버튼", "누르면", "미세요"
+        "버튼", "누르면", "미세요",
+        // 로지 `완료처리` — 운행을 마친 뒤 누르는 버튼이라 배정 직후 화면에도 있다. 완료 표시가 아니다.
+        "완료처리", "완료 처리"
     )
 
     /** 아직 잡지 않은 콜 제안 화면(수락/거절) — 일지에 넣으면 안 된다. */
     private val OFFER_MARKS = listOf("거절", "자동수락")
+
+    /**
+     * 상태·버튼 문구 — **주소가 아니다** (v1.0.20).
+     *
+     * 배정 화면에는 `도착알림`(버튼) · `도착완료`(상태) · `출발지 도착` · `고객에게 도착알림` 같은 줄이
+     * 주소 바로 위·아래에 붙는다. `도착`·`출발` 라벨로 시작한다고 그 줄을 주소로 읽으면,
+     * 출발지가 `도착` · 도착지가 `완료` 처럼 잡혀 지문(`fp`)이 달라지고 같은 콜이 운행일지에 두 건으로
+     * 남는다(사용자 제보: "고객한테 도착 알림 버튼을 누르면 또 잡히고").
+     */
+    private val STATUS_NOISE = listOf(
+        "도착알림", "도착 알림", "도착완료", "도착 완료", "도착하시면", "도착해주세요", "도착 해주세요",
+        "출발지도착", "출발지 도착", "고객도착", "고객 도착", "고객에게", "대기중", "대기 중",
+        "운행중", "운행 중", "운행시작", "운행 시작", "탑승완료", "탑승 완료", "픽업완료", "픽업 완료",
+        "운행완료", "운행 완료", "운행종료", "운행 종료", "정산완료", "정산 완료",
+        "밀어서", "미세요", "버튼", "누르면", "해주세요", "해 주세요",
+        // 로지 상세배차정보 화면의 버튼들 — 주소가 아니다.
+        "완료처리", "완료 처리", "배차취소", "배차 취소", "상세배차정보"
+    )
 
     private val ORIGIN_LABELS = listOf("출발지", "출발", "픽업", "승차지")
     private val DEST_LABELS = listOf("도착지", "도착", "하차지", "목적지")
@@ -136,6 +178,9 @@ object RideParser {
     private fun isCompletedScreen(lines: List<String>): Boolean {
         val compactAll = lines.joinToString("\n").replace(" ", "")
         if (COMPLETED_MARKS.any { compactAll.contains(it.replace(" ", "")) }) return true
+        // `도착알림` 단계 화면은 완료가 아니다(v1.0.20 — 카카오 T 대리 4단계: 콜수락→도착알림→운행시작→운행종료).
+        // 도착알림을 보낸 뒤 화면에 `도착완료` 가 뜽어도 운행은 시작도 안 한 상태다.
+        if (isArrivalNoticeScreen(compactAll)) return false
         for (line in lines) {
             val t = line.replace(" ", "")
             if (!t.contains("도착완료") && !t.contains("도착 완료")) continue
@@ -146,9 +191,25 @@ object RideParser {
         return false
     }
 
+    /** `도착알림` 단계 화면인가 — 콜을 잡고 출발지에 도착해 알림을 보낸 상태. */
+    private fun isArrivalNoticeScreen(compactAll: String): Boolean =
+        compactAll.contains("도착알림") || compactAll.contains("고객에게도착") || compactAll.contains("고객도착")
+
     /** 배정 완료 화면인지 — '배정 완료' 같은 표시가 있어야 한다. */
     fun isAssignedScreen(compact: String): Boolean =
         ASSIGNED_MARKS.any { compact.contains(it.replace(" ", "")) }
+
+    /**
+     * 이미 잡은 콜의 진행·종료 화면인가 — 새 수신 콜로 세면 안 되는 화면(v1.0.20).
+     *
+     * 콜 제안 화면(수락/거절)은 여기에 걸리지 않는다 — 그것은 아직 잡지 않은 콜이므로 수신 콜로 기록해야 한다.
+     * 판단은 호출하는 쪽(접근성 서비스)이 `looksLikeOffer` 와 함께 한다.
+     */
+    fun isRideLifecycleScreen(texts: List<String>): Boolean {
+        val compact = texts.joinToString("\n").replace(" ", "").replace("\u00A0", "")
+        if (compact.isEmpty()) return false
+        return LIFECYCLE_NOISE.any { compact.contains(it.replace(" ", "")) }
+    }
 
     private fun normalize(texts: List<String>): List<String> {
         val out = ArrayList<String>(texts.size)
@@ -242,11 +303,20 @@ object RideParser {
         return ARROWS.any { t == it } || t.startsWith("∨")
     }
 
+    /** 상태·버튼 문구인가 — 주소로 읽으면 안 되는 줄. */
+    private fun isStatusNoise(raw: String): Boolean {
+        val t = raw.replace(" ", "").replace("\u00A0", "")
+        if (t.isEmpty()) return false
+        return STATUS_NOISE.any { t.contains(it.replace(" ", "")) }
+    }
+
     /** 주소일 수 있는 줄 — 배정 화면의 버튼·금액·시간 표시를 걸러낸다. */
     private fun isAddressish(raw: String): Boolean {
         val s = raw.trim()
         if (s.length < 2 || s.length > 60) return false
         if (BARE_LABELS.contains(s)) return false
+        // `도착알림`·`출발지 도착` 같은 상태·버튼 문구는 주소가 아니다.
+        if (isStatusNoise(s)) return false
         // '출발지에 도착하시면…' 같은 안내문은 주소가 아니다.
         if (ORIGIN_LABELS.any { s.startsWith(it) } || DEST_LABELS.any { s.startsWith(it) }) return false
         if (UI_NOISE.any { s.contains(it) }) return false
@@ -256,25 +326,40 @@ object RideParser {
         return true
     }
 
-    /** `출발` 라벨 다음 값(같은 줄 나머지 또는 다음 줄). */
+    /**
+     * `출발` 라벨 다음 값(같은 줄 나머지 또는 다음 줄).
+     *
+     * 라벨이 `도착`·`출발` 처럼 상태 문구의 첫 글자와 겹치므로, 라벨 다음 값이
+     * `알림`·`완료`·`도착` 같은 상태 낱말이면 주소로 쓰지 않고 건너뛴다(v1.0.20).
+     */
     private fun valueAfterLabel(lines: List<String>, labels: List<String>): String? {
         for (i in lines.indices) {
             val raw = lines[i]
+            if (isStatusNoise(raw)) continue
             for (label in labels) {
                 if (!raw.startsWith(label)) continue
                 var rest = raw.substring(label.length).trim()
                 if (rest.startsWith("지")) rest = rest.substring(1).trim()
                 rest = rest.trim(':', '-', '·', '>', '|', ' ', '\u2026')
-                if (rest.length in 2..60 && !UI_NOISE.any { rest.contains(it) }) return rest
+                if (rest.length in 2..60 && isUsablePlaceText(rest)) return rest
                 val next = lines.getOrNull(i + 1)?.trim()
                 if (next != null && next.length in 2..60 && next != label &&
-                    !UI_NOISE.any { next.contains(it) } && !isArrow(next)
+                    isUsablePlaceText(next) && !isArrow(next)
                 ) {
                     return next
                 }
             }
         }
         return null
+    }
+
+    /** 라벨에 딸린 값이 주소로 쓸 만한 글자인가 — 상태 문구·UI 낱말·라벨 자체는 아니다. */
+    private fun isUsablePlaceText(text: String): Boolean {
+        val t = text.trim()
+        if (t.length !in 2..60) return false
+        if (BARE_LABELS.contains(t) || t in ORIGIN_LABELS || t in DEST_LABELS) return false
+        if (isStatusNoise(t)) return false
+        return !UI_NOISE.any { t.contains(it) }
     }
 
     /**

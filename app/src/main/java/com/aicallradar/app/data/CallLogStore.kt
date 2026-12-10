@@ -94,6 +94,72 @@ object CallLogStore {
         }
     }
 
+    /** 테스트용 — 파일은 그대로 두고 캐시만 비운다. */
+    fun resetCacheForTest() {
+        synchronized(lock) { cache = null }
+    }
+
+    /**
+     * 이미 쌓인 수신 콜에서 **같은 콜이 두 줄로 남은 것**을 한 건으로 합친다 (v1.0.20, 한 번만).
+     *
+     * 화면이 다시 그려지며 요금·주소가 갈려 1분 안에 같은 콜이 두 줄로 들어왔다. 기기 안 파일을
+     * 한 번 훑어 1분 안 연달은 같은 콜([CallDedupe.sameCall])을 병합한다. 처음 본 시각·등급을 남기고,
+     * 나중 화면에서 더 정확히 읽힌 주소는 채운다.
+     *
+     * @return 합쳐 없앤 줄 수
+     */
+    fun migrateDuplicates(c: Context): Int {
+        synchronized(lock) {
+            loadLocked(c)
+            val list = cache ?: return 0
+            if (list.size < 2) return 0
+            val asc = list.sortedBy { it.receivedAt }
+            val out = ArrayList<CallRecord>(asc.size)
+            var removed = 0
+            for (row in asc) {
+                val last = out.lastOrNull()
+                if (last != null &&
+                    Math.abs(row.receivedAt - last.receivedAt) <= MIGRATE_WINDOW_MS &&
+                    Math.abs(row.receivedAt - last.receivedAt) <= CallDedupe.WINDOW_MS &&
+                    CallDedupe.sameCall(CallDedupe.identity(last), CallDedupe.identity(row))
+                ) {
+                    out[out.size - 1] = mergeCall(last, row)
+                    removed++
+                } else {
+                    out.add(row)
+                }
+            }
+            if (removed == 0) return 0
+            out.sortByDescending { it.receivedAt }
+            list.clear()
+            list.addAll(out)
+            rewrite(c, list)
+            return removed
+        }
+    }
+
+    /** 마이그레이션이 합치는 줄 간격 — 1분 안에 같은 콜이 두 번 잡힌 것을 화면 갱신으로 본다. */
+    const val MIGRATE_WINDOW_MS = 60L * 1000L
+
+    /**
+     * 같은 콜 두 줄을 한 줄로 — 요금이 큰 쪽(총액)을 기준으로, 처음 본 시각·등급은 유지한다.
+     *
+     * 이 저장소에는 `seen` 만 쌓인다(vanished 는 핑만 보낸다). 그래서 기기 안에서는 화면에서
+     * 실제로 본 기록이 기준이고, 더 채워진 주소만 나중 줄에서 가져온다.
+     */
+    private fun mergeCall(a: CallRecord, b: CallRecord): CallRecord {
+        val main = if (b.fare > a.fare) b else a
+        val other = if (main === a) b else a
+        val enriched = CallDedupe.enrich(main, other)
+        return enriched.copy(
+            id = a.id,
+            receivedAt = minOf(a.receivedAt, b.receivedAt),
+            eventAt = a.eventAt,
+            badges = if (a.badges.isNotEmpty()) a.badges else b.badges,
+            raw = a.raw.ifBlank { b.raw }
+        )
+    }
+
     private fun rewrite(c: Context, list: List<CallRecord>) {
         try {
             val target = file(c)

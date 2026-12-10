@@ -266,4 +266,64 @@ class RideParserTest {
         val ride = RideParser.parse(listOf("제휴") + assignedKakao, CallApp.KAKAO.id, 0L)!!
         assertTrue(ride.badges.contains("제휴"))
     }
+
+    // ----------------------------------- 도착알림·운행종료 단계 (v1.0.20 사용자 제보)
+
+    /**
+     * 카카오 T 대리 4단계: `콜수락` → `도착알림` → `운행시작` → `운행종료`.
+     * 도착알림을 누른 화면은 운행이 끝난 것이 아니고, 그 안의 버튼·상태 문구는 주소가 아니다.
+     */
+    private val arrivalNoticeScreen = listOf(
+        "배정 완료", "배정취소", "메뉴",
+        "묵동", "먹골역 7호선 7번출구", "∨",
+        "서울 중랑구 묵동", "소망어린이공원",
+        "현금 | 확정", "16,000원", "수익 12,800",
+        "도착알림", "도착알림 완료", "출발지 도착", "대기중",
+        "고객에게 도착알림", "밀어서 고객에게 도착알림"
+    )
+
+    @Test
+    fun arrivalNoticeScreenKeepsTheRideOpen() {
+        assertEquals(RideParser.Stage.ASSIGNED, RideParser.stageOf(arrivalNoticeScreen))
+        val ride = RideParser.parse(arrivalNoticeScreen, CallApp.KAKAO.id, 0L)!!
+        assertEquals(RideParser.Stage.ASSIGNED, ride.stage)
+        assertEquals("묵동 먹골역 7호선 7번출구", ride.origin)
+        assertEquals("서울 중랑구 묵동 소망어린이공원", ride.destination)
+        assertEquals(16000, ride.fare)
+    }
+
+    @Test
+    fun statusWordsAreNeverReadAsAddresses() {
+        val screen = listOf(
+            "배정 완료", "묵동", "아름드리치과의원", "∨",
+            "서울 중랑구 묵동 소망어린이공원", "현금 | 확정", "16,000원",
+            "도착알림", "도착완료", "출발지 도착", "대기중"
+        )
+        val ride = RideParser.parse(screen, CallApp.KAKAO.id, 0L)!!
+        assertEquals("묵동 아름드리치과의원", ride.origin)
+        assertEquals("서울 중랑구 묵동 소망어린이공원", ride.destination)
+    }
+
+    @Test
+    fun settlementScreenIsTheCompletedStage() {
+        val screen = listOf(
+            "운행종료", "정산내역",
+            "서울 중랑구 묵동 소망어린이공원", "카드 | 확정", "16,000", "P"
+        )
+        assertEquals(RideParser.Stage.COMPLETED, RideParser.stageOf(screen))
+    }
+
+    /** `운행종료` 확인 팝업·정산 화면은 이미 잠은 콜 — 접근성 서비스가 새 수신 콜로 세지 않게 한다. */
+    @Test
+    fun lifecycleScreensAreNotNewIncomingCalls() {
+        assertTrue(RideParser.isRideLifecycleScreen(listOf("운행종료", "정산내역", "결제 완료")))
+        assertTrue(RideParser.isRideLifecycleScreen(listOf("도착알림 완료", "고객에게 도착알림")))
+        assertTrue(RideParser.isRideLifecycleScreen(listOf("배정이 취소되었습니다")))
+        // 콜 제안 카드(수락/거절)는 아직 잠지 않은 콜이므로 여기에 걸리면 안 된다.
+        val offer = listOf(
+            "출발", "성수동2가 CU 성수에이스타워점", "도착", "강남구 대치동 선릉로82길 41",
+            "18,400", "현금", "거절", "수락"
+        )
+        assertTrue(!RideParser.isRideLifecycleScreen(offer))
+    }
 }

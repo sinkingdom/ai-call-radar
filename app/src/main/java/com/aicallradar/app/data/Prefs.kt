@@ -163,6 +163,29 @@ object Prefs {
 
     fun pushEnabled(c: Context): Boolean = sp(c).getBoolean("push_enabled", true)
 
+    /**
+     * 상단 콜 알림(근처 콜 포착·내 콜 포착 팝업)을 띄울지. 기본 켜짐 (v1.0.20).
+     *
+     * 끄면 헤드업 팝업만 안 뜨고, 레이더·수신 콜 수집·운행일지·복귀 교통편 알림은 그대로 돈다.
+     * 사용자 요청: "콜이 몰리는 시간에 상단 알림이 화면 위로 떨어져 콜 잡는 데 방해가 된다."
+     */
+    fun callAlertsEnabled(c: Context): Boolean = sp(c).getBoolean(KEY_CALL_ALERTS, true)
+
+    fun setCallAlertsEnabled(c: Context, value: Boolean) {
+        sp(c).edit().putBoolean(KEY_CALL_ALERTS, value).apply()
+    }
+
+    private const val KEY_CALL_ALERTS = "call_alerts_enabled"
+
+    /** v1.0.20 중복 기록 정리를 이미 했는가 — 하루에 한 번이 아니라 판당 한 번만 돌게 한다. */
+    fun dedupeMigrationDone(c: Context): Boolean = sp(c).getBoolean(KEY_MIGRATED_DEDUPE_V20, false)
+
+    fun setDedupeMigrationDone(c: Context, done: Boolean = true) {
+        sp(c).edit().putBoolean(KEY_MIGRATED_DEDUPE_V20, done).apply()
+    }
+
+    private const val KEY_MIGRATED_DEDUPE_V20 = "migrated_dedupe_v20"
+
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
     fun rankThreshold(c: Context): Int = sp(c).getInt("rank_threshold", 3)

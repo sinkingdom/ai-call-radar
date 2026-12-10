@@ -275,6 +275,36 @@
                     android:layout_marginBottom="2dp"
                     android:background="@color/stroke" />
 
+                <!-- 상단 콜 알림 켜기/끄기 (v1.0.20) — 첫 화면 버튼과 같은 Prefs 값을 본다 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="2dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="상단 콜 알림 (근처·내 콜 팝업)" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="끄면 화면 위로 떨어지는 팝업만 멈춥니다. 수신 콜·레이더·운행일지·복귀 안내는 그대로 돕니다" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swCallAlerts"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
                 <TextView
                     style="@style/RowTitle"
                     android:layout_marginTop="8dp"

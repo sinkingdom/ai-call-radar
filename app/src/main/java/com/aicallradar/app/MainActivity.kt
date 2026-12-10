@@ -24,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.DashboardUrl
+import com.aicallradar.app.data.LogCleanup
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.TrialManager
 import com.aicallradar.app.data.ZoneLocator
@@ -118,6 +119,14 @@ class MainActivity : Activity() {
         setupPermissionOnboarding()
         applyEdgeToEdgeInsets()
         setupMap()
+
+        // v1.0.20 — v1.0.19 까지 쌓인 중복 운행일지·수신 콜 줄을 한 번만 정리한다(화면을 막지 않게 뒤에서).
+        Thread {
+            try {
+                LogCleanup.ensureMigrated(applicationContext)
+            } catch (_: Throwable) {
+            }
+        }.start()
 
         renderHeader()
         handlePermissionState()

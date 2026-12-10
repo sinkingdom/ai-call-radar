@@ -36,6 +36,16 @@ object RideTracker {
 
     private val lock = Any()
     private var active: Active? = null
+
+    /**
+     * 마지막으로 끝낸 콜 (v1.0.20) — 완료 직후 같은 콜의 배정 화면이 또 읽혀도(정산·종료 잔여 화면)
+     * 새 운행일지 줄을 만들지 않는다.
+     */
+    private var lastFinished: RideEntry? = null
+
+    /** 완료 직후 같은 콜을 다시 안 받는 시간. */
+    private const val REPEAT_AFTER_FINISH_MS = 10L * 60L * 1000L
+
     private var watcher: (() -> Unit)? = null
     private var pathM = 0.0
     private var lastLat = Double.NaN
@@ -112,16 +122,24 @@ object RideTracker {
         lng: Double?
     ) {
         val cur = active
-        // 같은 콜 화면이 다시 그려진 경우 — 시각은 처음 본 그대로 두고 값만 채운다.
-        if (cur != null && cur.entry.completedAt == 0L && cur.entry.app == appId &&
-            (parsed == null || cur.entry.fp.isBlank() || parsed.fp == cur.entry.fp)
-        ) {
+        // 같은 콜 화면이 다시 그려진 경우 — 시각은 처음 본 그대로 두고 값만 채운다(v1.0.20: 지문이 달라도).
+        if (cur != null && isSameActiveCall(cur, appId, parsed)) {
             cur.lastSeen = nowMs
             if (parsed != null) refresh(c, cur, parsed, lat, lng)
             return
         }
-        // 앞 콜이 아직 안 끝난 채 새 콜이 배정됐다 → 앞 콜을 '마지막으로 본 시각'에 끝난 것으로 확정.
+        // 앞 콜이 아직 안 끝난 채 **다른 콜**이 배정됐다 → 앞 콜을 '마지막으로 본 시각'에 끝난 것으로 확정.
         if (cur != null && cur.entry.completedAt == 0L) finalize(c, cur, cur.lastSeen, lastLat, lastLng)
+
+        // 방금 끝낸 콜과 같은 콜의 배정 화면(운행종료 뒤 잔여 화면) — 새 줄을 만들지 않는다.
+        val done = lastFinished
+        if (cur == null && done != null && parsed != null &&
+            done.completedAt > 0L && nowMs - done.completedAt in 0..REPEAT_AFTER_FINISH_MS &&
+            done.app == appId && RideDedupe.sameCall(RideDedupe.RideScreen.of(done), screen(parsed))
+        ) {
+            Log.i(TAG, "assigned right after finish — same call, ignored")
+            return
+        }
 
         if (parsed == null) return // 요금·주소를 못 읽은 배정 화면 — 시각만으로는 한 줄을 만들 수 없다
         val draft = newEntry(c, parsed, nowMs, lat, lng)
@@ -134,6 +152,10 @@ object RideTracker {
         // 이미 저장된 콜(서비스 재시작 등) — 그 줄을 이어 쓴다.
         val existing = DrivingLogRepository.entries(c).firstOrNull {
             it.fp == draft.fp && nowMs - it.acceptedAt < RESUME_WINDOW_MS && it.completedAt == 0L
+        } ?: DrivingLogRepository.entries(c).firstOrNull {
+            // 지문이 달라진 같은 콜(화면이 다시 그려진 것) — 열려 있는 그 줄을 이어 쓴다.
+            it.completedAt == 0L && it.app == appId && nowMs - it.acceptedAt < RESUME_WINDOW_MS &&
+                RideDedupe.sameCall(RideDedupe.RideScreen.of(it), screen(parsed))
         }
         if (existing != null) {
             active = Active(existing, nowMs, pathM, if (existing.startedAt > 0L) pathM else -1.0)
@@ -169,6 +191,51 @@ object RideTracker {
 
     // --------------------------------------------------------------- internal
 
+    /**
+     * 지금 추적 중인 콜과 같은 콜의 화면인가.
+     *
+     * 지문(`fp`)이 같으면 바로 같은 콜이고, 달라도 [RideDedupe] 규칙(앱·출발지·도착지·요금)으로 본다.
+     * 같은 앱은 한 콜이 진행 중일 때 새 콜을 줄 수 없으므로, 배정 화면이 또 읽혔다면 그것은
+     * 같은 콜을 다시 그린 화면이다(사용자 제보: "한 콜을 잡았는데 두 콜씩 잡혀").
+     */
+    private fun isSameActiveCall(cur: Active, appId: String, parsed: RideParser.ParsedRide?): Boolean {
+        val e = cur.entry
+        if (e.completedAt != 0L || e.app != appId) return false
+        if (parsed == null) return true          // 요금·주소를 못 읽은 같은 앱 화면 — 새 줄을 만들 수 없다
+        if (e.fp.isNotBlank() && parsed.fp == e.fp) return true
+        return RideDedupe.sameCall(RideDedupe.RideScreen.of(e), screen(parsed))
+    }
+
+    private fun screen(p: RideParser.ParsedRide): RideDedupe.RideScreen =
+        RideDedupe.RideScreen(p.app, p.fare, p.origin, p.destination)
+
+    /**
+     * 이 화면이 **이미 추적 중인(또는 기기에 열린) 같은 콜**이면 그 운행일지 줄, 아니면 null.
+     *
+     * 배정 후 3분이 지나 `고객에게 도착알림`을 누르면 그 화면이 배정 완료로 다시 읽히는데,
+     * 수신 콜 쪽 3분 중복 창은 이미 지나 있다. 그때 이 함수가 같은 콜을 알려 주어
+     * `수신 콜` 에 두 번째 줄이 쌓이는 것을 막는다(v1.0.20).
+     */
+    fun trackedSameCall(c: Context, appId: String, texts: List<String>, nowMs: Long): RideEntry? {
+        val parsed = try {
+            RideParser.parse(texts, appId, nowMs)
+        } catch (t: Throwable) {
+            Log.w(TAG, "tracked check parse failed", t)
+            null
+        } ?: return null
+        synchronized(lock) {
+            val cur = active
+            if (cur != null && isSameActiveCall(cur, appId, parsed)) return cur.entry
+            // 서비스가 다시 떠서 active 가 비었어도, 기기에 완료되지 않은 채 남은 같은 콜 줄이 있으면 같은 콜이다.
+            val open = DrivingLogRepository.entries(c).firstOrNull {
+                it.completedAt == 0L && it.app == appId && nowMs - it.acceptedAt in 0..RESUME_WINDOW_MS &&
+                    (it.fp.isBlank() || it.fp == parsed.fp ||
+                        RideDedupe.sameCall(RideDedupe.RideScreen.of(it), screen(parsed)))
+            }
+            return open
+        }
+    }
+
     private fun finalize(c: Context, cur: Active, endMs: Long, lat: Double?, lng: Double?) {
         val rideKm = if (cur.pathAtStart >= 0 && pathM > cur.pathAtStart) {
             GeoMath.toKm(pathM - cur.pathAtStart)
@@ -180,6 +247,7 @@ object RideTracker {
         val endLng = lng?.takeUnless { it.isNaN() } ?: lastLng
         Prefs.setLastRideEnd(c, endLat, endLng, end)
         if (active === cur) active = null
+        lastFinished = done
         ZoneLocator.releaseRideHold()
         Log.i(TAG, "completed: ${done.origin} → ${done.destination} (총소요 ${done.totalMin ?: "-"}분, ${rideKm ?: "-"}km)")
         // 복귀 안내 — 콜을 마친 자리에서 가장 가까운 복귀 스팟·정류장·역을 알림으로 띄운다.
@@ -262,6 +330,7 @@ object RideTracker {
     fun resetForTest() {
         synchronized(lock) {
             active = null
+            lastFinished = null
             pathM = 0.0
             lastLat = Double.NaN
             lastLng = Double.NaN

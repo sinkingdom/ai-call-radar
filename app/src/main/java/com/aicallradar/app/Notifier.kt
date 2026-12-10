@@ -11,6 +11,7 @@ import com.aicallradar.app.data.CallTypeSpans
 import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.Money
 import com.aicallradar.app.data.NearbyCall
+import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.ReturnGuide
 
 object Notifier {
@@ -58,6 +59,22 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    /**
+     * 떠 있는 상단 콜 알림(`콜 수신·공백 알림`·`근처 콜 포착`)을 바로 지운다.
+     * 알림을 끄는 순간 화면을 덮고 있던 팝업도 내려가게 하기 위해서다.
+     * 복귀 교통편(`CH_RETURN`)·상시 실행(`CH_SERVICE`) 알림은 건드리지 않는다.
+     */
+    fun clearCallAlerts(c: Context) {
+        try {
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            for (n in nm.activeNotifications) {
+                val ch = n.notification.channelId
+                if (ch == CH_ALERT || ch == CH_NEARBY) nm.cancel(n.id)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun serviceNotification(c: Context): Notification =
         Notification.Builder(c, CH_SERVICE)
             .setSmallIcon(R.drawable.ic_radar)
@@ -68,6 +85,8 @@ object Notifier {
             .build()
 
     fun showCaptured(c: Context, r: CallRecord) {
+        // 상단 콜 알림을 꾼 상태면 팝업을 띄우지 않는다 — 수신 콜 기록·전송은 그대로 한다(v1.0.20).
+        if (!Prefs.callAlertsEnabled(c)) return
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val netText = Money.text(r.app, r.netFare, r.isCash)
@@ -102,6 +121,8 @@ object Notifier {
      * 펼치면 3줄, 접힌 채로는 한 줄 요약(`경로 · 요금 · 시각`)을 보여 준다.
      */
     fun showNearby(c: Context, call: NearbyCall) {
+        // 상단 콜 알림을 꾼 상태면 팝업을 띄우지 않는다 — 레이더·수집은 그대로 돈다(v1.0.20).
+        if (!Prefs.callAlertsEnabled(c)) return
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val color = CallTypeStyle.notificationColorInt(call.typeId)

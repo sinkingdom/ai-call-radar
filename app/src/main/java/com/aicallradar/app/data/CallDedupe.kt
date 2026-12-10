@@ -24,6 +24,19 @@ object CallDedupe {
     /** 이 시간 안에 같은 앱·같은 요금·같은 동네로 다시 잡히면 같은 콜로 본다. */
     const val WINDOW_MS = 3L * 60L * 1000L
 
+    /**
+     * 아주 짧은 창(v1.0.20) — 화면 스크롤·머리말 누출로 주소가 통째로 갈려도 같은 콜로 본다.
+     *
+     * 실서버 `recent-calls` 30분 데이터(2026-12-11)에서 같은 요금이 3~22초 간격으로 두 줄씩 쌓였다:
+     * `28,800P · 역삼동→만안구 안양동` / `28,800P · 구의제1동→구의제1동`,
+     * `21,600P · 역삼1동→역삼1동` / `21,600P · 구의제1동→구의제1동`,
+     * `20,000P · 여의도동→(빈값)` / `20,000P · 삼성동→(빈값)`.
+     * 콜 카드가 다시 그려지며 화면 위쪽 동네 이름이 주소 두 칸에 함께 잡히거나(주소 누출)
+     * 한 칸이 비어 버려 구·동 겹침 규칙만으로는 다른 콜로 갈라졌다.
+     * 45초로 두는 이유: 1분이 넘으면 같은 동네의 진짜 새 콜을 합쳐 알림을 지우는 위험이 커진다.
+     */
+    const val NEAR_WINDOW_MS = 45L * 1000L
+
     /** 주소가 아니라 화면 상태 문구인 줄 — '같은 콜의 아직 안 채워진 칸'으로 친다. */
     private val PLACEHOLDER = listOf(
         "확인중", "수집대기", "수집중", "계산중", "미정", "대기중",
@@ -42,7 +55,8 @@ object CallDedupe {
         "광구", "축구", "야구", "농구", "내구", "외구"
     )
 
-    private val NON_HANGUL = Regex("[^가-힣]+")
+    /** 동네 낱말 — `구의제1동`·`역삼1동`처럼 숫자가 들어간 이름도 한 낱말로 본다. */
+    private val PLACE_RUN = Regex("[가-힣][가-힣0-9]{0,5}")
 
     /** 같은 콜인지 비교할 값만 추린 것 — 화면 문구가 아니라 이 값으로 견준다. */
     data class Identity(
@@ -75,8 +89,8 @@ object CallDedupe {
     fun places(text: String): Set<String> {
         if (text.isBlank()) return emptySet()
         val out = LinkedHashSet<String>()
-        for (token in text.split(NON_HANGUL)) {
-            if (token.length < 2 || token.length > 5) continue
+        for (token in PLACE_RUN.findAll(text).map { it.value }) {
+            if (token.length < 2 || token.length > 6) continue
             when {
                 token.endsWith("동") && token !in DONG_STOP -> out.add(token)
                 token.endsWith("구") && token !in GU_STOP -> out.add(token)
@@ -102,23 +116,71 @@ object CallDedupe {
     }
 
     /**
+     * 출발지·도착지 칸이 같은 동네로 읽혔는가 — 화면 머리말(현재 동네)이 두 칸에 함께 잡힌 상태.
+     * `구의제1동 → 구의제1동`, `강남구 역삼동 → 역삼동` 처럼 한 칸이 진짜 주소가 아니다.
+     */
+    private fun leakedBothSlots(i: Identity): Boolean {
+        val po = places(i.origin)
+        val pd = places(i.destination)
+        if (po.isEmpty() || pd.isEmpty()) return false
+        return po == pd
+    }
+
+    /**
+     * 한 낱말짜리 동네 이름으로만 된 주소 칸 — `역삼동` · `포천시`.
+     * 진짜 주소(도로명·건물명이 붙은 것)와 달리, 화면이 다시 그려지며 칸이 밀리면 서로 자리를 바꾼다.
+     */
+    private fun thinAddressPlaces(i: Identity): Set<String> {
+        val out = LinkedHashSet<String>()
+        for (slot in listOf(i.origin, i.destination)) {
+            val t = slot.trim()
+            if (t.isEmpty() || t.contains(" ")) continue
+            val p = places(t)
+            if (p.size == 1) out.addAll(p)
+        }
+        return out
+    }
+
+    /** 두 장면의 주소 칸이 서로 자리를 바뀐 낡은 동네 이름을 함께 가지고 있는가 — 같은 카드의 재읽기. */
+    private fun crossedThinPlaces(a: Identity, b: Identity): Boolean {
+        val ta = thinAddressPlaces(a)
+        if (ta.isEmpty()) return false
+        val pb = places(b.origin) + places(b.destination)
+        return ta.any { it in pb }
+    }
+
+    /**
      * 같은 콜인가.
      *
-     * 1) 같은 앱, 2) 3분 안, 3) 같은 요금(20% 차이 포함), 4) 구·동이 겹치거나 한쪽이 비어 있음.
-     * 그리고 5) 한쪽이라도 주소가 덜 읽힌 콜이거나, 주소가 겹칠 때만 같은 콜로 본다.
+     * 1) 같은 앱, 2) 3분 안, 3) 같은 요금(20% 차이 포함).
+     * 4) **45초 안**에 다시 잡혔고 구·동이 겹치거나 한 칸이 비었거나 두 칸이 같은 동네로 읽혔으면 같은 콜이다
+     *    한 낱말 주소가 자리를 바꿔 읽혔거나 하면 같은 콜이다
+     *    (v1.0.20 — 화면이 다시 그려지며 주소가 갈리는 경우).
+     * 5) 그 밖에는 구·동이 하나도 안 겹치면 다른 콜, 한쪽 주소가 덜 읽혔으면 같은 콜,
+     *    아니면 출발지·도착지 문구가 겹칠 때만 같은 콜로 본다.
+     * 같은 동네 같은 요금의 진짜 새 콜을 합쳐 알림을 지우는 쪽이 더 나쁘므로, 주소 증거 없이는 합치지 않는다.
      */
     fun sameCall(a: Identity, b: Identity): Boolean {
         if (a.app != b.app) return false
         if (a.atMs <= 0L || b.atMs <= 0L) return false
-        if (abs(a.atMs - b.atMs) > WINDOW_MS) return false
+        val gap = abs(a.atMs - b.atMs)
+        if (gap > WINDOW_MS) return false
         if (!faresMatch(a.fare, b.fare)) return false
 
         val pa = places(a.origin) + places(a.destination)
         val pb = places(b.origin) + places(b.destination)
-        if (pa.isNotEmpty() && pb.isNotEmpty() && pa.none { it in pb }) return false
+        val overlap = pa.isNotEmpty() && pb.isNotEmpty() && pa.any { it in pb }
+        val partial = needsFill(a.origin) || needsFill(a.destination) ||
+            needsFill(b.origin) || needsFill(b.destination) ||
+            leakedBothSlots(a) || leakedBothSlots(b)
 
-        if (needsFill(a.origin) || needsFill(a.destination)) return true
-        if (needsFill(b.origin) || needsFill(b.destination)) return true
+        // 45초 안 같은 요금 — 주소가 한 칸 갈려도 같은 콜의 화면 갱신으로 본다.
+        // 다만 양쪽 주소가 다 온전히 읽힌 서로 다른 콜은 합치지 않는다(아래 crossedThinPlaces 참고).
+        val near = gap <= NEAR_WINDOW_MS
+        if (near && (partial || crossedThinPlaces(a, b) || crossedThinPlaces(b, a))) return true
+
+        if (pa.isNotEmpty() && pb.isNotEmpty() && !overlap) return false
+        if (partial) return true
         return sameText(a.origin, b.origin) || sameText(a.destination, b.destination)
     }
 

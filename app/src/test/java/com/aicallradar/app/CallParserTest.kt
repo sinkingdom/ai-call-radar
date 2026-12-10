@@ -579,4 +579,28 @@ class CallParserTest {
         assertEquals("중랑구 묵동", parsed!!.origin)
         assertTrue("도착지가 상태 문구면 안 된다: ${parsed.destination}", parsed.destination.isBlank())
     }
+
+    // ------------------------------------- 잠은 콜의 진행·종료 화면 (v1.0.20)
+
+    /** `운행종료` 확인 팝업·정산 화면은 이미 잠은 콜 — 새 수신 콜로 읽으면 안 된다. */
+    @Test
+    fun settlementScreenIsNotANewIncomingCall() {
+        val screen = listOf(
+            "운행종료", "정산내역",
+            "출발", "서울 중랑구 묵동", "도착", "서울 송파구 잠실동",
+            "카드 | 확정", "16,000"
+        )
+        assertNull(CallParser.parse(screen, CallApp.KAKAO))
+    }
+
+    /** `도착알림` 을 보낸 화면도 수신 콜이 아니다 — 요금·주소가 그대로 남아 있다. */
+    @Test
+    fun arrivalNoticeScreenIsNotANewIncomingCall() {
+        val screen = listOf(
+            "도착알림 완료", "고객에게 도착알림",
+            "출발", "서울 중랑구 묵동", "도착", "서울 송파구 잠실동",
+            "카드 | 확정", "16,000"
+        )
+        assertNull(CallParser.parse(screen, CallApp.KAKAO))
+    }
 }

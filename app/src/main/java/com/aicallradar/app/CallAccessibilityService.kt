@@ -9,6 +9,7 @@ import com.aicallradar.app.data.CallDedupe
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.LogCleanup
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RidePayment
@@ -62,6 +63,13 @@ class CallAccessibilityService : AccessibilityService() {
         NearbyPoller.ensureStarted(this)
         // 운행일지 거리 기록용 좌표 콜백(배정~완료 동안만 위치 요청을 유지한다).
         RideTracker.attach(this)
+        // v1.0.20 — 예전 버전이 쌓아 둔 중복 줄을 한 번만 정리한다.
+        Thread {
+            try {
+                LogCleanup.ensureMigrated(applicationContext)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -97,6 +105,17 @@ class CallAccessibilityService : AccessibilityService() {
         val stage = rideStageOf(texts)
         if (stage != null) {
             onRideScreen(stage, texts, pkg, now)
+            return
+        }
+
+        // 단계 표시가 없는 진행·종료 화면(운행종료 확인 팝업·정산내역·도착알림·배정취소)도
+        // 새 수신 콜로 세지 않는다(v1.0.20). 콜 제안 화면은 여기서 빼야 진짜 콜을 놓치지 않는다.
+        if (!looksLikeOffer(texts) && RideParser.isRideLifecycleScreen(texts)) {
+            maybeTrackRide(texts, pkg, now)
+            visibleFp = null
+            visibleRecord = null
+            visibleAt = 0L
+            Log.i(TAG, "ride lifecycle screen — not a new incoming call")
             return
         }
 
@@ -233,8 +252,19 @@ class CallAccessibilityService : AccessibilityService() {
      * ② 배정 완료 화면에서 그 콜을 **처음** 본 경우(콜 뜨는 화면을 놓친 예외)에만 1건 남긴다.
      */
     private fun onRideScreen(stage: RideParser.Stage, texts: List<String>, pkg: String, now: Long) {
+        // 운행일지를 갱신하기 **전에** 이미 추적 중인 같은 콜인지 본다 —
+        // 이번 화면이 처음 잡힌 콜이면 여기서 null 이고, 그래서 아래 1건 기록이 살아난다.
+        val trackedSameCall = if (stage == RideParser.Stage.ASSIGNED) {
+            RideTracker.trackedSameCall(this, RideParser.appForPackage(pkg), texts, now)
+        } else {
+            null
+        }
         maybeTrackRide(texts, pkg, now)
-        if (stage == RideParser.Stage.ASSIGNED) recordAssignedIfFirstSeen(texts, pkg, now)
+        // 같은 콜을 이미 추적 중이면(배정 후 3분이 지나 `고객에게 도착알림`을 누른 화면 등)
+        // 수신 콜에 또 넣지 않는다(v1.0.20 — 예전에는 3분 중복 창을 지나 두 번재 줄이 쌓였다).
+        if (stage == RideParser.Stage.ASSIGNED && trackedSameCall == null) {
+            recordAssignedIfFirstSeen(texts, pkg, now)
+        }
         // 화면이 바뀌었으니 '보이던 카드' 는 지운다. 잡힌 콜이므로 vanished 핑은 보내지 않는다.
         visibleFp = null
         visibleRecord = null

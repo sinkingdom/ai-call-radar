@@ -85,7 +85,82 @@ class DrivingLogRepositoryTest {
     @Test
     fun differentFingerprintIsANewRide() {
         assertTrue(DrivingLogRepository.appendIfNew(ctx, entry("a", at(2026, 12, 8, 13, 0))))
-        assertTrue(DrivingLogRepository.appendIfNew(ctx, entry("b", at(2026, 12, 8, 13, 1), fp = "other")))
+        // 지문도 다르고 주소도 다른 진짜 다른 콜 — 새 운행이다.
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("b", at(2026, 12, 8, 13, 1), fp = "other")
+                    .copy(origin = "서초동", destination = "잠실동")
+            )
+        )
+        assertEquals(2, DrivingLogRepository.entries(ctx).size)
+    }
+
+    // ------------------- 화면이 다시 그려진 같은 콜 (v1.0.20 사용자 제보: "두 콜씩 잠혀")
+
+    /**
+     * 주소 표기·요금 표기가 바뀌며 지문이 새로 나와도 같은 콜이면 한 줄만 남겨야 한다.
+     * 16,000원(총액) ↔ 수익 12,800(실수령)은 수수료 20% 차이일 뿐 같은 콜이다.
+     */
+    @Test
+    fun sameCallWithNewFingerprintIsStoredOnce() {
+        val t = at(2026, 12, 11, 9, 0)
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("a", t, fare = 16000, fp = "fp-a")
+                    .copy(origin = "묵동 먹골역", destination = "서울 중랑구 묵동 소망어린이공원")
+            )
+        )
+        assertFalse(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("b", t + 60_000L, fare = 12800, fp = "fp-b")
+                    .copy(origin = "서울 중랑구 묵동 먹골역 7번출구", destination = "서울 중랑구 묵동 소망어린이공원")
+            )
+        )
+        assertEquals(1, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 같은 동네라도 도착지가 다른 콜(같은 요금)은 새 운행으로 남긴다. */
+    @Test
+    fun differentDestinationInTheSameWindowIsANewRide() {
+        val t = at(2026, 12, 11, 9, 0)
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("a", t, fare = 16000, fp = "fp-a")
+                    .copy(origin = "묵동 먹골역", destination = "소망어린이공원")
+            )
+        )
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("b", t + 60_000L, fare = 16000, fp = "fp-b")
+                    .copy(origin = "묵동 먹골역", destination = "중랑구청")
+            )
+        )
+        assertEquals(2, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 같은 배정 화면이라도 10분이 지난 콜은 진짜 다음 운행이다. */
+    @Test
+    fun sameRouteLaterIsANewRide() {
+        val t = at(2026, 12, 11, 9, 0)
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("a", t, fare = 16000, fp = "fp-a")
+                    .copy(origin = "묵동", destination = "소망어린이공원")
+            )
+        )
+        assertTrue(
+            DrivingLogRepository.appendIfNew(
+                ctx,
+                entry("b", t + 60 * 60_000L, fare = 16000, fp = "fp-b")
+                    .copy(origin = "묵동", destination = "소망어린이공원")
+            )
+        )
         assertEquals(2, DrivingLogRepository.entries(ctx).size)
     }
 

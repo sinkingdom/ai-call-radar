@@ -66,6 +66,21 @@ object CallParser {
     /** `내위치 : 서울 중랑구 중화동 50-3` 처럼 앞에 붙는 현위치 머리말을 뗀다(v1.0.19). */
     private val MY_LOC_PREFIX = Regex("""^내\s*위치\s*[:：]?\s*""")
 
+    /**
+     * 이미 잡았거나 끝난 콜의 화면 — **새 수신 콜이 아니다**(v1.0.20).
+     *
+     * `운행종료` 확인 팝업·정산·결제 완료 화면에는 요금·주소가 그대로 남아 있어서, 새 콜로 읽히면
+     * 마지막에 운행종료를 누를 때마다 수신 콜이 한 건씩 더 쌓인다(사용자 제보).
+     * 콜을 잡는 화면에는 나오지 않는 문구만 넣는다 — 뒤에 깔린 다른 화면 글자에 걸려 진짜 콜을 놓치지 않게.
+     */
+    private val FINISHED_SCREEN_NOISE = listOf(
+        "운행종료", "운행 종료", "운행완료", "운행 완료", "정산완료", "정산 완료", "정산내역", "정산 내역",
+        "도착알림", "도착 알림", "고객에게 도착", "고객 도착",
+        // 잠은 콜의 상세 화면 — 로지는 `상세배차정보`·`배차취소`가 늘 떠 있다(v1.0.20).
+        // `배차취소`는 새 콜 목록에도 붙을 수 있어 여기서 막지 않는다 — 접근성 서비스가 콜 제안 여부를 먼저 본다.
+        "상세배차정보", "상세 배차정보"
+    )
+
     data class Parsed(
         val origin: String,
         val destination: String,
@@ -100,6 +115,8 @@ object CallParser {
 
         val fare = findFare(joined) ?: return null
         if (!looksLikeCall(joined)) return null
+        // 운행종료·정산·도착알림 화면은 이미 잡은 콜이다 — 새 수신 콜로 만들지 않는다(v1.0.20).
+        if (isFinishedScreen(joined)) return null
 
         val callApp = app ?: detectApp(joined)
         val cash = isCashPayment(lines, joined)
@@ -203,6 +220,13 @@ object CallParser {
     private fun looksLikeCall(joined: String): Boolean =
         joined.contains("콜") || joined.contains("배차") || joined.contains("호출") ||
             joined.contains("픽업") || joined.contains("출발") || joined.contains("도착")
+
+    /** 운행종료·정산·도착알림 같은 '이미 잡은 콜' 화면인가. */
+    private fun isFinishedScreen(joined: String): Boolean {
+        val t = joined.replace(" ", "").replace("\u00A0", "")
+        if (t.isEmpty()) return false
+        return FINISHED_SCREEN_NOISE.any { t.contains(it.replace(" ", "")) }
+    }
 
     /** 패키지를 모를 때 화면 글자로 기사 앱을 가린다. */
     private fun detectApp(joined: String): CallApp = when {

@@ -43,6 +43,25 @@ class FloatingBarToggle(private val activity: Activity) {
     @JavascriptInterface
     fun floatingBarOn(): Boolean = Prefs.floatEnabled(activity) && FloatingBarService.isRunning
 
+    /**
+     * 첫 화면의 `🔔 알림 켜짐 / 🔕 알림 꺼짐` 버튼 — 상단 콜 알림만 끄고 켠다(v1.0.20).
+     *
+     * 레이더·수신 콜 수집·운행일지·복귀 교통편 알림은 이 값과 무관하게 그대로 돈다.
+     * ⚙️ 설정 화면의 같은 스위치와 `Prefs` 하나를 같이 본다(양방향 동기화).
+     */
+    @JavascriptInterface
+    fun callAlertsOn(): Boolean = Prefs.callAlertsEnabled(activity)
+
+    @JavascriptInterface
+    fun setCallAlerts(on: Boolean): Boolean {
+        Prefs.setCallAlertsEnabled(activity, on)
+        if (!on) Notifier.clearCallAlerts(activity)
+        activity.runOnUiThread {
+            toast(if (on) "상단 콜 알림을 켰어요" else "상단 콜 알림을 껐어요 · 수신 콜은 그대로 쌓입니다")
+        }
+        return Prefs.callAlertsEnabled(activity)
+    }
+
     private fun toast(message: String) {
         try {
             Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
@@ -72,6 +91,7 @@ class FloatingBarToggle(private val activity: Activity) {
       if (orig) return orig(force);
     };
     window.__aicallFloatWired = 1;
+    try { if (typeof window.syncCallAlertBtn === 'function') window.syncCallAlertBtn(); } catch (e) {}
   } catch (e) {}
 })();
 """
