@@ -72,14 +72,14 @@ class MainActivitySmokeTest {
     fun redeemedVipCodeShowsFriendPro() {
         prefs().edit()
             .putLong("trial_start_at", System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L)
-            .putString("vip_code", "ZERO-VIP")
-            .putString("vip_verified", "local")
+            .putString("vip_code", "FRIEND-CODE")
+            .putString("vip_verified", "server")
             .putString("vip_device", "aid-test")
             .commit()
         val activity = launch()
         assertEquals("PRO (지인 무료)", text(activity, R.id.tvTier))
         val settings = launchSettings()
-        assertTrue(text(settings, R.id.tvTierDesc).contains("ZERO-VIP"))
+        assertTrue(text(settings, R.id.tvTierDesc).contains("FRIEND-CODE"))
     }
 
     @Test

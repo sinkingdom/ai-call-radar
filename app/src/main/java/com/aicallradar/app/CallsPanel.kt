@@ -17,8 +17,8 @@ import com.aicallradar.app.data.CallSummary
 import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.CallWindow
+import com.aicallradar.app.data.Money
 import com.aicallradar.app.data.ShiftClock
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,7 +43,6 @@ class CallsPanel(private val activity: Activity) {
     /** 지금 고른 시간 구간 — 기본은 '전체'. */
     private var window: CallWindow = CallWindow.DEFAULT
 
-    private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
     private val dayFmt = SimpleDateFormat("MM/dd", Locale.KOREA)
 
@@ -180,7 +179,7 @@ class CallsPanel(private val activity: Activity) {
         }
         top.addView(time, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        // 순위 자리 — 서버가 같은 콜을 받은 기기 수·순서를 주기 전에는 '—' 로 비워 둔다(가짜 숫자 없음).
+        // 최근 수신 순서 자리 — 서버가 같은 콜을 받은 기기 수·순서를 주기 전에는 '순서 —'(가짜 숫자 없음).
         val rank = CallRank.of(record)
         top.addView(TextView(ctx).apply {
             text = rank.label()
@@ -199,7 +198,7 @@ class CallsPanel(private val activity: Activity) {
         })
 
         top.addView(TextView(ctx).apply {
-            text = money(record.fare, record.isCash)
+            text = money(record, record.fare)
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(color(if (record.fare > 0) R.color.good else R.color.muted))
@@ -214,7 +213,7 @@ class CallsPanel(private val activity: Activity) {
             setPadding(0, dp(3), 0, 0)
         })
 
-        val meta = StringBuilder("실수령 " + money(record.netFare, record.isCash))
+        val meta = StringBuilder("실수령 " + money(record, record.netFare))
         if (record.isCash) meta.append(" (수수료 20% 반영)")
         if (record.badges.isNotEmpty()) meta.append(" · " + record.badges.joinToString(" · "))
         row.addView(TextView(ctx).apply {
@@ -234,14 +233,14 @@ class CallsPanel(private val activity: Activity) {
         body.append("콜 앱  ").append(record.appLabel()).append("\n")
         body.append("출발  ").append(record.origin.ifBlank { "-" }).append("\n")
         body.append("도착  ").append(record.destination.ifBlank { "-" }).append("\n")
-        body.append("표시 요금  ").append(money(record.fare, record.isCash)).append("\n")
+        body.append("표시 요금  ").append(money(record, record.fare)).append("\n")
         body.append("결제  ").append(if (record.isCash) "현금" else "P(선결제)").append("\n")
-        body.append("실수령  ").append(money(record.netFare, record.isCash)).append("\n")
+        body.append("실수령  ").append(money(record, record.netFare)).append("\n")
         if (record.zoneId.isNotBlank() && record.zoneId != "unknown") {
             body.append("스팟  ").append(record.zoneId).append("\n")
         }
         val rank = CallRank.of(record)
-        body.append("수신 순위  ").append(rank.describe())
+        body.append("최근 수신 순서  ").append(rank.describe())
         if (record.badges.isNotEmpty()) {
             body.append("배지  ").append(record.badges.joinToString(" · "))
         }
@@ -260,9 +259,9 @@ class CallsPanel(private val activity: Activity) {
         return from + " → " + to
     }
 
-    /** 현금 콜은 '원', 선결제(P) 콜은 'P'로 표기한다. */
-    private fun money(value: Int, cash: Boolean): String =
-        wonFmt.format(value) + if (cash) "원" else "P"
+    /** 카카오T·티맵은 'P', 콜마너·로지는 '원', 현금 콜은 '원'으로 표기한다. */
+    private fun money(record: CallRecord, value: Int): String =
+        Money.text(record.app, value, record.isCash)
 
     private fun pill(tint: Int?): GradientDrawable {
         val c = tint ?: color(R.color.muted)

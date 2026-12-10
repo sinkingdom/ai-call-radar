@@ -473,7 +473,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:background="@drawable/bg_input"
-                    android:hint="예: ZERO-VIP"
+                    android:hint="사장님이 알려 준 코드"
                     android:imeOptions="actionDone"
                     android:inputType="textCapCharacters"
                     android:padding="10dp"
@@ -495,7 +495,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="PRO · 실시간 순위 · 플로팅 바 · 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
+                    android:text="PRO · 최근 수신 순서 · 플로팅 바 · 빈 스팟 즉시 알림\nBASIC · 주변 혼잡도 요약 · 일반 공백 알림"
                     android:textColor="@color/muted"
                     android:textSize="10sp" />
             </LinearLayout>

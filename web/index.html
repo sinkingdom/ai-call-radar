@@ -882,14 +882,41 @@
   .c-amt { font-size: 11px; font-weight: 850; color: var(--good); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.4px; }
   /* 콜 바로 아래 — AI 분석 전용 한 칸(전체 폭) */
   .ai-cell {
-    display: flex; align-items: flex-start; gap: 4px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
     padding: 5px 8px 6px;
     background: rgba(56, 189, 248, 0.055);
     border-top: 1px dashed rgba(148, 163, 184, 0.18);
     font-size: 10px; line-height: 1.4; color: var(--text);
     letter-spacing: -0.2px; cursor: pointer;
   }
-  .ai-cell .ai-txt { min-width: 0; }
+  .ai-cell .ai-left {
+    flex: 0 0 84px; width: 84px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+    padding-right: 5px; border-right: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .ai-cell .ai-tag {
+    font-size: 8.5px; font-weight: 850; padding: 0.5px 5px; border-radius: 4px;
+    color: var(--accent); background: rgba(56, 189, 248, 0.18); white-space: nowrap;
+  }
+  .ai-cell .ai-txt { flex: 1 1 0; min-width: 0; color: #dbe3ee; }
+  .sumtbl {
+    margin-top: 10px; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px;
+    overflow: hidden; background: rgba(56, 189, 248, 0.045);
+  }
+  .sumtbl-h {
+    display: flex; align-items: baseline; gap: 6px; padding: 7px 9px;
+    font-size: 11px; font-weight: 850; color: var(--accent);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.3); background: rgba(56, 189, 248, 0.09);
+  }
+  .sumtbl-h small { font-size: 9px; font-weight: 700; color: var(--muted); }
+  .sumtbl .sumrow { display: flex; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+  .sumtbl .sumrow:last-child { border-bottom: 0; }
+  .sumtbl .sumk {
+    flex: 0 0 66px; width: 66px; padding: 6px 7px; font-size: 9.5px; font-weight: 850; color: var(--accent);
+    border-right: 1px solid rgba(148, 163, 184, 0.2); background: rgba(148, 163, 184, 0.05);
+  }
+  .sumtbl .sumv { flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 10px; line-height: 1.5; color: var(--text); }
+  .sumtbl .sumv b { color: var(--good); font-weight: 850; }
+  .sumtbl .sumv i { font-style: normal; color: var(--warn); font-weight: 800; }
   .ai-cell .ai-txt b { color: var(--warn); font-weight: 800; }
   .ai-cell .ai-txt i { font-style: normal; color: var(--accent); font-weight: 800; }
   .tfoot {
@@ -1144,7 +1171,7 @@
       <div class="logo">📡</div>
       <div>
         <h1>AI 콜레이더</h1>
-        <div class="sub">500m 순번 · 공백 푸시</div>
+        <div class="sub">500m 최근 수신 순서 · 공백 푸시</div>
       </div>
     </div>
     <div class="live-pill"><span class="dot"></span>500m 레이더</div>
@@ -1172,7 +1199,8 @@
         </div>
         <div class="rank-badge">
           <div class="rank-num mono" id="myRankNum">—</div>
-          <div class="rank-label">실수신 순번(추정)</div>
+          <div class="rank-label">최근 수신 순서(추정)</div>
+          <div class="rank-label" id="myRankSample" style="opacity:.75">표본 없음</div>
         </div>
       </div>
       <div class="app-rank-row" id="myAppRanks"></div>
@@ -1262,7 +1290,7 @@
       </div>
     </div>
 
-    <div class="rank-note">AI 분석 순번 · 카카오 현금콜 -20% · 로지·콜마너 실수령 환산</div>
+    <div class="rank-note">AI 분석 최근 수신 순서(추정) · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
 
     <div class="card call-log-card">
       <div class="call-log-head">
@@ -1286,7 +1314,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">표시 및 알림 받을 콜 앱</div>
-          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 순번만 집계됩니다</div>
+          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 최근 수신 순서만 집계됩니다</div>
         </div>
       </div>
       <div class="chips" id="settingsAppChips" style="padding-top:4px;margin-bottom:10px;"></div>
@@ -1352,8 +1380,8 @@
       </div>
       <div class="setting-row">
         <div>
-          <div class="setting-label">내 순번 밀림 알림</div>
-          <div class="setting-desc">현재 500m 반경 내 앞순위 기사가 기준 이상이면 이동 제안</div>
+          <div class="setting-label">내 순서 밀림 알림</div>
+          <div class="setting-desc">최근 500m 안에서 나보다 먼저 콜을 받은 기사(추정)가 기준 이상이면 이동 제안</div>
         </div>
         <div class="chips" id="rankChips"></div>
       </div>
@@ -1851,7 +1879,7 @@ function render() {
   const mainEl = document.getElementById('myStatusMain');
   const subEl = document.getElementById('myStatusSub');
   if (cs.hasData) {
-    mainEl.textContent = cs.ahead > 0 ? `앞순위 추정 기사 ${cs.ahead}명` : '앞순위 기사 없음(실수신 기준)';
+    mainEl.textContent = cs.ahead > 0 ? `앞서 수신한 기사 약 ${cs.ahead}명(추정)` : '앞서 수신한 기사 없음(실수신 기준)';
     subEl.textContent = `${WIN_TXT} 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
   } else {
     // 0건일 때도 어느 창의 숫자인지 보이게 — `최근 10분 실수신 0건` / `수집 대기 중`
@@ -1862,8 +1890,10 @@ function render() {
   }
   document.getElementById('myAppRanks').innerHTML = appRankPills(cur);
   const rankEl = document.getElementById('myRankNum');
-  rankEl.textContent = cs.rank ? `${cs.rank}순위` : '—';
+  const rankSampleEl = document.getElementById('myRankSample');
+  rankEl.textContent = cs.rank ? `${cs.rank}번째` : '—';
   rankEl.style.color = cs.rank === 1 ? 'var(--good)' : (cs.rank && cs.rank <= 2) ? 'var(--accent)' : cs.rank ? 'var(--warn)' : 'var(--muted)';
+  if (rankSampleEl) rankSampleEl.textContent = cs.drivers > 0 ? `표본 ${cs.drivers}대` : '표본 없음';
 
   /* 추천: 주변 4방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
      위치를 모를 때는 예전처럼 반경 10km 안의 강남 스팟에서 고른다. */
@@ -1906,7 +1936,7 @@ function render() {
   const zoneNoteEl = document.getElementById('zoneListNote');
   if (zoneNoteEl) zoneNoteEl.textContent = refIsMe() ? '내 주변' : '지도 중심';
 
-  // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · 순위만 담백하게.
+  // 구역 비교는 요약 카드 안 1줄 — 이름 · 콜/기기 · 최근 수신 순서만 담백하게.
   // 위치를 알면 [현위치 · 북 · 동 · 남 · 서] 5칸이 한 화면에 들어오도록 이름은 짧게(전체 이름은 title).
   const ringMode = !!ringAnchorPoint();
   const zoneListEl = document.getElementById('zoneList');
@@ -1921,7 +1951,7 @@ function render() {
     const counts = st.hasData
       ? (ringMode ? `콜${st.calls}·기기${st.drivers}` : `콜 ${st.calls} · 기기 ${st.drivers}`)
       : (z.id === '__me' && !refIsMe() ? '내 자리로' : '수집 대기');
-    const rank = st.rank ? `${st.rank}순위` : '';
+    const rank = st.rank ? `${st.rank}번째` : '';
     const tip = `${label} · ${WIN_TXT} ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '실수신 0건'}${rank ? ' · ' + rank : ''}`;
     if (ringMode) {
       return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
@@ -1936,7 +1966,7 @@ function render() {
   document.getElementById('optPush').checked = pushEnabled;
   document.getElementById('optPro').checked = proTier;
   document.getElementById('rankChips').innerHTML = [2, 3, 4, 5].map(n =>
-    `<button class="chip ${rankThreshold === n ? 'on' : ''}" onclick="setRank(${n})">${n}순위 이하</button>`
+    `<button class="chip ${rankThreshold === n ? 'on' : ''}" onclick="setRank(${n})">${n}번째 이하</button>`
   ).join('');
   document.getElementById('distChips').innerHTML = ['500m', '1km', '1.5km'].map(d =>
     `<button class="chip ${distLimit === d ? 'on' : ''}" onclick="setDist('${d}')">${d}</button>`
@@ -1966,7 +1996,7 @@ function render() {
   const fb = document.getElementById('floatBarText');
   if (fb) {
     if (cs.hasData) {
-      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short} ${cs.rank}순위(추정)</strong>`
+      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short} ${cs.rank}번째(추정)</strong>`
         + (best ? ` · <strong style="color:var(--hot)">🔥 ${best.z.short}</strong>(콜${best.st.calls}/기기${best.st.drivers})` : '');
     } else {
       fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short}</strong> · ${NO_DATA_LABEL_SHORT}`;
@@ -2837,7 +2867,9 @@ const CALL_GRADES = {
   normal:  { label: '일반',     color: '#22C55E' },
   home:    { label: '귀가지원', color: '#06B6D4' },
   partner: { label: '제휴',     color: '#94A3B8' },
-  low:     { label: '저단가',   color: '#94A3B8' }
+  low:     { label: '저단가',   color: '#94A3B8' },
+  tmapcall:{ label: '티맵콜',   color: '#38BDF8' },
+  corp:    { label: '법인',     color: '#F59E0B' }
 };
 const CALL_APPS = { kakao: '카카오T', tmap: '티맵', colma: '콜마너', logi: '로지' };
 const CALL_FRESH_MS = 5 * 60 * 1000;
@@ -2884,14 +2916,19 @@ function callBandOf(fare) {
 function callGradeOf(c) {
   return CALL_GRADES[c.type] || { label: c.call_type || '콜', color: '#94A3B8' };
 }
-function fareShort(f, pay) {
+/* 앱별 금액 단위 — 카카오T·티맵은 포인트(P), 콜마너·로지는 원.
+   현금콜은 실제로 받는 돈이라 '원', 합계(순수익)도 원으로 합산한다. */
+const APP_UNIT = { kakao: 'P', tmap: 'P', colma: '원', logi: '원' };
+function appUnit(app) { return APP_UNIT[app] || '원'; }
+function moneyOf(app, n) { return Number(Math.round(n || 0)).toLocaleString('ko-KR') + appUnit(app); }
+function fareShort(f, pay, app) {
   if (typeof f !== 'number') return '—';
-  const unit = pay === '현금' ? '원' : 'P';
+  const unit = pay === '현금' ? '원' : appUnit(app);
   return f.toLocaleString('ko-KR') + unit;
 }
 function fareFull(c) {
   if (typeof c.fare !== 'number') return '요금 —';
-  return c.fare.toLocaleString('ko-KR') + (c.payment_type === 'P' ? 'P' : '원');
+  return c.fare.toLocaleString('ko-KR') + (c.payment_type === '현금' ? '원' : appUnit(c.app));
 }
 function callHhmm(ts) {
   try { return new Date(ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }); }
@@ -4114,7 +4151,7 @@ function renderTable(rides, s, an) {
         '<div class="c-num">' + (rn != null ? '<b>' + rn + '<i>분</i></b>' : '<b class="c-dash">—</b>') +
           (r.ride_km ? '<em>' + r.ride_km + 'km</em>' : '') + '</div>' +
         '<div class="c-num">' + (wait != null ? '<b>' + wait + '<i>분</i></b>' : '<b class="c-dash">—</b>') + '</div>' +
-        '<div class="c-amt">' + (r.excluded ? '제외' : won(rideNet(r))) + '</div>' +
+        '<div class="c-amt">' + (r.excluded ? '제외' : moneyOf(r.app, rideNet(r))) + '</div>' +
       '</div>' +
       '<div class="ai-cell" onclick="logToggle(\'' + esc(r.id) + '\')" title="탭하면 이 콜 시간·거리 수정">' +
         aiCellHtml(r, a, i, mv, rn, wait, hasNext, nxt) +
@@ -4128,30 +4165,100 @@ function renderTable(rides, s, an) {
     '<div class="c-num"><b>' + s.runMin + '<i>분</i></b></div>' +
     '<div class="c-num"><b>' + s.waitMin + '<i>분</i></b></div>' +
     '<div class="c-amt">' + won(s.fare) + '</div>' +
-    '</div>';
+    '</div>' +
+    summaryTableHtml(an, s);
   body.innerHTML = html;
   const hint = document.getElementById('logTableHint');
   if (hint) hint.textContent = '합계 ' + s.count + '건 · 대기 ' + s.waitMin + '분 · 순수익 ' + won(s.net);
 }
 
-/* 콜 한 줄 아래 AI 분석 칸 — 앞 콜 후 대기 · 회전 · 분당 · 다음 콜까지 대기 */
-function aiCellHtml(r, a, i, mv, rn, wait, hasNext, nxt) {
-  const badge = a && a.badge ? '<span class="bdg bdg-' + a.badge.kind + '">' + a.badge.label + '</span>' : '<span class="bdg bdg-plain">🤖 AI</span>';
-  const bits = [];
-  if (r.excluded) {
-    bits.push('순수익에서 뺀 콜');
-  } else {
-    if (i === 0) bits.push('첫 콜');
-    else bits.push('앞 콜 후 ' + (wait != null ? '<b>' + wait + '분</b>' : '—'));
-    const tt = totalMinOf(r);
-    if (tt != null) bits.push('회전 ' + tt + '분');
-    if (rn != null && rn > 0) {
-      const pm = Math.round(rideNet(r) / rn);
-      if (isFinite(pm) && pm > 0) bits.push(pm.toLocaleString('ko-KR') + '원/분');
-    }
-    if (hasNext) bits.push('다음 ' + (nxt != null ? '<b>' + nxt + '분</b>' : '—'));
+/* 운행 표 맨 아래 종합 분석표 — ① 핵심 지표 ② 잘된 구간/공백 원인 ③ 총평·다음 전략 (칸선 2열) */
+function summaryTableHtml(an, s) {
+  const head = '<div class="sumtbl-h">📊 종합 분석표 <small>' + esc(styleInfo(an && an.style ? an.style : 'mix').full) + ' 기준 · ' + esc(dayLabel(viewShift)) + '</small></div>';
+  if (!an || !an.dayCount) {
+    return '<div class="sumtbl">' + head +
+      '<div class="sumrow"><div class="sumk">기록 없음</div><div class="sumv">이 근무일 콜이 쌓이면 시간당 순수익·공백 원인·다음 전략을 여기 한 표로 정리합니다.</div></div></div>';
   }
-  return badge + '<span class="ai-txt">' + bits.join(' · ') + '</span>';
+  if (an.empty) {
+    return '<div class="sumtbl">' + head +
+      '<div class="sumrow"><div class="sumk">기준 밖</div><div class="sumv">이 근무일 <b>' + an.dayCount + '건</b> 중 고른 스타일 콜이 <b>0건</b>입니다. 스타일을 바꾸면 다시 계산합니다.</div></div></div>';
+  }
+  const st = an.stats || s || {};
+  const count = st.count || 0;
+  const avgWait = count ? Math.round((st.waitMin || 0) / count) : 0;
+  const turn = st.workMin > 0 ? Math.round(count / (st.workMin / 60) * 10) / 10 : null;
+  const bands = (an.bands || []).slice();
+  const bestBand = bands.slice().sort((a, b) => (b.perHour || 0) - (a.perHour || 0))[0] || null;
+  const worstBand = bands.length > 1 ? bands.slice().sort((a, b) => (b.wait || 0) - (a.wait || 0))[0] : null;
+  const topDong = (an.dongs || [])[0] || null;
+  const slowDong = (an.dongs || []).length > 1 ? (an.dongs || []).slice().sort((a, b) => b.avgWait - a.avgWait)[0] : null;
+  const waitPct = st.workMin > 0 ? Math.round((st.waitMin || 0) / st.workMin * 100) : 0;
+
+  const key = '시간당 <b>' + won(st.perHour) + '</b> · 평균 대기 <b>' + avgWait + '분</b> · 회전율 <b>' +
+    (turn != null ? turn + '건/시간</b>' : '—</b>') + (count ? ' <i>(대기 ' + waitPct + '%)</i>' : '');
+  const good = [];
+  if (bestBand && bestBand.perHour) good.push('<b>' + esc(bestBand.label) + '</b> ' + won(bestBand.perHour) + '(' + bestBand.count + '건)');
+  if (topDong) good.push('<b>' + esc(topDong.dong) + '</b> ' + topDong.count + '건 · 평균 대기 ' + topDong.avgWait + '분');
+  const gap = [];
+  if (worstBand && worstBand.wait) gap.push('<b>' + esc(worstBand.label) + '</b> 대기 ' + worstBand.wait + '분');
+  if (slowDong && (!topDong || slowDong.dong !== topDong.dong)) gap.push('<b>' + esc(slowDong.dong) + '</b> 평균 대기 ' + slowDong.avgWait + '분');
+  const verdict = count
+    ? '<b>' + count + '건</b> · 순수익 <b>' + won(st.net) + '</b> · 근무 ' + hm(st.workMin || 0) +
+      ' — 대기가 근무의 <i>' + waitPct + '%</i>' + (waitPct >= 30 ? '로 길었습니다. 대기 짧은 거점으로 옮기는 게 이득입니다.' : '로 무난했습니다.')
+    : '이 근무일 콜이 아직 없습니다.';
+  const strat = (an.strategy || []).slice(0, 3).map((line, i) => (i + 1) + ') ' + line).join('<br>');
+
+  return '<div class="sumtbl">' + head +
+    '<div class="sumrow"><div class="sumk">① 핵심 지표</div><div class="sumv">' + key + '</div></div>' +
+    '<div class="sumrow"><div class="sumk">② 잘된 구간</div><div class="sumv">' + (good.length ? good.join(' · ') : '아직 비교할 구간이 없습니다.') + '</div></div>' +
+    '<div class="sumrow"><div class="sumk">공백 원인</div><div class="sumv">' + (gap.length ? gap.join(' · ') : '눈에 띄는 공백이 없습니다.') + '</div></div>' +
+    '<div class="sumrow"><div class="sumk">③ 오늘 총평</div><div class="sumv">' + verdict + '</div></div>' +
+    '<div class="sumrow"><div class="sumk">다음 전략</div><div class="sumv">' + (strat || '콜이 더 쌓이면 다음 근무 전략을 정리해 드립니다.') + '</div></div>' +
+    '</div>';
+}
+
+/* 콜 한 줄 아래 AI 분석 칸 — 왼쪽 '🤖 AI 분석' 이름표 + 1초에 읽히는 조언 한 줄.
+   (표의 대기 칸과 겹치는 '앞 콜 후 N분 · 다음 N분' 나열은 넣지 않는다.) */
+function aiAdvice(r, a, i, mv, rn, wait, hasNext, nxt) {
+  if (r.excluded) return '순수익에서 뺀 콜입니다. 행을 눌러 되살릴 수 있습니다.';
+  const tt = totalMinOf(r);
+  const pm = (rn != null && rn > 0) ? Math.round(rideNet(r) / rn) : null;
+  const kind = a && a.badge ? a.badge.kind : null;
+  const pmTxt = (pm != null && isFinite(pm) && pm > 0) ? pm.toLocaleString('ko-KR') + '원/분' : '';
+  if (kind === 'quick') {
+    return (tt != null ? '<b>' + tt + '분</b> 빠른 회전' : '빠른 회전') + (pmTxt ? '(' + pmTxt + ')' : '') +
+      '. 지금 동네 회전 흐름이 좋습니다 — 이대로 이어 붙이세요.';
+  }
+  if (kind === 'wait') {
+    if (wait != null && wait >= 15) {
+      return '앞 대기가 <b>' + wait + '분</b> 길었습니다. 10분 넘게 콜이 없으면 인근 거점으로 바로 자리를 옮기세요.';
+    }
+    return '앞뒤 콜 연결이 끊겼습니다. 다음 콜이 뜰 만한 거점을 미리 정해 두세요.';
+  }
+  if (kind === 'move') {
+    return '배정후이동 ' + (mv ? '<b>' + mv + '분</b>' : '김') + (r.pickup_m ? '(' + fmtM(r.pickup_m) + ')' : '') +
+      ' — 이동이 길면 다음 콜을 놓칩니다. 500m 넘는 콜은 요금을 보고 잡으세요.';
+  }
+  if (kind === 'good') {
+    return (pmTxt ? '<b>' + pmTxt + '</b> — ' : '') + '하루 평균보다 높은 알짜 콜입니다. 이 자리·시간대를 기억하세요.';
+  }
+  if (kind === 'out') {
+    return '고른 스타일 밖이라 분석에서 뺀 콜입니다. 스타일을 바꾸면 다시 계산됩니다.';
+  }
+  if (kind === 'plain') {
+    if (tt != null) return '<b>' + tt + '분</b> 회전' + (pmTxt ? ' · ' + pmTxt : '') + '. 무난하게 지나간 콜입니다.';
+    return '무난하게 지나간 콜입니다.';
+  }
+  if (i === 0) return '첫 콜입니다. 시간·거리를 넣으면 회전·분당 분석이 채워집니다.';
+  return '시간·거리를 넣으면 이 콜의 회전·분당 분석이 채워집니다.';
+}
+
+function aiCellHtml(r, a, i, mv, rn, wait, hasNext, nxt) {
+  const badge = a && a.badge
+    ? '<span class="bdg bdg-' + a.badge.kind + '">' + a.badge.label + '</span>'
+    : '<span class="bdg bdg-plain">집계 전</span>';
+  return '<span class="ai-left"><span class="ai-tag">🤖 AI 분석</span>' + badge + '</span>' +
+    '<span class="ai-txt">' + aiAdvice(r, a, i, mv, rn, wait, hasNext, nxt) + '</span>';
 }
 
 function coachHtml(r, a) {

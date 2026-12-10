@@ -1,7 +1,6 @@
 package com.aicallradar.app.data
 
 import org.json.JSONObject
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -41,11 +40,11 @@ data class NearbyCall(
     /** 알림 2줄째 — `출발지 → 도착지` */
     fun route(): String = NearbyCallFormat.route(origin, destination)
 
-    /** 알림 3줄째 — `28,000P · 12:34` */
-    fun detail(): String = NearbyCallFormat.detail(fare, paymentType, ts)
+    /** 알림 3줄째 — `28,000P · 12:34` (앱마다 단위가 다르다) */
+    fun detail(): String = NearbyCallFormat.detail(fare, paymentType, ts, app = app)
 
     /** 펼쳤을 때 2~3줄째(두 줄) — `출발지 → 도착지` + `28,000P · 12:34` */
-    fun body(): String = NearbyCallFormat.body(origin, destination, fare, paymentType, ts)
+    fun body(): String = NearbyCallFormat.body(origin, destination, fare, paymentType, ts, app = app)
 
     companion object {
         fun fromJson(o: JSONObject?): NearbyCall? {
@@ -133,11 +132,12 @@ object NearbyCallFormat {
         return distanceText(distanceM) + " 근방 · " + appName + " " + label + tail
     }
 
-    /** 요금: `45,000P` 또는 `38,000원(현금)` */
-    fun fareText(fare: Int, paymentType: String): String {
-        val won = NumberFormat.getNumberInstance(Locale.KOREA).format(fare)
-        return if (paymentType == "현금") won + "원(현금)" else won + "P"
-    }
+    /**
+     * 요금: `45,000P`(카카오T·티맵) · `12,000원`(콜마너·로지) · `38,000원(현금)`.
+     * 앱을 모르면 예전처럼 P 로 둔다.
+     */
+    fun fareText(fare: Int, paymentType: String, app: String = ""): String =
+        if (paymentType == "현금") Money.cashText(fare) else Money.text(app, fare)
 
     /** 알림 2줄째: `역삼 → 판교` */
     fun route(origin: String, destination: String): String {
@@ -153,9 +153,15 @@ object NearbyCallFormat {
     }
 
     /** 알림 3줄째: `28,000P · 12:34` — 시각을 모르면 요금만. */
-    fun detail(fare: Int, paymentType: String, ts: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun detail(
+        fare: Int,
+        paymentType: String,
+        ts: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        app: String = ""
+    ): String {
         val time = timeText(ts, zone)
-        val money = fareText(fare, paymentType)
+        val money = fareText(fare, paymentType, app)
         return if (time.isEmpty()) money else money + " · " + time
     }
 
@@ -166,8 +172,9 @@ object NearbyCallFormat {
         fare: Int,
         paymentType: String,
         ts: Long,
-        zone: ZoneId = ZoneId.systemDefault()
-    ): String = route(origin, destination) + "\n" + detail(fare, paymentType, ts, zone)
+        zone: ZoneId = ZoneId.systemDefault(),
+        app: String = ""
+    ): String = route(origin, destination) + "\n" + detail(fare, paymentType, ts, zone, app)
 
     private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREA)
 }

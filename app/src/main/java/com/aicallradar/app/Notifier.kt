@@ -9,10 +9,9 @@ import android.content.Intent
 import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.CallTypeSpans
 import com.aicallradar.app.data.CallTypeStyle
+import com.aicallradar.app.data.Money
 import com.aicallradar.app.data.NearbyCall
 import com.aicallradar.app.data.ReturnGuide
-import java.text.NumberFormat
-import java.util.Locale
 
 object Notifier {
     const val CH_SERVICE = "radar_service"
@@ -63,7 +62,7 @@ object Notifier {
         Notification.Builder(c, CH_SERVICE)
             .setSmallIcon(R.drawable.ic_radar)
             .setContentTitle("AI 콜레이더 실행 중")
-            .setContentText("500m 순번·공백 레이더가 켜져 있습니다")
+            .setContentText("500m 최근 수신 순서·공백 레이더가 켜져 있습니다")
             .setContentIntent(pendingMain(c))
             .setOngoing(true)
             .build()
@@ -71,7 +70,7 @@ object Notifier {
     fun showCaptured(c: Context, r: CallRecord) {
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val won = NumberFormat.getNumberInstance(Locale.KOREA)
+        val netText = Money.text(r.app, r.netFare, r.isCash)
         val route = buildString {
             append(if (r.origin.isEmpty()) "출발지 확인 중" else r.origin)
             append(" → ")
@@ -79,11 +78,11 @@ object Notifier {
         }
         val badges = if (r.badges.isEmpty()) "" else "\n" + r.badges.joinToString(" · ")
         val body = "$route\n" + r.appLabel() + " · " + r.typeLabel() +
-            " · 실수령 " + won.format(r.netFare) + "원" +
+            " · 실수령 " + netText +
             (if (r.isCash) " (현금 -20%)" else "") + badges
         val n = Notification.Builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_radar)
-            .setContentTitle("🚨 " + typeWithCall(r.typeLabel()) + " · 실수령 " + won.format(r.netFare) + "원")
+            .setContentTitle("🚨 " + typeWithCall(r.typeLabel()) + " · 실수령 " + netText)
             .setContentText(route)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(pendingMain(c))

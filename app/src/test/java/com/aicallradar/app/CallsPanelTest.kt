@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.Money
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /**
  * 📥 내 수신 콜 — 메인 3탭 중 두 번째. 내 폰이 포착한 콜이 최신순으로 줄지어 보이고,
- * 각 줄에 등급 색 배지·출발→도착·요금·순위 자리(지금은 —)가 있어야 한다.
+ * 각 줄에 등급 색 배지·출발→도착·요금·최근 수신 순서 자리(지금은 '순서 —')가 있어야 한다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -120,8 +121,13 @@ class CallsPanelTest {
         assertTrue("최신 콜 요금", hasText(list, "22,000P"))
         // 가장 먼저 들어온 콜은 현금이라 '원' 으로 표기된다.
         assertTrue("현금 콜 요금", hasText(list, "13,000원"))
-        // 순위 자리는 서버 집계 전이라 '—' 로 비어 있다(가짜 숫자 없음).
-        assertTrue("순위 자리", hasText(list, "—"))
+        // 최근 수신 순서 자리는 서버 집계 전이라 '순서 —' 로 비어 있다(가짜 숫자 없음).
+        assertTrue("수신 순서 자리", hasText(list, "순서 —"))
+        // 카카오T·티맵은 P, 콜마너·로지는 원 — 같은 금액이라도 앱마다 단위가 다르다.
+        assertTrue("티맵 P", Money.text("tmap", 9000) == "9,000P")
+        assertTrue("콜마너 원", Money.text("colma", 12000) == "12,000원")
+        assertTrue("로지 원", Money.text("logi", 12000) == "12,000원")
+        assertTrue("카카오 현금", Money.text("kakao", 9000, cash = true) == "9,000원")
 
         // 최신이 위: 목록을 위에서 아래로 읽으면 선릉 → 삼성 → 역삼 순서다.
         val all = StringBuilder()

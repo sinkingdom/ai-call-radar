@@ -203,10 +203,7 @@ class SettingsActivity : Activity() {
                 when (result) {
                     is TrialManager.RedeemResult.Ok -> {
                         etVip.setText("")
-                        toast(
-                            if (result.verifiedByServer) "PRO 지인 무료가 열렸습니다"
-                            else "PRO 지인 무료로 열렸습니다 (서버 미연결 · 기기에만 등록)"
-                        )
+                        toast("PRO 지인 무료가 열렸습니다 (서버 확인 완료)")
                         renderTier()
                     }
 

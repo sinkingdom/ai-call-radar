@@ -16,8 +16,8 @@ class CallRankTest {
     fun unknownRankShowsDashNotAFakeNumber() {
         val rank = CallRank.UNKNOWN
         assertFalse(rank.known)
-        assertEquals("—", rank.label())
-        assertEquals("순위 집계 전", rank.describe())
+        assertEquals("순서 —", rank.label())
+        assertEquals("최근 수신 순서(추정) · 표본 없음", rank.describe())
     }
 
     @Test
@@ -25,14 +25,14 @@ class CallRankTest {
         val rank = CallRank(peers = 1, position = 1)
         assertTrue(rank.known)
         assertEquals("단독", rank.label())
-        assertEquals("단독 수신", rank.describe())
+        assertEquals("단독 수신 · 표본 1대", rank.describe())
     }
 
     @Test
     fun sharedCallShowsPeerCountAndPosition() {
         val rank = CallRank(peers = 3, position = 2)
-        assertEquals("3명 중 2순위", rank.label())
-        assertEquals("3명 중 2번째 수신", rank.describe())
+        assertEquals("3명 중 2번째", rank.label())
+        assertEquals("표본 3대 중 2번째 수신(추정)", rank.describe())
     }
 
     @Test
@@ -40,6 +40,6 @@ class CallRankTest {
         // 기기 수만 알고 순서를 모르면 순위를 표시하지 않는다.
         assertFalse(CallRank(peers = 3, position = null).known)
         assertFalse(CallRank(peers = null, position = 1).known)
-        assertEquals("—", CallRank(peers = 3, position = null).label())
+        assertEquals("순서 —", CallRank(peers = 3, position = null).label())
     }
 }

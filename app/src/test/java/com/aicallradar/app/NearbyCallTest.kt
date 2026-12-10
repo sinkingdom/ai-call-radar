@@ -538,7 +538,7 @@ class NearbyCallTest {
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val posted = shadowOf(nm).allNotifications.single()
         assertEquals(
-            "대치동 은마아파트 → 삼성역 6번출구\n28,000P",
+            "대치동 은마아파트 → 삼성역 6번출구\n28,000원",
             posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         )
         assertEquals(

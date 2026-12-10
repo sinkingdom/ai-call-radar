@@ -18,6 +18,7 @@ import com.aicallradar.app.data.AppTotal
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.DrivingLogRepository
+import com.aicallradar.app.data.Money
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.RidePayment
@@ -454,7 +455,7 @@ class LogbookPanel(private val activity: Activity) {
         }
         top.addView(time, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val net = TextView(ctx).apply {
-            text = if (entry.excluded) "제외" else won(entry.net)
+            text = if (entry.excluded) "제외" else rideMoney(entry, entry.net)
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(color(if (entry.excluded) R.color.muted else R.color.good))
@@ -489,9 +490,9 @@ class LogbookPanel(private val activity: Activity) {
         }
         row.addView(timingView)
 
-        val metaText = StringBuilder("요금 " + won(entry.fare))
-        if (entry.tip > 0) metaText.append(" · 팁 +" + won(entry.tip))
-        if (entry.stopover > 0) metaText.append(" · 경유 +" + won(entry.stopover))
+        val metaText = StringBuilder("요금 " + rideMoney(entry, entry.fare))
+        if (entry.tip > 0) metaText.append(" · 팁 +" + rideMoney(entry, entry.tip))
+        if (entry.stopover > 0) metaText.append(" · 경유 +" + rideMoney(entry, entry.stopover))
         if (entry.transit > 0) {
             metaText.append(" · " + (entry.transitKind.ifBlank { "교통" }) + " -" + won(entry.transit))
         }
@@ -542,13 +543,13 @@ class LogbookPanel(private val activity: Activity) {
     private fun save(entry: RideEntry) {
         DrivingLogRepository.update(ctx, entry)
         refreshAll(force = true)
-        toast("저장했습니다 · 순수익 " + won(entry.net))
+        toast("저장했습니다 · 순수익 " + rideMoney(entry, entry.net))
     }
 
     private fun confirmDelete(entry: RideEntry) {
         AlertDialog.Builder(ctx)
             .setTitle("운행 삭제")
-            .setMessage(entry.routeLabel() + " · " + won(entry.fare) + "\n이 기록을 지울까요?")
+            .setMessage(entry.routeLabel() + " · " + rideMoney(entry, entry.fare) + "\n이 기록을 지울까요?")
             .setPositiveButton("삭제") { _, _ ->
                 DrivingLogRepository.delete(ctx, entry.id)
                 refreshAll(force = true)
@@ -800,6 +801,10 @@ class LogbookPanel(private val activity: Activity) {
     // --------------------------------------------------------------- helpers
 
     private fun won(value: Int): String = wonFmt.format(value) + "원"
+
+    /** 운행 한 건의 금액 — 그 콜을 받은 앱의 단위(카카오T·티맵 P / 콜마너·로지 원). */
+    private fun rideMoney(entry: RideEntry, value: Int): String =
+        Money.text(entry.app, value, entry.payment == RidePayment.CASH)
 
     /** 분 → `11시간 42분` */
     private fun hm(minutes: Int): String {

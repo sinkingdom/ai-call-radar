@@ -12,8 +12,8 @@ import java.util.concurrent.Executors
 /**
  * PRO 이용권 관리.
  *  - 설치 후 7일 무료 체험 (PRO 무료 체험 D-7 ~ D-1)
- *  - 지인 무료 코드: 1코드 = 1대 기기. 서버(/api/redeem-code)에 기기 ID 와 함께 확인한다.
- *  - 서버가 없거나 응답하지 않으면 기본 코드(ZERO-VIP, SINKINGDOM-PRO)에 한해 로컬로 열어 준다.
+ *  - 지인 무료 코드: 1코드 = 1대 기기. 서버(/api/redeem-code)에서만 확인한다.
+ *  - 앱 안에는 어떤 무료 코드도 들어 있지 않다(로컬 판정 없음). 서버가 확인해 준 코드만 PRO.
  *  - 그 외에는 BASIC(무료)
  */
 object TrialManager {
@@ -27,12 +27,6 @@ object TrialManager {
     private const val KEY_VIP_AT = "vip_unlocked_at"
     private const val KEY_VIP_VERIFIED = "vip_verified"
     private const val KEY_VIP_DEVICE = "vip_device"
-
-    /** 서버 없이도 쓸 수 있는 기본 지인 코드(사장님 직접 발급용). */
-    val LOCAL_CODES: List<String> = listOf(
-        "ZERO-VIP",
-        "SINKINGDOM-PRO"
-    )
 
     enum class Tier { TRIAL, VIP, BASIC }
 
@@ -91,7 +85,7 @@ object TrialManager {
                 detail = if (byServer) {
                     "등록 코드 " + vip + " · 서버에서 1회용 확인 완료 · 기간 제한 없음"
                 } else {
-                    "등록 코드 " + vip + " · 서버 미연결로 기기에만 등록됨 · 기간 제한 없음"
+                    "등록 코드 " + vip + " · 기기에 등록된 코드 · 기간 제한 없음"
                 },
                 isPro = true
             )
@@ -125,8 +119,8 @@ object TrialManager {
     fun isPro(c: Context): Boolean = status(c).isPro
 
     /**
-     * 지인 코드 등록. 1코드 = 1기기 확인을 서버에 맡기고, 결과를 콜백(메인 스레드)으로 준다.
-     * 네트워크는 백그라운드에서 처리하므로 UI 를 막지 않는다.
+     * 지인 코드 등록. 1코드 = 1기기 확인을 서버에만 맡기고, 결과를 콜백(메인 스레드)으로 준다.
+     * 서버에 닿지 않으면 열어 주지 않는다(공개 저장소에 코드가 남지 않도록 로컬 코드는 두지 않는다).
      */
     fun redeemAsync(c: Context, rawCode: String, onDone: (RedeemResult) -> Unit) {
         val code = rawCode.trim().uppercase()
@@ -144,17 +138,8 @@ object TrialManager {
                     result
                 }
 
-                is RedeemResult.Failed -> {
-                    if (result.reason == "invalid" || result.reason == "already_used") {
-                        result
-                    } else if (LOCAL_CODES.contains(code)) {
-                        // 서버 미연결/미배포 → 기본 코드만 로컬로 열어 준다
-                        saveVip(app, code, "local", device)
-                        RedeemResult.Ok(verifiedByServer = false)
-                    } else {
-                        result
-                    }
-                }
+                // 앱 안에서 코드를 대신 확인해 주는 경로는 없다 — 서버가 확인해 준 것만 PRO.
+                is RedeemResult.Failed -> result
             }
             mainHandler.post { onDone(finalResult) }
         }
