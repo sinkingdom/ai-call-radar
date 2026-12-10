@@ -188,6 +188,27 @@ object Prefs {
 
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
+    /**
+     * 기사 등급 — AI 분석 순번을 셀 때 어떤 콜을 모수로 넣을지 (v1.0.21).
+     *
+     * 카카오T **프로 기사**만 `프리미엄` 콜을 받고, 로지·콜마너 **법인 기사**만 `법인` 콜을 받는다.
+     * 둘 다 기본은 꺼짐(일반 기사) — 받을 수 없는 콜을 빼고 일반 콜만으로 순위를 센다.
+     */
+    fun driverPro(c: Context): Boolean = sp(c).getBoolean(KEY_DRIVER_PRO, false)
+
+    fun setDriverPro(c: Context, value: Boolean) {
+        sp(c).edit().putBoolean(KEY_DRIVER_PRO, value).apply()
+    }
+
+    fun driverCorp(c: Context): Boolean = sp(c).getBoolean(KEY_DRIVER_CORP, false)
+
+    fun setDriverCorp(c: Context, value: Boolean) {
+        sp(c).edit().putBoolean(KEY_DRIVER_CORP, value).apply()
+    }
+
+    private const val KEY_DRIVER_PRO = "driver_pro"
+    private const val KEY_DRIVER_CORP = "driver_corp"
+
     fun rankThreshold(c: Context): Int = sp(c).getInt("rank_threshold", 3)
 
     fun distLimitMeters(c: Context): Int {

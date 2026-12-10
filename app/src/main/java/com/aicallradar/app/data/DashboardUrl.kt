@@ -11,14 +11,23 @@ import java.util.Locale
  */
 object DashboardUrl {
 
-    fun build(base: String, lat: Double?, lng: Double?, radiusM: Int = 0): String {
+    fun build(
+        base: String,
+        lat: Double?,
+        lng: Double?,
+        radiusM: Int = 0,
+        proDriver: Boolean = false,
+        corpDriver: Boolean = false,
+    ): String {
         val clean = base.trim().trimEnd('/')
         if (clean.isEmpty()) return ""
-        if (lat == null || lng == null || lat.isNaN() || lng.isNaN()) return clean + "/"
-        if (lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) return clean + "/"
+        // 기사 등급 — 켠 것만 `&pro=1`·`&corp=1` 로 넘긴다(기본 일반 기사).
+        val tier = (if (proDriver) "&pro=1" else "") + (if (corpDriver) "&corp=1" else "")
+        if (lat == null || lng == null || lat.isNaN() || lng.isNaN()) return clean + rootQuery(tier)
+        if (lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) return clean + rootQuery(tier)
         val radius = if (Prefs.RADII.contains(radiusM)) radiusM else 0
         val suffix = if (radius > 0) "&radius=" + radius else ""
-        return clean + "/?lat=" + fmt(lat) + "&lng=" + fmt(lng) + suffix
+        return clean + "/?lat=" + fmt(lat) + "&lng=" + fmt(lng) + suffix + tier
     }
 
     /**
@@ -30,6 +39,12 @@ object DashboardUrl {
             .map { it.id }
             .filter { apps.contains(it) }
             .joinToString(prefix = "[", postfix = "]", separator = ",") { "\"" + it + "\"" }
+
+    /** 좌표가 없을 때도 등급만은 넘긴다 — `""` 또는 `"?pro=1&corp=1"`. */
+    private fun rootQuery(tier: String): String {
+        val q = tier.removePrefix("&")
+        return if (q.isEmpty()) "/" else "/?" + q
+    }
 
     private fun fmt(value: Double): String = String.format(Locale.US, "%.6f", value)
 }

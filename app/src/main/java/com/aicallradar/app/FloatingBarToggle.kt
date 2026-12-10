@@ -49,6 +49,32 @@ class FloatingBarToggle(private val activity: Activity) {
      * 레이더·수신 콜 수집·운행일지·복귀 교통편 알림은 이 값과 무관하게 그대로 돈다.
      * ⚙️ 설정 화면의 같은 스위치와 `Prefs` 하나를 같이 본다(양방향 동기화).
      */
+    /** 카카오T 프로 기사인가 — 프리미엄 콜까지 순번에 넣는지(설정 화면과 같은 값, v1.0.21). */
+    @JavascriptInterface
+    fun proDriver(): Boolean = Prefs.driverPro(activity)
+
+    /** 로지·콜마너 법인 기사인가 — 법인 콜까지 순번에 넣는지. */
+    @JavascriptInterface
+    fun corpDriver(): Boolean = Prefs.driverCorp(activity)
+
+    @JavascriptInterface
+    fun setProDriver(on: Boolean): Boolean {
+        Prefs.setDriverPro(activity, on)
+        activity.runOnUiThread {
+            toast(if (on) "카카오T 프로 기사 · 프리미엄 콜까지 순번에 넣습니다" else "일반 기사 기준 · 프리미엄 콜은 순번에서 뺍니다")
+        }
+        return Prefs.driverPro(activity)
+    }
+
+    @JavascriptInterface
+    fun setCorpDriver(on: Boolean): Boolean {
+        Prefs.setDriverCorp(activity, on)
+        activity.runOnUiThread {
+            toast(if (on) "법인 기사 · 법인 콜까지 순번에 넣습니다" else "일반 기사 기준 · 법인 콜은 순번에서 뺍니다")
+        }
+        return Prefs.driverCorp(activity)
+    }
+
     @JavascriptInterface
     fun callAlertsOn(): Boolean = Prefs.callAlertsEnabled(activity)
 

@@ -395,6 +395,76 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- ============== 기사 등급(순위 계산 기준) ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/RowTitle"
+                    android:text="기사 등급 (순위 계산 기준)" />
+
+                <TextView
+                    style="@style/RowDesc"
+                    android:text="내가 받을 수 있는 콜만으로 AI 분석 순번을 계산합니다. 티맵은 등급 구분 없이 전체 포함" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="카카오T 프로 기사 (프리미엄 포함)" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="끄면 프리미엄 콜을 빼고 일반·추천가·귀가지원·저단가 콜로만 순번을 셉니다" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swDriverPro"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="2dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="로지·콜마너 법인 기사 (법인 포함)" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="끄면 법인 콜을 빼고 일반 콜로만 순번을 셉니다" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swDriverCorp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- ============== 복귀 거점 ============== -->
             <LinearLayout style="@style/Card">
 

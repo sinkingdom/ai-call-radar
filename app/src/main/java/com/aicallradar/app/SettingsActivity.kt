@@ -41,6 +41,8 @@ class SettingsActivity : Activity() {
     private lateinit var swAppTmap: Switch
     private lateinit var swAppLogi: Switch
     private lateinit var swAppColma: Switch
+    private lateinit var swDriverPro: Switch
+    private lateinit var swDriverCorp: Switch
 
     private lateinit var tvTierBadge: TextView
     private lateinit var tvTierLine: TextView
@@ -89,6 +91,8 @@ class SettingsActivity : Activity() {
         swAppTmap = findViewById(R.id.swAppTmap)
         swAppLogi = findViewById(R.id.swAppLogi)
         swAppColma = findViewById(R.id.swAppColma)
+        swDriverPro = findViewById(R.id.swDriverPro)
+        swDriverCorp = findViewById(R.id.swDriverCorp)
 
         tvTierBadge = findViewById(R.id.tvTierBadge)
         tvTierLine = findViewById(R.id.tvTierLine)
@@ -147,6 +151,17 @@ class SettingsActivity : Activity() {
             if (!checked) Notifier.clearCallAlerts(this)
             toast(if (checked) "상단 콜 알림을 켰습니다" else "상단 콜 알림을 껐습니다 · 수신 콜은 그대로 쌓입니다")
         }
+        // 기사 등급 — 받을 수 있는 콜만으로 순번을 세게 한다(v1.0.21).
+        swDriverPro.setOnCheckedChangeListener { _, checked ->
+            if (bindingApps) return@setOnCheckedChangeListener
+            Prefs.setDriverPro(this, checked)
+            toast(if (checked) "카카오T 프로 기사 · 프리미엄 콜까지 순번에 넣습니다" else "일반 기사 기준 · 프리미엄 콜은 순번에서 뺍니다")
+        }
+        swDriverCorp.setOnCheckedChangeListener { _, checked ->
+            if (bindingApps) return@setOnCheckedChangeListener
+            Prefs.setDriverCorp(this, checked)
+            toast(if (checked) "법인 기사 · 법인 콜까지 순번에 넣습니다" else "일반 기사 기준 · 법인 콜은 순번에서 뺍니다")
+        }
         bindAppSwitch(swAppKakao, CallApp.KAKAO)
         bindAppSwitch(swAppTmap, CallApp.TMAP)
         bindAppSwitch(swAppLogi, CallApp.LOGI)
@@ -187,6 +202,8 @@ class SettingsActivity : Activity() {
         swAppTmap.isChecked = apps.contains(CallApp.TMAP.id)
         swAppLogi.isChecked = apps.contains(CallApp.LOGI.id)
         swAppColma.isChecked = apps.contains(CallApp.COLMA.id)
+        swDriverPro.isChecked = Prefs.driverPro(this)
+        swDriverCorp.isChecked = Prefs.driverCorp(this)
         bindingApps = false
     }
 

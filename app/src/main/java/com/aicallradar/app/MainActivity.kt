@@ -661,7 +661,17 @@ class MainActivity : Activity() {
 
         // 앱이 이미 알고 있는 좌표를 붙여 연다(캐시 좌표라도 없으면 지도는 기본 강남 중심으로 뜬다).
         val loc = ZoneLocator.lastLocation(this)
-        web.loadUrl(DashboardUrl.build(base, loc?.first, loc?.second, Prefs.distLimitMeters(this)))
+        // 켜 둔 앱·기사 등급(프로·법인)도 함께 넘겨, 웹이 같은 모수로 순번을 계산하게 한다.
+        web.loadUrl(
+            DashboardUrl.build(
+                base,
+                loc?.first,
+                loc?.second,
+                Prefs.distLimitMeters(this),
+                Prefs.driverPro(this),
+                Prefs.driverCorp(this),
+            )
+        )
     }
 
     private fun showMapError(message: String) {
@@ -695,6 +705,8 @@ class MainActivity : Activity() {
     private fun radarHudJs(): String {
         val apps = DashboardUrl.appsJson(Prefs.enabledApps(this))
         val radius = Prefs.distLimitMeters(this)
+        val tierPro = Prefs.driverPro(this)
+        val tierCorp = Prefs.driverCorp(this)
         val offLabels = CallApp.values()
             .filter { !Prefs.isAppEnabled(this, it.id) }
             .joinToString(",") { "'" + it.label + "'" }
@@ -703,6 +715,8 @@ class MainActivity : Activity() {
   try {
     var apps = $apps;
     var radius = $radius;
+    var tierPro = $tierPro;
+    var tierCorp = $tierCorp;
     if (!document.getElementById('aicallHudStyle')) {
       var st = document.createElement('style');
       st.id = 'aicallHudStyle';
@@ -712,6 +726,8 @@ class MainActivity : Activity() {
     try { localStorage.setItem('aicall_apps', JSON.stringify(apps)); } catch (e) {}
     try { if (typeof selectedApps !== 'undefined') { selectedApps = apps; } } catch (e) {}
     try { if (typeof setRadius === 'function') { setRadius(radius); } } catch (e) {}
+    // 설정에서 기사 등급을 바꿔 돌아오면 웹의 순번 모수도 그 자리에서 바꾼다.
+    try { if (typeof window.aicallSetDriverTier === 'function') { window.aicallSetDriverTier(tierPro, tierCorp); } } catch (e) {}
     if (typeof render === 'function') { render(); }
     // 감시를 끈 앱의 이름이 남은 안내 문구는 감춘다(켜 둔 앱 언급은 그대로 둔다).
     var off = [$offLabels];
