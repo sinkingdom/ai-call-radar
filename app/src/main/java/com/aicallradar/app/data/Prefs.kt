@@ -22,11 +22,18 @@ object Prefs {
 
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")
     /**
-     * 기본으로 알릴 카카오T 등급 — 여섯 등급을 모두 허용한다(v1.0.8).
-     * 제휴·저단가·귀가지원도 기본으로 띄우고, 싫은 등급만 설정에서 끄게 한다.
+     * 기본으로 받을 카카오T 등급 — **제휴(070)는 기본으로 받지 않는다**(v1.0.19).
+     *
+     * 사용자 지시(2026-12-10): "제휴콜은 안 들어오게 해줘."
+     * 나머지 다섯 등급(귀가지원·프리미엄·추천가·일반·저단가)은 그대로 받는다.
+     * v1.0.8~v1.0.18 은 여섯 등급을 모두 받았으므로, 그 판에서 저장된 선택은 아래
+     * [KEY_PARTNER_OFF_ONCE] 로 최초 1번만 제휴를 걷어 낸다.
      */
     val DEFAULT_KAKAO_TYPES: Set<String> =
-        setOf("partner", "low", "normal", "rec", "vip", "home")
+        setOf("low", "normal", "rec", "vip", "home")
+
+    /** v1.0.19 한 번짜리 이전 표시 — 예전 판이 저장해 둔 `partner` 를 최초 1번만 뺀다. */
+    private const val KEY_PARTNER_OFF_ONCE = "migrated_partner_off_v19"
 
     /** 탐색 반경 — 지도 원 크기·근방 콜 조회에 함께 쓰는 두 값(기본 500m). */
     val RADII: List<Int> = listOf(500, 1000)
@@ -94,18 +101,42 @@ object Prefs {
     /** 설정 화면에 늘어놓을 순서(카카오T · 티맵 · 콜마너 · 로지). */
     fun enabledAppIds(): List<String> = CallApp.values().map { it.id }
 
-    fun kakaoTypes(c: Context): Set<String> =
-        sp(c).getStringSet("kakao_types", null) ?: DEFAULT_KAKAO_TYPES
+    /**
+     * 받을 카카오T 등급.
+     *
+     * v1.0.19 부터는 저장된 값이 있더라도 **한 번만** `제휴(070)` 를 걷어 낸다 —
+     * v1.0.8~v1.0.18 이 여섯 등급을 저장해 둔 기기가 업데이트하자마자 제휴를 안 받게 하기 위해서다.
+     * 그 뒤에 [setKakaoTypes] 로 다시 고른 값은 그대로 존중한다(이전은 다시 하지 않는다).
+     */
+    fun kakaoTypes(c: Context): Set<String> {
+        val s = sp(c)
+        val stored = s.getStringSet("kakao_types", null)
+        if (!s.getBoolean(KEY_PARTNER_OFF_ONCE, false)) {
+            val out = HashSet(stored ?: DEFAULT_KAKAO_TYPES)
+            out.remove(CallType.PARTNER.id)
+            s.edit()
+                .putStringSet("kakao_types", out)
+                .putBoolean(KEY_PARTNER_OFF_ONCE, true)
+                .apply()
+            return out
+        }
+        return stored ?: DEFAULT_KAKAO_TYPES
+    }
 
     fun setKakaoTypes(c: Context, value: Set<String>) {
-        sp(c).edit().putStringSet("kakao_types", HashSet(value)).apply()
+        sp(c).edit()
+            .putStringSet("kakao_types", HashSet(value))
+            // 사용자가 직접 고른 값은 이전 대상이 아니다.
+            .putBoolean(KEY_PARTNER_OFF_ONCE, true)
+            .apply()
     }
 
     /**
-     * 이 콜 등급을 알림으로 띄울지.
+     * 이 콜 등급을 받을지(기록·전송·알림).
      *
-     * 설정의 '받을 콜 등급'(kakaoTypes)은 카카오T 여섯 등급에만 적용된다. 티맵콜·법인처럼
-     * 다른 앱에서만 나오는 등급은 그 필터에 없어도 항상 알린다 — 이 앱을 쓰는 목적이 그것이다.
+     * 설정의 '받을 콜 등급'(kakaoTypes)은 카카오T 여섯 등급에만 적용된다. 끈 등급은
+     * 수신 콜 목록에 쌓지도, 서버로 보내지도, 알리지도 않는다(v1.0.19 — 기본으로 끈 제휴가 그렇다).
+     * 티맵콜·법인처럼 다른 앱에서만 나오는 등급은 그 필터에 없어도 항상 받는다 — 이 앱을 쓰는 목적이 그것이다.
      */
     fun wantsCallType(c: Context, typeId: String): Boolean {
         if (!CallType.KAKAO_GRADES.contains(typeId)) return true

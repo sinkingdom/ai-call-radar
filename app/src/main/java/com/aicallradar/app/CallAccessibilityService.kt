@@ -110,6 +110,17 @@ class CallAccessibilityService : AccessibilityService() {
 
         val app = parsed.app
 
+        // 받지 않기로 한 등급(기본: 제휴(070))은 수신 콜로 쌓지도, 서버로 보내지도, 알리지도 않는다(v1.0.19).
+        // 카드가 화면에 남아 있는 동안에는 조용히 지나가고, 다음 콜이 뜨면 직전 카드의 사라짐만 정리한다.
+        if (!Prefs.wantsCallType(this, parsed.type.id)) {
+            if (parsed.fp != visibleFp) maybeSendVanished(now)
+            visibleFp = parsed.fp
+            visibleRecord = null
+            visibleAt = now
+            Log.i(TAG, "grade off — skipped ${parsed.type.id} ${parsed.fare}")
+            return
+        }
+
         if (parsed.fp == visibleFp) {
             // 같은 콜 카드가 아직 화면에 보인다 — 사라짐 시계만 갱신한다.
             visibleAt = now
@@ -159,8 +170,7 @@ class CallAccessibilityService : AccessibilityService() {
             lng = loc?.second
         )
 
-        val wanted = Prefs.wantsCallType(this, parsed.type.id)
-        if (wanted && Prefs.pushEnabled(this)) {
+        if (Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
         }
     }
@@ -270,6 +280,8 @@ class CallAccessibilityService : AccessibilityService() {
             zoneId = zone?.id ?: "unknown",
             raw = texts.joinToString(" | ").take(400)
         )
+        // 받지 않기로 한 등급(기본: 제휴(070))은 배정 완료 화면에서도 수신 콜로 남기지 않는다(v1.0.19).
+        if (!Prefs.wantsCallType(this, record.type)) return
         isDuplicate(ride.fp, now)
         CallLogStore.append(this, record)
         PingClient.sendPing(

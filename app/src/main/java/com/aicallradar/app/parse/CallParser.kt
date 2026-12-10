@@ -8,7 +8,7 @@ import com.aicallradar.app.data.CallType
  * 화면을 읽기만 하며 아무 것도 누르지 않는다.
  *
  * 등급은 **앱마다 다르게** 나눈다.
- *  - 카카오T : 제휴(070)·저단가·일반·추천가·프리미엄·귀가지원 (기존 그대로)
+ *  - 카카오T : 귀가지원 → 프리미엄 → 추천가 → 일반 → 저단가 → 제휴(070) 순서로 먼저 걸리는 등급(v1.0.19)
  *  - 티맵    : `제휴`·`오픈콜` 키워드가 있으면 제휴, 그 밖의 티맵 콜은 티맵콜
  *  - 로지·콜마너 : `법인`·`법인콜` 키워드가 있으면 법인, 그 밖은 일반
  *
@@ -54,11 +54,17 @@ object CallParser {
      */
     private val UI_NOISE = listOf(
         "바로 길안내", "길안내", "확인 중", "확인중", "수집 대기", "동 수집", "수집중", "수집 중",
-        "계산 중", "계산중", "대기 중", "대기중", "내 반경", "반경 내", "지도 보기", "더 보기"
+        "계산 중", "계산중", "대기 중", "대기중", "내 반경", "반경 내", "지도 보기", "더 보기",
+        // 배지 줄이 출발지로 읽히던 것 — `프로 단독배정 적용중`(2026-12-10 IMG_8912).
+        // 배지 수집(collectBadges)은 원문을 보므로 그대로 남는다.
+        "프로 단독배정 적용중", "프로 단독배정", "단독배정 적용중", "단독배정"
     )
 
     /** `내 반경 500m · 중랑구 묵동` 처럼 화면 머리말이 붙은 주소에서 머리말을 뗀다. */
     private val ZONE_PREFIX = Regex("""^내\s*반경\s*[\d.,]+\s*(?:m|km)?\s*[·•,\-]?\s*""")
+
+    /** `내위치 : 서울 중랑구 중화동 50-3` 처럼 앞에 붙는 현위치 머리말을 뗀다(v1.0.19). */
+    private val MY_LOC_PREFIX = Regex("""^내\s*위치\s*[:：]?\s*""")
 
     data class Parsed(
         val origin: String,
@@ -98,9 +104,11 @@ object CallParser {
         val callApp = app ?: detectApp(joined)
         val cash = isCashPayment(lines, joined)
         val addresses = guessAddresses(lines)
-        val origin = findValue(lines, ORIGIN_LABELS) ?: addresses.getOrNull(0) ?: ""
-        val destination = findValue(lines, DEST_LABELS) ?: addresses.getOrNull(1) ?: ""
-        val type = classify(joined, callApp)
+        val origin = cleanPlace(findValue(lines, ORIGIN_LABELS) ?: addresses.getOrNull(0))
+        val destination = cleanPlace(findValue(lines, DEST_LABELS) ?: addresses.getOrNull(1))
+        // 반쪽짜리 로딩 화면(`19:18:54 — → —`)은 새 수신 콜로 세지 않는다 — 주소가 하나도 없기 때문이다.
+        if (origin.isEmpty() && destination.isEmpty()) return null
+        val type = classify(lines, joined, callApp)
         val badges = collectBadges(joined, callApp)
         val net = if (cash) (fare * 0.8).toInt() else fare
         val fp = Integer.toHexString((origin + "|" + destination + "|" + fare + "|" + type.id).hashCode())
@@ -280,11 +288,18 @@ object CallParser {
         return UI_NOISE.any { t.contains(it.replace(" ", "")) }
     }
 
-    /** 화면 머리말(`내 반경 500m · `)을 뗀 주소. 뗀 값이 비면 원문 그대로. */
+    /** 화면 머리말(`내 반경 500m · ` · `내위치 : `)을 뗀 주소. 뗀 값이 비면 원문 그대로. */
     private fun stripZonePrefix(s: String): String {
         if (s.isEmpty()) return s
-        val out = s.replace(ZONE_PREFIX, "").trim()
+        var out = s.replace(ZONE_PREFIX, "").trim()
+        out = out.replace(MY_LOC_PREFIX, "").trim()
         return if (out.isEmpty()) s else out
+    }
+
+    /** `—`·`-` 처럼 주소 자리를 채우지 않은 표시는 빈 값으로 본다. */
+    private fun cleanPlace(value: String?): String {
+        val t = (value ?: "").trim().trim('·', ' ', '-', '—', '–', '>', '|', '\u2026', '.')
+        return if (t.isEmpty() || t == "—") "" else t
     }
 
     private fun guessAddresses(lines: List<String>): List<String> {
@@ -302,7 +317,7 @@ object CallParser {
         return out
     }
 
-    private fun classify(joined: String, app: CallApp): CallType = when (app) {
+    private fun classify(lines: List<String>, joined: String, app: CallApp): CallType = when (app) {
         // 티맵 대리 — 제휴(오픈콜)와 보통 티맵 콜 둘로만 나눈다.
         CallApp.TMAP -> if (joined.contains("제휴") || joined.contains("오픈콜") || joined.contains("오픈 콜")) {
             CallType.PARTNER
@@ -312,24 +327,32 @@ object CallParser {
         // 로지·콜마너 — 법인과 일반 둘로만 나눈다. 즉후·후불·배차 같은 상태는 다루지 않는다.
         CallApp.LOGI, CallApp.COLMA ->
             if (joined.contains("법인")) CallType.CORP else CallType.NORMAL
-        // 카카오T — 기존 여섯 등급 그대로.
-        CallApp.KAKAO -> {
-            if (phone070.containsMatchIn(joined) || joined.contains("제휴") ||
-                joined.contains("배정취소") || joined.contains("배정 취소")
-            ) {
-                CallType.PARTNER
-            } else if (joined.contains("추천가") || joined.contains("추천 가")) {
-                CallType.REC
-            } else if (joined.contains("귀가지원") || joined.contains("귀가 지원")) {
-                CallType.HOME
-            } else if (joined.contains("프리미엄") || joined.contains("VIP") || joined.contains("vip")) {
-                CallType.VIP
-            } else if (joined.contains("저단가") || joined.contains("칼질")) {
-                CallType.LOW
-            } else {
-                CallType.NORMAL
-            }
+        // 카카오T — 사용자가 정한 우선순위(v1.0.19):
+        // 귀가지원 → 프리미엄 → 추천가 → 일반 → 저단가 → 제휴.
+        // `배정취소 가능` 은 배지일 뿐 제휴 콜이 아니므로 등급 판정에서 뺐다.
+        CallApp.KAKAO -> when {
+            joined.contains("귀가지원") || joined.contains("귀가 지원") -> CallType.HOME
+            joined.contains("프리미엄") || joined.contains("VIP") || joined.contains("vip") -> CallType.VIP
+            joined.contains("추천가") || joined.contains("추천 가") -> CallType.REC
+            hasNormalBadge(lines) -> CallType.NORMAL
+            joined.contains("저단가") || joined.contains("칼질") -> CallType.LOW
+            phone070.containsMatchIn(joined) || joined.contains("제휴") -> CallType.PARTNER
+            else -> CallType.NORMAL
         }
+    }
+
+    /**
+     * 카드에 `일반` 배지가 붙어 있는가.
+     *
+     * 목록 필터 탭·뒤에 비친 다른 콜의 글자에 걸리지 않도록 **한 줄이 통째로** `일반`·`일반콜` 일 때만 본다.
+     * (v1.0.19 — 일반이 저단가·제휴보다 먼저다)
+     */
+    private fun hasNormalBadge(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t == "일반" || t == "일반콜") return true
+        }
+        return false
     }
 
     private fun collectBadges(joined: String, app: CallApp): List<String> {

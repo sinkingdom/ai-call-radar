@@ -433,6 +433,138 @@ class CallParserTest {
         assertTrue("도착지가 비어야 한다: ${parsed.destination}", parsed.destination.isBlank())
     }
 
+    // ------------------------------------ v1.0.19: 등급 우선순위 · 노이즈 정리 (IMG_8912)
+
+    /**
+     * 사용자가 확정한 카카오T 등급 순서 — **귀가지원 → 프리미엄 → 추천가 → 일반 → 저단가 → 제휴**.
+     * 한 화면에 여러 등급 글자가 겹쳐도 위쪽이 이긴다.
+     */
+    @Test
+    fun kakaoGradePriorityFollowsTheOrderTheUserFixed() {
+        fun gradeOf(vararg marks: String) =
+            CallParser.parse(
+                listOf("카카오 T 대리", "콜 도착", "출발 서울 중랑구 묵동 10", "도착 서울 강남구 대치동 20", "18,600") + marks
+            )!!.type
+
+        assertEquals(CallType.HOME, gradeOf("귀가지원 콜", "프리미엄", "추천가", "일반", "저단가", "제휴"))
+        assertEquals(CallType.VIP, gradeOf("프리미엄", "추천가", "일반", "저단가", "제휴"))
+        assertEquals(CallType.REC, gradeOf("추천가", "일반", "저단가", "제휴"))
+        assertEquals(CallType.NORMAL, gradeOf("일반", "저단가", "제휴"))
+        assertEquals(CallType.LOW, gradeOf("저단가", "제휴"))
+        assertEquals(CallType.PARTNER, gradeOf("제휴"))
+    }
+
+    /** 제휴(070) 번호와 추천가가 함께 보이면 추천가다 — 제휴가 먼저 잡아먹던 것(2026-12-10 사용자 지시). */
+    @Test
+    fun recommendedCallWith070NumberIsRecommendedNotPartner() {
+        val parsed = CallParser.parse(
+            listOf(
+                "카카오 T 대리", "콜 도착",
+                "출발", "묵동 아름드리치과의원",
+                "도착", "서울 강남구 대치동 선릉로82길 41",
+                "070-1234-5678", "추천가", "카드 | 확정 | 41,600"
+            )
+        )
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallType.REC, parsed.type)
+        assertEquals("추천가", parsed.callTypeLabel)
+    }
+
+    /** `배정취소 가능` 은 배지일 뿐 제휴 콜이 아니다 — 등급 판정에서 뺐다(v1.0.19). */
+    @Test
+    fun assignCancelBadgeNoLongerMakesItAPartnerCall() {
+        val parsed = CallParser.parse(
+            listOf(
+                "카카오 T 대리", "콜 도착",
+                "출발 서울 중랑구 묵동 10", "도착 서울 강남구 대치동 20",
+                "배정취소 가능", "카드 | 확정 | 18,600"
+            )
+        )
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallType.NORMAL, parsed.type)
+        assertTrue("배지는 그대로 남는다", parsed.badges.contains("배정취소 가능"))
+    }
+
+    /**
+     * IMG_8912 19:30:09 — `프로 단독배정 적용중` 배지가 출발지로 읽혀 알림이
+     * `프로 단독배정 적용중 → 용인시…` 로 나가던 것. 배지는 배지로만 남기고 주소를 찾는다.
+     */
+    @Test
+    fun soloAssignBadgeIsNotReadAsTheOrigin() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착", "제휴",
+            "프로 단독배정 적용중",
+            "출발", "용인시수지구 성복동 성동마을엘지빌리지(차)아파트 109동",
+            "도착", "서울 중랑구 신내동",
+            "카드 | 확정 | 32,000"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        parsed!!
+        assertTrue("출발지가 배지면 안 된다: ${parsed.origin}", parsed.origin.contains("용인시수지구"))
+        assertTrue(parsed.badges.contains("프로 단독배정"))
+    }
+
+    /** IMG_8912 — 주소 앞 `내위치 :` 접두어를 떼고 동네부터 남긴다. */
+    @Test
+    fun myLocationPrefixIsStrippedFromTheAddress() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착",
+            "내위치 : 서울 중랑구 중화동 50-3 중화역 6호선",
+            "도착", "서울 중랑구 묵동 385-6[도림동 187-18]",
+            "카드 | 확정 | 35,000"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        parsed!!
+        assertFalse("내위치가 남으면 안 된다: ${parsed.origin}", parsed.origin.contains("내위치"))
+        assertTrue(parsed.origin.startsWith("서울 중랑구 중화동"))
+
+        val label = CallParser.parse(
+            listOf(
+                "카카오 T 대리", "콜 도착",
+                "출발", "내 위치: 서울 중랑구 중화동 50-3",
+                "도착", "서울 중랑구 묵동",
+                "카드 | 확정 | 16,000"
+            )
+        )
+        assertNotNull(label)
+        assertFalse("내 위치가 남으면 안 된다: ${label!!.origin}", label.origin.contains("내 위치"))
+        assertEquals("서울 중랑구 중화동 50-3", label.origin)
+    }
+
+    /**
+     * IMG_8912 19:18:54 — 출발지·도착지가 둘 다 없는 반쪽짜리 로딩 화면(`— → —`)은
+     * 새 수신 콜로 저장하지 않는다.
+     */
+    @Test
+    fun halfLoadedCardWithNoAddressIsNotACall() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착", "일반",
+            "—", "→", "—",
+            "카드 | 확정 | 18,600"
+        )
+        assertNull(CallParser.parse(screen))
+    }
+
+    /** 주소가 한쪽만 있어도 콜이다 — 도착지 확인 중이라 출발지만 읽힌 화면을 버리지 않는다. */
+    @Test
+    fun oneSidedAddressIsStillACall() {
+        val parsed = CallParser.parse(
+            listOf(
+                "카카오 T 대리", "콜 도착", "제휴",
+                "출발", "묵동 아름드리치과의원",
+                "도착", "도착지 확인 중",
+                "카드 | 확정 | 18,600"
+            )
+        )
+        assertNotNull(parsed)
+        assertEquals("묵동 아름드리치과의원", parsed!!.origin)
+        assertTrue(parsed.destination.isBlank())
+    }
+
     /** `내 반경 500m · 중랑구 묵동` 머리말이 붙은 줄에서 동네만 남긴다. */
     @Test
     fun zoneHeaderIsStrippedFromTheAddress() {

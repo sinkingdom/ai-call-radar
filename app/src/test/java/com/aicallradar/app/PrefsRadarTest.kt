@@ -105,21 +105,60 @@ class PrefsRadarTest {
 
     // ------------------------------------------------------------ 받을 콜 등급
 
-    /** v1.0.8 — 카카오T 여섯 등급이 모두 기본 허용이다(제휴·저단가·귀가지원 포함). */
+    /**
+     * v1.0.19 — 제휴(070)는 기본으로 받지 않는다(2026-12-10 사용자 지시 "제휴콜은 안 들어오게 해줘").
+     * 나머지 다섯 등급은 그대로 기본 허용이다.
+     */
     @Test
-    fun allKakaoGradesAreAllowedByDefault() {
+    fun partnerIsOffByDefaultAndTheOtherFiveGradesAreOn() {
         assertEquals(
-            setOf("partner", "low", "normal", "rec", "vip", "home"),
+            setOf("low", "normal", "rec", "vip", "home"),
             Prefs.kakaoTypes(ctx)
         )
-        for (id in CallType.KAKAO_GRADES) {
+        assertFalse(Prefs.wantsCallType(ctx, CallType.PARTNER.id))
+        for (id in CallType.KAKAO_GRADES - CallType.PARTNER.id) {
             assertTrue("$id", Prefs.wantsCallType(ctx, id))
         }
     }
 
     @Test
-    fun defaultKakaoTypesCoverEveryKakaoGrade() {
-        assertEquals(CallType.KAKAO_GRADES, Prefs.DEFAULT_KAKAO_TYPES)
+    fun defaultKakaoTypesAreEveryGradeExceptPartner() {
+        assertEquals(CallType.KAKAO_GRADES - CallType.PARTNER.id, Prefs.DEFAULT_KAKAO_TYPES)
+        assertFalse(Prefs.DEFAULT_KAKAO_TYPES.contains("partner"))
+    }
+
+    /** v1.0.8~v1.0.18 이 여섯 등급을 저장해 둔 기기 — 업데이트 직후 한 번만 제휴를 걷어 낸다. */
+    @Test
+    fun upgradeFromAnOlderInstallRemovesPartnerOnce() {
+        ctx.getSharedPreferences("aicall_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("kakao_types", setOf("partner", "low", "normal", "rec", "vip", "home"))
+            .commit()
+
+        assertEquals(
+            setOf("low", "normal", "rec", "vip", "home"),
+            Prefs.kakaoTypes(ctx)
+        )
+        assertFalse(Prefs.wantsCallType(ctx, "partner"))
+        // 저장소에도 이미 반영되어 있다(다시 켜도 돌아오지 않음).
+        assertEquals(
+            setOf("low", "normal", "rec", "vip", "home"),
+            ctx.getSharedPreferences("aicall_prefs", Context.MODE_PRIVATE).getStringSet("kakao_types", null)
+        )
+    }
+
+    /** 이전은 한 번짜리다 — 그 뒤에 제휴를 다시 고르면 그대로 유지된다. */
+    @Test
+    fun partnerCanBeTurnedBackOnAfterTheOneTimeMigration() {
+        ctx.getSharedPreferences("aicall_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("kakao_types", setOf("partner", "normal"))
+            .commit()
+        assertFalse(Prefs.wantsCallType(ctx, "partner"))
+
+        Prefs.setKakaoTypes(ctx, setOf("partner", "normal", "rec"))
+        assertTrue(Prefs.wantsCallType(ctx, "partner"))
+        assertEquals(setOf("partner", "normal", "rec"), Prefs.kakaoTypes(ctx))
     }
 
     /** 기본값이 넓어져도 설정에서 끈 등급은 그대로 존중한다(저장값이 있으면 그것을 쓴다). */
