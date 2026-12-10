@@ -21,8 +21,9 @@
 | 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 15분 N건`), 드래그 이동, ✕ 로 닫기 |
 | 실시간 레이더 지도 | 앱을 열면 **첫 화면**이 지도다. 공유 서버 페이지(`http://175.45.201.150:8082`)를 WebView 로 열고 내 GPS 좌표를 `?lat=&lng=` 로, 탐색 반경을 `&radius=500|1000` 으로 넘겨 지도가 내 위치·설정 반경으로 열린다 |
 | 근처 콜 알림 | 내 반경(500m/1km) 안에서 다른 기사가 잡은 콜을 7초 간격으로 확인해 **음성 없이** 알림 (PRO) |
-| 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **낮 12시 기준 하루**로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산 |
+| 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **오전 08:00 ~ 다음날 07:59 기준 하루**(카카오와 동일)로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산 |
 | 월별 달력 | 날짜별 콜수·순수익 달력, 카카오T 수익 비교, 3초 수정(팁·경유·교통비) |
+| 복귀 교통편 | 콜을 마치면 그 자리에서 **가장 가까운 복귀 스팟**(서울 8대 허브 · 경기·인천 25곳)과 **근처 버스정류장·지하철역**을 알림으로 알려 줍니다. 알림을 누르면 운행일지의 복귀 카드가 펼쳐지고 네이버·카카오 지도로 바로 이어집니다 (설정에서 영업 거점·퇴근 지역 선택) |
 | PRO 이용권 | 설치 후 **7일 무료 체험(PRO 무료 체험 D-7 ~ D-1)**, 지인 무료 코드 등록 시 영구 PRO |
 | 시작 전 권한 안내 | 앱을 열면 네 가지 권한(위치·알림·접근성·다른 앱 위에 표시)을 한 단계씩 안내. 다 켜지기 전에는 레이더 탭을 가림막으로 덮고 지도를 띄우지 않음 (설정·운행일지는 사용 가능) |
 
@@ -233,7 +234,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 11 · versionName 1.0.10)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 16 · versionName 1.0.15)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
