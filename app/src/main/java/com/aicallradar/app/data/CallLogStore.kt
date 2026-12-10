@@ -43,6 +43,30 @@ object CallLogStore {
         }
     }
 
+    /**
+     * 3분 안에 이미 잡힌 같은 콜(같은 앱·같은 요금·같은 동네) — 없으면 null.
+     * 화면 전환으로 같은 콜이 다시 잡혔는지 가릴 때 쓴다.
+     */
+    fun findSameCall(c: Context, identity: CallDedupe.Identity, limit: Int = 40): CallRecord? {
+        synchronized(lock) {
+            loadLocked(c)
+            val list = cache ?: return null
+            return CallDedupe.findSameCall(list, identity, limit)
+        }
+    }
+
+    /** 같은 줄의 값만 고쳐 쓴다(주소가 나중에 더 잘 읽혔을 때). */
+    fun update(c: Context, record: CallRecord) {
+        synchronized(lock) {
+            loadLocked(c)
+            val list = cache ?: return
+            val i = list.indexOfFirst { it.id == record.id }
+            if (i < 0) return
+            list[i] = record
+            rewrite(c, list)
+        }
+    }
+
     fun append(c: Context, record: CallRecord) {
         synchronized(lock) {
             loadLocked(c)

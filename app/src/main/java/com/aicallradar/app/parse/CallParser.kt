@@ -46,6 +46,20 @@ object CallParser {
     private val ORIGIN_LABELS = listOf("출발지", "출발", "픽업", "승차지")
     private val DEST_LABELS = listOf("도착지", "도착", "하차지", "목적지")
 
+    /**
+     * 화면의 버튼·상태 문구 — 주소가 아니다(v1.0.18).
+     *
+     * 카카오 T 대리는 `출발지` 라벨 바로 다음 줄에 `바로 길안내` 버튼이, `도착지` 다음에
+     * `도착지 확인 중` 같은 상태 문구가 와서 그대로 출발지·도착지로 읽혔다(2026-12-10 캡처).
+     */
+    private val UI_NOISE = listOf(
+        "바로 길안내", "길안내", "확인 중", "확인중", "수집 대기", "동 수집", "수집중", "수집 중",
+        "계산 중", "계산중", "대기 중", "대기중", "내 반경", "반경 내", "지도 보기", "더 보기"
+    )
+
+    /** `내 반경 500m · 중랑구 묵동` 처럼 화면 머리말이 붙은 주소에서 머리말을 뗀다. */
+    private val ZONE_PREFIX = Regex("""^내\s*반경\s*[\d.,]+\s*(?:m|km)?\s*[·•,\-]?\s*""")
+
     data class Parsed(
         val origin: String,
         val destination: String,
@@ -190,7 +204,7 @@ object CallParser {
         else -> CallApp.KAKAO
     }
 
-    /** "출발지" 라벨 다음 줄 또는 같은 줄의 주소를 꺼낸다. */
+    /** "출발지" 라벨 다음 줄(또는 같은 줄)의 주소를 꺼낸다 — 버튼·상태 문구는 건너뛴다. */
     private fun findValue(lines: List<String>, labels: List<String>): String? {
         for (i in lines.indices) {
             val raw = lines[i]
@@ -199,13 +213,54 @@ object CallParser {
                 var rest = raw.substring(label.length).trim()
                 if (rest.startsWith("지")) rest = rest.substring(1).trim()
                 rest = rest.trim(':', '-', '·', '>', '|', ' ', '\u2026')
-                if (rest.length in 2..60 && !isLabelLine(rest)) return rest
-                val next = lines.getOrNull(i + 1)?.trim()
-                if (next != null && next.length in 2..60 && next != label && !isLabelLine(next)) return next
+                rest = stripZonePrefix(rest)
+                if (isValueCandidate(rest)) return rest
+                // 라벨 다음 `바로 길안내` 같은 버튼 한두 줄을 건너뛰고 주소를 찾는다.
+                for (j in i + 1..minOf(i + 3, lines.lastIndex)) {
+                    val cand = stripZonePrefix(lines[j].trim())
+                    if (cand.isEmpty()) continue
+                    if (isLabel(cand)) break   // 다른 라벨이 먼저 나오면 이 라벨의 값은 없다
+                    if (!isValueCandidate(cand)) continue
+                    return joinShortDong(cand, lines.getOrNull(j + 1))
+                }
             }
         }
         return null
     }
+
+    /** `묵동` + `아름드리치과의원` 처럼 두 줄로 나뉜 주소를 잇는다. */
+    private fun joinShortDong(value: String, next: String?): String {
+        val n = stripZonePrefix(next?.trim() ?: "")
+        if (value.length > 4 || !value.endsWith("동")) return value
+        if (!looksLikePlaceName(n)) return value
+        return "$value $n"
+    }
+
+    /** 주소 다음에 올 만한 지명인가 — 금액·표머리·버튼 문구가 아닌 2~40자. */
+    private fun looksLikePlaceName(s: String): Boolean {
+        val t = s.trim()
+        if (t.length !in 2..40) return false
+        if (t.any { it.isDigit() }) return false
+        if (isLabelLine(t) || isNoiseLine(t)) return false
+        return !t.contains("확정") && !t.contains("콜") && !t.contains("분") &&
+            !t.contains("km") && !t.contains("수익")
+    }
+
+    /** `18,600` 같은 금액 줄은 주소가 아니다 */
+    private fun isValueCandidate(t: String): Boolean {
+        if (t.length !in 2..60) return false
+        if (isLabel(t) || isLabelLine(t) || isNoiseLine(t)) return false
+        if (t.contains("확정") || t.contains("|") || t.contains("수익")) return false
+        if (DISTANCE_OR_TIME.containsMatchIn(t)) return false   // `541m` · `도보 926m(약18분)`
+        return commaAmount(t) == null   // `18,600` 같은 금액 줄은 주소가 아니다
+    }
+
+    /** `541m` · `약 36분 운행` 같은 거리·시간 표기. */
+    private val DISTANCE_OR_TIME = Regex("""\d+\s*(?:km|m|분|초|시간)""")
+
+    /** `출발`·`도착지` 같은 라벨 그 자체. */
+    private fun isLabel(s: String): Boolean =
+        (ORIGIN_LABELS + DEST_LABELS).any { s == it || s == it + "지" }
 
     /**
      * 주소가 아니라 화면의 라벨·표머리인 줄 — `카드 | 확정` 위의 `출발지`·`도착지`·`실제수익` 같은
@@ -218,10 +273,26 @@ object CallParser {
         return t == "실제 수익" || t == "실제수익" || t == "실제" || t == "수익"
     }
 
+    /** 버튼·상태 문구인 줄 — 주소 후보에서 뺀다. */
+    private fun isNoiseLine(s: String): Boolean {
+        val t = s.replace(" ", "").replace("\u00A0", "")
+        if (t.isEmpty()) return true
+        return UI_NOISE.any { t.contains(it.replace(" ", "")) }
+    }
+
+    /** 화면 머리말(`내 반경 500m · `)을 뗀 주소. 뗀 값이 비면 원문 그대로. */
+    private fun stripZonePrefix(s: String): String {
+        if (s.isEmpty()) return s
+        val out = s.replace(ZONE_PREFIX, "").trim()
+        return if (out.isEmpty()) s else out
+    }
+
     private fun guessAddresses(lines: List<String>): List<String> {
         val out = ArrayList<String>()
-        for (l in lines) {
+        for (raw in lines) {
+            val l = stripZonePrefix(raw)
             if (l.length !in 4..48) continue
+            if (isNoiseLine(l)) continue
             if (l.contains("원") || l.contains("콜") || l.contains("분")) continue
             val region = l.contains("구 ") || l.contains("동 ") || l.endsWith("동") ||
                 l.contains("로 ") || l.contains("길 ") || l.contains("대로") || l.contains("읍") || l.contains("면")

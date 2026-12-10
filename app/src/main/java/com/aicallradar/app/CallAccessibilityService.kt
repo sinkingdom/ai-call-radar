@@ -5,10 +5,13 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.aicallradar.app.data.CallApp
+import com.aicallradar.app.data.CallDedupe
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
+import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideTracker
 import com.aicallradar.app.data.ZoneLocator
 import com.aicallradar.app.parse.CallParser
@@ -17,6 +20,12 @@ import com.aicallradar.app.parse.RideParser
 /**
  * 기사 앱 화면을 "읽기만" 하는 서비스.
  * 클릭·스와이프·제스처 dispatch 는 코드 어디에도 없다 (자동 수락/매크로 금지 원칙).
+ *
+ * **콜 하나는 수신 기록도 한 건이다**(v1.0.18).
+ * 콜이 뜬 화면 → 상세 → 수락 → 길안내로 넘어가며 같은 콜이 3~4건으로 기록·알림되던 것을,
+ * ① 수락된 콜의 화면(배정 완료·운행 중·완료)은 새 수신 콜로 세지 않고 운행일지만 갱신하며,
+ * ② 그 밖의 화면 전환은 [CallDedupe] 로 같은 콜인지 가려 한 건으로 합친다.
+ * 내가 잡은 콜도 처음 잡았을 때 1건으로 `수신 콜`·`레이더`에 들어간다(빼는 것이 아니다).
  */
 class CallAccessibilityService : AccessibilityService() {
 
@@ -82,10 +91,16 @@ class CallAccessibilityService : AccessibilityService() {
             Log.w(TAG, "screen read failed", t)
             return
         }
-        val parsed = CallParser.parse(texts, CallApp.ofPackage(pkg))
 
-        // 배정 완료 화면이면 운행일지에 자동으로 한 줄 남긴다. (읽기만 한다)
-        maybeTrackRide(texts, pkg, now)
+        // ── 수락된 콜의 화면(배정 완료 → 운행 중 → 완료) ─────────────────────────
+        // 운행일지 시각·거리만 갱신하고, 새 수신 콜로는 세지 않는다.
+        val stage = rideStageOf(texts)
+        if (stage != null) {
+            onRideScreen(stage, texts, pkg, now)
+            return
+        }
+
+        val parsed = CallParser.parse(texts, CallApp.ofPackage(pkg))
 
         if (parsed == null) {
             // 콜 카드가 사라졌으면(10초 안) 다른 기사에게 알릴 'vanished' 신호를 보낸다.
@@ -101,6 +116,23 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
 
+        // 같은 콜이 화면만 바뀌어 다시 잡힌 것인가 — 새 콜로 기록하지 않고, 사라짐 신호도 보내지 않는다.
+        val known = CallLogStore.findSameCall(
+            this,
+            CallDedupe.identity(app.id, parsed.fare, parsed.origin, parsed.destination, now)
+        )
+        if (known != null) {
+            val zone = ZoneLocator.currentZone(this)
+            val fresh = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts)
+            val merged = CallDedupe.enrich(known, fresh)
+            if (merged != known) CallLogStore.update(this, merged)
+            visibleFp = parsed.fp
+            visibleRecord = merged
+            visibleAt = now
+            Log.i(TAG, "same call (${parsed.fare}) — merged into ${known.id}")
+            return
+        }
+
         // 다른 콜이 새로 떴으면 직전 카드는 사라진 것으로 본다.
         maybeSendVanished(now)
 
@@ -108,23 +140,7 @@ class CallAccessibilityService : AccessibilityService() {
         ZoneLocator.bumpForCall(this)
         val zone = ZoneLocator.currentZone(this)
         val loc = ZoneLocator.lastLocation(this)
-        val record = CallRecord(
-            id = now.toString() + "-" + parsed.fp,
-            receivedAt = now,
-            eventAt = e.eventTime,
-            pkg = pkg,
-            app = app.id,
-            type = parsed.type.id,
-            origin = parsed.origin,
-            destination = parsed.destination,
-            fare = parsed.fare,
-            isCash = parsed.isCash,
-            netFare = parsed.netFare,
-            badges = parsed.badges,
-            fp = parsed.fp,
-            zoneId = zone?.id ?: "unknown",
-            raw = texts.joinToString(" | ").take(400)
-        )
+        val record = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts)
 
         visibleFp = parsed.fp
         visibleRecord = record
@@ -147,6 +163,124 @@ class CallAccessibilityService : AccessibilityService() {
         if (wanted && Prefs.pushEnabled(this)) {
             Notifier.showCaptured(this, record)
         }
+    }
+
+    /** 화면 글자 → 저장할 콜 1건. */
+    private fun buildRecord(
+        now: Long,
+        eventAt: Long,
+        pkg: String,
+        parsed: CallParser.Parsed,
+        zoneId: String,
+        texts: List<String>
+    ): CallRecord = CallRecord(
+        id = now.toString() + "-" + parsed.fp,
+        receivedAt = now,
+        eventAt = eventAt,
+        pkg = pkg,
+        app = parsed.app.id,
+        type = parsed.type.id,
+        origin = parsed.origin,
+        destination = parsed.destination,
+        fare = parsed.fare,
+        isCash = parsed.isCash,
+        netFare = parsed.netFare,
+        badges = parsed.badges,
+        fp = parsed.fp,
+        zoneId = zoneId,
+        raw = texts.joinToString(" | ").take(400)
+    )
+
+    /** 이 화면이 콜 생애주기의 어디인가 — 콜 화면이 아니거나 콜 뜨는 화면이면 null. */
+    private fun rideStageOf(texts: List<String>): RideParser.Stage? {
+        val stage = try {
+            RideParser.stageOf(texts)
+        } catch (t: Throwable) {
+            Log.w(TAG, "ride stage failed", t)
+            null
+        } ?: return null
+        // `거절`·`수락` 버튼이 보이면 아직 잡지 않은 콜 뜨는 화면이다.
+        // 뒤에 깔린 목록의 `운행중`·`배정 완료` 표시로 판단해 버리면 진짜 콜을 놓친다.
+        if (looksLikeOffer(texts)) return null
+        return stage
+    }
+
+    /** 수락·거절 버튼이 있는 콜 제안 화면인가. */
+    private fun looksLikeOffer(texts: List<String>): Boolean {
+        for (text in texts) {
+            val t = text.replace(" ", "")
+            if (t == "거절" || t == "수락" || t == "콜받기" || t.contains("자동수락")) return true
+        }
+        return false
+    }
+
+    /**
+     * 배정 완료·운행 중·운행 완료 화면.
+     *
+     * 콜은 이미 잡혔다 — 이 화면들을 새 수신 콜로 기록하면 같은 콜이
+     * `수신 콜`·`레이더`·`오늘의 콜`에 2~3건으로 쌓인다. 그래서 여기서는
+     * ① 운행일지 갱신([maybeTrackRide])만 하고,
+     * ② 배정 완료 화면에서 그 콜을 **처음** 본 경우(콜 뜨는 화면을 놓친 예외)에만 1건 남긴다.
+     */
+    private fun onRideScreen(stage: RideParser.Stage, texts: List<String>, pkg: String, now: Long) {
+        maybeTrackRide(texts, pkg, now)
+        if (stage == RideParser.Stage.ASSIGNED) recordAssignedIfFirstSeen(texts, pkg, now)
+        // 화면이 바뀌었으니 '보이던 카드' 는 지운다. 잡힌 콜이므로 vanished 핑은 보내지 않는다.
+        visibleFp = null
+        visibleRecord = null
+        visibleAt = 0L
+    }
+
+    /**
+     * 콜 뜨는 화면을 놓치고 배정 완료 화면만 읽힌 경우 — 그 콜을 수신 기록 1건으로 남긴다.
+     * 이미 3분 안에 같은 콜이 잡혀 있으면 아무 것도 하지 않는다.
+     * 이미 잡힌 콜이라 푸시 알림은 띄우지 않는다.
+     */
+    private fun recordAssignedIfFirstSeen(texts: List<String>, pkg: String, now: Long) {
+        val app = CallApp.ofPackage(pkg) ?: return
+        val ride = try {
+            RideParser.parse(texts, app.id, now)
+        } catch (t: Throwable) {
+            Log.w(TAG, "assigned parse failed", t)
+            null
+        } ?: return
+        if (ride.stage != RideParser.Stage.ASSIGNED) return
+        if (ride.fare <= 0) return
+
+        val identity = CallDedupe.identity(app.id, ride.fare, ride.origin, ride.destination, now)
+        if (CallLogStore.findSameCall(this, identity) != null) return
+
+        val zone = ZoneLocator.currentZone(this)
+        val loc = ZoneLocator.lastLocation(this)
+        val cash = ride.payment == RidePayment.CASH
+        val record = CallRecord(
+            id = now.toString() + "-" + ride.fp,
+            receivedAt = now,
+            eventAt = now,
+            pkg = pkg,
+            app = app.id,
+            type = ride.grade.ifBlank { CallType.NORMAL.id },
+            origin = ride.origin,
+            destination = ride.destination,
+            fare = ride.fare,
+            isCash = cash,
+            netFare = ride.fare - (ride.fare * ride.commissionPct) / 100,
+            badges = ride.badges,
+            fp = ride.fp,
+            zoneId = zone?.id ?: "unknown",
+            raw = texts.joinToString(" | ").take(400)
+        )
+        isDuplicate(ride.fp, now)
+        CallLogStore.append(this, record)
+        PingClient.sendPing(
+            this,
+            record,
+            Prefs.ensureDeviceId(this),
+            eventType = "seen",
+            lat = loc?.first,
+            lng = loc?.second
+        )
+        Log.i(TAG, "assigned-only call recorded once: ${record.origin} → ${record.destination} ${record.fare}")
     }
 
     /**

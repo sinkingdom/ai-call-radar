@@ -408,4 +408,43 @@ class CallParserTest {
         assertNotNull(parsed)
         assertEquals(22500, parsed!!.fare)
     }
+
+    // ------------------------------------- 카카오 T 대리 화면 전환 (2026-12-10 실기기)
+
+    /**
+     * `출발` 바로 다음 줄에 `바로 길안내` 버튼, `도착` 다음에 `도착지 확인 중` 상태 문구가 와도
+     * 버튼·상태 문구를 주소로 읽지 않는다(v1.0.18 — 알림이 `바로 길안내 → 도착지 확인 중` 으로 나가던 것).
+     */
+    @Test
+    fun wayFindingButtonAndStatusTextAreNotAddresses() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착",
+            "내 반경 500m · 중랑구 묵동",
+            "출발", "바로 길안내", "묵동", "아름드리치과의원",
+            "도착", "도착지 확인 중",
+            "실제 수익", "카드 | 확정 | 18,600"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        parsed!!
+        assertFalse("출발지가 버튼 문구면 안 된다: ${parsed.origin}", parsed.origin.contains("길안내"))
+        assertFalse("도착지가 상태 문구면 안 된다: ${parsed.destination}", parsed.destination.contains("확인"))
+        assertEquals("묵동 아름드리치과의원", parsed.origin)
+        assertTrue("도착지가 비어야 한다: ${parsed.destination}", parsed.destination.isBlank())
+    }
+
+    /** `내 반경 500m · 중랑구 묵동` 머리말이 붙은 줄에서 동네만 남긴다. */
+    @Test
+    fun zoneHeaderIsStrippedFromTheAddress() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착",
+            "출발", "내 반경 500m · 중랑구 묵동",
+            "도착", "동 수집 대기",
+            "카드 | 확정 | 18,600"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        assertEquals("중랑구 묵동", parsed!!.origin)
+        assertTrue("도착지가 상태 문구면 안 된다: ${parsed.destination}", parsed.destination.isBlank())
+    }
 }
