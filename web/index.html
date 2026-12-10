@@ -269,6 +269,7 @@
   .app-rank-line .arl.top { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
   .app-rank-line .arl.off { color: var(--muted); opacity: .75; }
   .rank-tier { font-size: 10.5px; color: var(--accent); margin-top: 2px; }
+  .tier-hint { font-size: 11px; color: var(--warn); margin-top: 6px; line-height: 1.45; }
 
   /* 추천 스팟 줄 — [배지] + 구역명·건수를 한 줄에 붙여 카드 높이를 1~2줄 줄인다. */
   .rank-rec {
@@ -1211,6 +1212,7 @@
         </div>
       </div>
       <div class="app-rank-line" id="myAppRankLine"></div>
+      <div class="tier-hint" id="myTierHint" hidden></div>
       <div class="app-rank-row" id="myAppRanks"></div>
 
       <div class="rank-rec" id="recBody" onclick="moveToBest()" title="눌러서 지도에서 그 구역 확인">
@@ -2026,6 +2028,16 @@ function render() {
   renderTierUI();
   const appLineEl = document.getElementById('myAppRankLine');
   if (appLineEl) appLineEl.innerHTML = appRankLine(cur);
+  /* 일반 기사 기준에서 빠진 콜이 있으면 왜 0건인지 알려 준다 — 받을 수 있는 콜이 없는 것이다. */
+  const hintEl = document.getElementById('myTierHint');
+  if (hintEl) {
+    const ex = (realFor(cur) || {}).excluded || {};
+    const gone = [];
+    if (!tierPro && ex.vip) gone.push(`프리미엄 ${ex.vip}건`);
+    if (!tierCorp && ex.corp) gone.push(`법인 ${ex.corp}건`);
+    hintEl.textContent = gone.length ? `${gone.join(' · ')}은 순번에서 뺐습니다 — 프로·법인 기사면 ⚙️ 설정에서 켜면 포함됩니다` : '';
+    hintEl.hidden = !gone.length;
+  }
 
   /* 추천: 주변 4방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
      위치를 모를 때는 예전처럼 반경 10km 안의 강남 스팟에서 고른다. */
