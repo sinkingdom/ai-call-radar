@@ -190,7 +190,7 @@ class MainActivitySmokeTest {
         assertEquals(View.GONE, activity.findViewById<View>(R.id.pageRadar).visibility)
         assertEquals("0원", text(activity, R.id.tvLogNet))
         assertEquals("0건", text(activity, R.id.tvLogCount))
-        assertTrue(text(activity, R.id.tvLogShift).contains("12:00 ~"))
+        assertTrue(text(activity, R.id.tvLogShift).contains("08:00 ~"))
         assertNotNull(activity.findViewById<View>(R.id.logCalendar))
         assertNotNull(activity.findViewById<View>(R.id.logAppCompare))
     }

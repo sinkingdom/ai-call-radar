@@ -182,6 +182,12 @@ object RideTracker {
         if (active === cur) active = null
         ZoneLocator.releaseRideHold()
         Log.i(TAG, "completed: ${done.origin} → ${done.destination} (총소요 ${done.totalMin ?: "-"}분, ${rideKm ?: "-"}km)")
+        // 복귀 안내 — 콜을 마친 자리에서 가장 가까운 복귀 스팟·정류장·역을 알림으로 띄운다.
+        try {
+            ReturnGuide.notifyAfterRide(c, endLat, endLng, end)
+        } catch (t: Throwable) {
+            Log.w(TAG, "return guide failed", t)
+        }
     }
 
     /** 다시 그려진 배정 화면에서 등급·요금이 더 정확해졌으면 고쳐 쓴다. */

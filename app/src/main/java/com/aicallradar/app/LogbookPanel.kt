@@ -22,17 +22,20 @@ import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
+import com.aicallradar.app.data.ReturnCatalog
+import com.aicallradar.app.data.ReturnGuide
 import com.aicallradar.app.data.RideTotals
 import com.aicallradar.app.data.ShiftClock
 import com.aicallradar.app.data.ShiftCompare
 import com.aicallradar.app.data.ShiftStats
+import com.aicallradar.app.data.ZoneLocator
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * 운행일지(가계부) 화면 — 낮 12시 기준 하루 정산, 월별 달력, 앱별 비교, 3초 수정.
+ * 운행일지(가계부) 화면 — 오전 08:00 기준 하루 정산(카카오와 동일), 월별 달력, 앱별 비교, 3초 수정.
  *
  * 모든 값은 기기 안의 [DrivingLogRepository] 에서만 온다. 화면은 [refreshAll] 로 다시 그린다.
  */
@@ -82,6 +85,7 @@ class LogbookPanel(private val activity: Activity) {
         bind()
         buildWeekdayHeader()
         wire()
+        setupReturnCard()
         etInsurance.setText(Prefs.insurancePerRide(ctx).toString())
         swLogAuto.isChecked = Prefs.logbookEnabled(ctx)
         refreshAll(force = true)
@@ -99,6 +103,7 @@ class LogbookPanel(private val activity: Activity) {
         renderApps(all.filter { it.shiftDate == ShiftClock.shiftDate(System.currentTimeMillis()) })
         renderCalendar(all)
         renderList(all)
+        if (returnSummary != null) renderReturn()
     }
 
     private fun bind() {
@@ -832,4 +837,266 @@ class LogbookPanel(private val activity: Activity) {
     private fun toast(message: String) {
         Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
     }
+    // ==================================================== 복귀 교통편 (v1.0.15)
+
+    private var returnHost: LinearLayout? = null
+    private var returnBody: LinearLayout? = null
+    private var returnSummary: TextView? = null
+    private var returnArrow: TextView? = null
+    private var returnTabs: LinearLayout? = null
+    private var returnDest: TextView? = null
+    private var returnList: LinearLayout? = null
+    private var returnExpanded = false
+    private var returnTabKey: String? = null
+    private var returnResult: ReturnGuide.Result? = null
+
+    /** 운행일지 맨 위 복귀 교통편 카드를 만든다(접힌 채로 시작). */
+    private fun setupReturnCard() {
+        val host = activity.findViewById<LinearLayout>(R.id.returnCardHost) ?: return
+        returnHost = host
+        host.removeAllViews()
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = activity.getDrawable(R.drawable.bg_card)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+        }
+        head.addView(labelView("🚌 복귀 교통편").apply {
+            setTextColor(color(R.color.text))
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+        })
+        returnSummary = labelView("위치 확인 중…").apply {
+            setTextColor(color(R.color.muted))
+            textSize = 10.5f
+            gravity = Gravity.END
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        head.addView(returnSummary)
+        returnArrow = labelView("▾").apply {
+            setTextColor(color(R.color.accent))
+            textSize = 11f
+            setPadding(dp(6), 0, 0, 0)
+        }
+        head.addView(returnArrow)
+        head.setOnClickListener { toggleReturnCard() }
+        card.addView(head)
+
+        val body = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(8), 0, 0)
+        }
+        returnBody = body
+        returnTabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        body.addView(returnTabs)
+        returnDest = labelView("").apply {
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        body.addView(returnDest)
+        returnList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(returnList)
+        body.addView(labelView("정류장·역 이름과 거리는 지도 데이터 기준입니다. 실시간 도착·막차는 아래 길찾기에서 확인하세요.").apply {
+            setTextColor(color(R.color.muted))
+            textSize = 9.5f
+            setPadding(0, dp(6), 0, dp(8))
+        })
+        val acts = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        acts.addView(quickChip("네이버 대중교통") { openNaver() })
+        acts.addView(quickChip("카카오맵") { openKakao() })
+        acts.addView(quickChip("거점 설정") { openSpotPicker() })
+        acts.addView(quickChip("새로고침") { renderReturn() })
+        body.addView(acts)
+        card.addView(body)
+        host.addView(card)
+
+        refreshAll(force = true)
+    }
+
+    /** 알림에서 열렸을 때 — 카드를 펼치고 최신 위치로 다시 그린다. */
+    fun openReturnCard() {
+        if (returnBody == null) setupReturnCard()
+        if (!returnExpanded) toggleReturnCard()
+        renderReturn()
+    }
+
+    private fun toggleReturnCard() {
+        returnExpanded = !returnExpanded
+        returnBody?.visibility = if (returnExpanded) View.VISIBLE else View.GONE
+        returnArrow?.text = if (returnExpanded) "▴" else "▾"
+        if (returnExpanded) renderReturn()
+    }
+
+    /** 위치는 최신 GPS → 마지막 콜을 마친 자리 순. 둘 다 없으면 위치 안내. */
+    private fun returnPosition(): Pair<Double, Double>? {
+        ZoneLocator.lastLocation(ctx)?.let { (lat, lng) ->
+            if (lat != 0.0 || lng != 0.0) return lat to lng
+        }
+        val la = Prefs.lastRideEndLat(ctx)
+        val ln = Prefs.lastRideEndLng(ctx)
+        if (la != null && ln != null) return la to ln
+        return null
+    }
+
+    fun renderReturn() {
+        val sum = returnSummary ?: return
+        val pos = returnPosition()
+        if (pos == null) {
+            sum.text = "위치 확인 중…"
+            returnDest?.text = "운행을 마치면 그 자리 기준으로 복귀 안내가 채워집니다."
+            returnList?.removeAllViews()
+            returnTabs?.removeAllViews()
+            returnResult = null
+            return
+        }
+        val r = ReturnGuide.compute(pos.first, pos.second, Prefs.workSpot(ctx), Prefs.homeSpot(ctx))
+        returnResult = r
+        if (r == null) {
+            sum.text = "위치 없음"
+            return
+        }
+        sum.text = r.headline()
+
+        val targets = r.targets
+        if (returnTabKey == null || targets.none { it.kind == returnTabKey }) {
+            returnTabKey = targets.firstOrNull()?.kind
+        }
+        returnTabs?.removeAllViews()
+        targets.forEach { t ->
+            val on = t.kind == returnTabKey
+            returnTabs?.addView(chip(t.label, on) { returnTabKey = t.kind; renderReturn() })
+        }
+
+        val cur = targets.firstOrNull { it.kind == returnTabKey }
+        returnDest?.text = if (cur == null) {
+            "설정에서 영업 거점을 고르면 복귀 목적지가 정해집니다."
+        } else {
+            buildString {
+                append(cur.label).append(" · ").append(cur.spot.name)
+                append("  ").append(ReturnGuide.fmtM(cur.distM)).append(" (도보 ").append(cur.walkMin).append("분)")
+            }
+        }
+
+        returnList?.removeAllViews()
+        r.stations.forEach { s ->
+            returnList?.addView(returnRow("🚇", s.name, s.distM, s.walkMin))
+        }
+        r.stops.forEach { s ->
+            returnList?.addView(returnRow("🚏", s.name, s.distM, s.walkMin))
+        }
+        if ((r.stations.isEmpty()) && (r.stops.isEmpty())) {
+            returnList?.addView(labelView("2km 안에 등록된 정류장·역이 없습니다. 아래 지도 길찾기로 확인해 주세요.").apply {
+                setTextColor(color(R.color.muted))
+                textSize = 10.5f
+            })
+        }
+    }
+
+    private fun chip(label: String, on: Boolean, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label
+            textSize = 10f
+            setTextColor(color(if (on) R.color.accent else R.color.muted))
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            background = activity.getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
+            isClickable = true
+            setOnClickListener { onClick() }
+            val p = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            p.marginEnd = dp(5)
+            layoutParams = p
+        }
+
+    private fun returnRow(icon: String, name: String, distM: Int, walkMin: Int): LinearLayout =
+        LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(3), 0, dp(3))
+            addView(labelView("$icon $name").apply {
+                textSize = 11.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            addView(labelView("도보 ${walkMin}분").apply {
+                textSize = 9.5f
+                setTextColor(color(R.color.muted))
+                setPadding(dp(6), 0, dp(6), 0)
+            })
+            addView(labelView(ReturnGuide.fmtM(distM)).apply {
+                textSize = 11f
+                setTextColor(color(R.color.accent))
+                setTypeface(null, Typeface.BOLD)
+            })
+        }
+
+    private fun openNaver() {
+        val r = returnResult ?: return
+        val t = r.targets.firstOrNull { it.kind == returnTabKey } ?: return
+        ReturnGuide.openMaps(
+            ctx,
+            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.naverAppUri(r, t)),
+            ReturnGuide.naverUri(r, t)
+        )
+    }
+
+    private fun openKakao() {
+        val r = returnResult ?: return
+        val t = r.targets.firstOrNull { it.kind == returnTabKey } ?: return
+        ReturnGuide.openMaps(
+            ctx,
+            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.kakaoAppUri(r, t)),
+            ReturnGuide.kakaoUri(t)
+        )
+    }
+
+    /** 영업 거점·퇴근 지역 고르기 — 스팟 목록에서 한 번에 고른다. */
+    private fun openSpotPicker() {
+        val spots = ReturnCatalog.spots
+        val labels = ArrayList<String>()
+        labels.add("자동 (가까운 서울 허브)")
+        spots.forEach { labels.add((if (it.hub) "서울 · " else "경기·인천 · ") + it.name) }
+        AlertDialog.Builder(activity)
+            .setTitle("영업 거점 · 퇴근 지역")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    Prefs.setWorkSpot(ctx, null)
+                    toast("영업 거점을 자동으로 두었습니다")
+                    renderReturn()
+                    return@setItems
+                }
+                val spot = spots[which - 1]
+                AlertDialog.Builder(activity)
+                    .setTitle(spot.name)
+                    .setItems(arrayOf("영업 거점으로", "퇴근 지역으로")) { _, pick ->
+                        if (pick == 0) {
+                            Prefs.setWorkSpot(ctx, spot.key)
+                            toast(spot.name + "을(를) 영업 거점으로 저장했습니다")
+                        } else {
+                            Prefs.setHomeSpot(ctx, spot.key)
+                            toast(spot.name + "을(를) 퇴근 지역으로 저장했습니다")
+                        }
+                        renderReturn()
+                    }
+                    .show()
+            }
+            .show()
+    }
+
 }

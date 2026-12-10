@@ -204,6 +204,22 @@ object Prefs {
 
     fun lastRideEndAt(c: Context): Long = sp(c).getLong("last_end_at", 0L)
 
+    // ------------------------------------------------- 복귀 거점(영업 거점·퇴근 지역)
+
+    /** 콜 타러 돌아갈 중심지 스팟 key — 비어 있으면 가까운 서울 허브를 쓴다. */
+    fun workSpot(c: Context): String? = sp(c).getString("return_work_spot", null)?.takeIf { it.isNotBlank() }
+
+    fun setWorkSpot(c: Context, key: String?) {
+        sp(c).edit().putString("return_work_spot", key?.takeIf { it.isNotBlank() } ?: "").apply()
+    }
+
+    /** 일 마치고 집으로 갈 동네 스팟 key. */
+    fun homeSpot(c: Context): String? = sp(c).getString("return_home_spot", null)?.takeIf { it.isNotBlank() }
+
+    fun setHomeSpot(c: Context, key: String?) {
+        sp(c).edit().putString("return_home_spot", key?.takeIf { it.isNotBlank() } ?: "").apply()
+    }
+
     // ------------------------------------------------------ 시작 전 권한 안내
 
     /**

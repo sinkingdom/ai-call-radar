@@ -257,12 +257,19 @@
                 android:paddingRight="16dp"
                 android:paddingBottom="20dp">
 
+                <!-- 복귀 교통편 (콜 마친 자리 → 가까운 스팟·정류장·역) -->
+                <LinearLayout
+                    android:id="@+id/returnCardHost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
                 <!-- Today's shift -->
                 <LinearLayout style="@style/Card">
 
                     <TextView
                         style="@style/CardTitle"
-                        android:text="오늘 운행 (낮 12시 ~ 다음날 11:59)" />
+                        android:text="오늘 운행 (오전 08:00 ~ 다음날 07:59)" />
 
                     <TextView
                         android:id="@+id/tvLogShift"

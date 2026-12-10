@@ -49,17 +49,17 @@ object RideRules {
 }
 
 /**
- * 운행 근무일 계산 — 자정이 아니라 **낮 12시**에서 다음날 11:59 까지를 하루로 묶는다.
+ * 운행 근무일 계산 — 자정이 아니라 **오전 08:00** 에서 다음날 07:59 까지를 하루로 묶는다 (카카오와 동일).
  * 밤샘·새벽 운행이 같은 일지에 남게 하는 규칙이라, 경계값은 단위 테스트로 고정해 둔다.
  */
 object ShiftClock {
-    const val START_HOUR = 12
+    const val START_HOUR = 8
     const val START_MINUTE = 0
 
     private fun fmt(pattern: String, tz: TimeZone): SimpleDateFormat =
         SimpleDateFormat(pattern, Locale.KOREA).apply { timeZone = tz }
 
-    /** [tsMs] 가 속한 근무일 키(`yyyy-MM-dd`). 11:59:59 까지는 전날, 12:00 부터는 그날. */
+    /** [tsMs] 가 속한 근무일 키(`yyyy-MM-dd`). 07:59:59 까지는 전날, 08:00 부터는 그날. */
     fun shiftDate(tsMs: Long, tz: TimeZone = TimeZone.getDefault()): String {
         val c = Calendar.getInstance(tz)
         c.timeInMillis = tsMs
@@ -69,17 +69,17 @@ object ShiftClock {
         return fmt("yyyy-MM-dd", tz).format(c.time)
     }
 
-    /** 근무일 시작 시각(그날 12:00). */
+    /** 근무일 시작 시각(그날 08:00). */
     fun shiftStartMs(shiftDate: String, tz: TimeZone = TimeZone.getDefault()): Long {
         val f = fmt("yyyy-MM-dd HH:mm", tz)
         return try {
-            f.parse("$shiftDate 12:00")?.time ?: 0L
+            f.parse("$shiftDate 08:00")?.time ?: 0L
         } catch (e: Exception) {
             0L
         }
     }
 
-    /** 근무일 끝 시각(다음날 11:59:59.999). */
+    /** 근무일 끝 시각(다음날 07:59:59.999). */
     fun shiftEndMs(shiftDate: String, tz: TimeZone = TimeZone.getDefault()): Long {
         val c = Calendar.getInstance(tz)
         c.timeInMillis = shiftStartMs(shiftDate, tz)
@@ -87,7 +87,7 @@ object ShiftClock {
         return c.timeInMillis - 1L
     }
 
-    /** 화면용: `12/08 12:00 ~ 12/09 11:59` */
+    /** 화면용: `12/08 08:00 ~ 12/09 07:59` */
     fun label(shiftDate: String, tz: TimeZone = TimeZone.getDefault()): String {
         val f = fmt("yyyy-MM-dd", tz)
         val date = try {
@@ -100,7 +100,7 @@ object ShiftClock {
             add(Calendar.DAY_OF_MONTH, 1)
         }.time
         val md = fmt("MM/dd", tz)
-        return md.format(date) + " 12:00 ~ " + md.format(next) + " 11:59"
+        return md.format(date) + " 08:00 ~ " + md.format(next) + " 07:59"
     }
 
     /** `yyyy-MM-dd` → `yyyy-MM` */
@@ -457,7 +457,7 @@ object ShiftCompare {
     /**
      * @param previous 직전 근무일의 운행들
      * @param previousShiftDate 직전 근무일 키(yyyy-MM-dd)
-     * @param elapsedMin 오늘 근무 시작(12:00)으로부터 지난 분
+     * @param elapsedMin 오늘 근무 시작(08:00)으로부터 지난 분
      */
     fun netUntil(
         previous: List<RideEntry>,

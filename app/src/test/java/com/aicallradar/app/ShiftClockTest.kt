@@ -7,7 +7,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 /**
- * 근무일 경계 — 자정이 아니라 **낮 12시**에서 다음날 11:59 까지가 하루.
+ * 근무일 경계 — 자정이 아니라 **오전 08:00** 에서 다음날 07:59 까지가 하루(카카오와 동일).
  * 밤샘·새벽 운행이 같은 일지에 묶이는지 경계값으로 고정한다.
  */
 class ShiftClockTest {
@@ -21,13 +21,13 @@ class ShiftClockTest {
         }.timeInMillis
 
     @Test
-    fun justBeforeNoonBelongsToPreviousShiftDay() {
-        assertEquals("2026-12-07", ShiftClock.shiftDate(ts(2026, 12, 8, 11, 59, 59), tz))
+    fun justBeforeEightBelongsToPreviousShiftDay() {
+        assertEquals("2026-12-07", ShiftClock.shiftDate(ts(2026, 12, 8, 7, 59, 59), tz))
     }
 
     @Test
-    fun exactlyNoonStartsANewShiftDay() {
-        assertEquals("2026-12-08", ShiftClock.shiftDate(ts(2026, 12, 8, 12, 0), tz))
+    fun exactlyEightStartsANewShiftDay() {
+        assertEquals("2026-12-08", ShiftClock.shiftDate(ts(2026, 12, 8, 8, 0), tz))
     }
 
     @Test
@@ -42,14 +42,15 @@ class ShiftClockTest {
     }
 
     @Test
-    fun nextMorningBeforeNoonIsStillTheSameShift() {
-        assertEquals("2026-12-08", ShiftClock.shiftDate(ts(2026, 12, 9, 11, 59), tz))
-        assertEquals("2026-12-09", ShiftClock.shiftDate(ts(2026, 12, 9, 12, 0), tz))
+    fun nextMorningBeforeEightIsStillTheSameShift() {
+        assertEquals("2026-12-08", ShiftClock.shiftDate(ts(2026, 12, 9, 7, 59), tz))
+        assertEquals("2026-12-09", ShiftClock.shiftDate(ts(2026, 12, 9, 8, 0), tz))
     }
 
     @Test
     fun earlyMorningOfNewYearStaysInDecemberShift() {
-        assertEquals("2025-12-31", ShiftClock.shiftDate(ts(2026, 1, 1, 9, 0), tz))
+        assertEquals("2025-12-31", ShiftClock.shiftDate(ts(2026, 1, 1, 7, 30), tz))
+        assertEquals("2026-01-01", ShiftClock.shiftDate(ts(2026, 1, 1, 9, 0), tz))
     }
 
     @Test
@@ -63,8 +64,8 @@ class ShiftClockTest {
     }
 
     @Test
-    fun shiftLabelShowsNoonToNoon() {
-        assertEquals("12/08 12:00 ~ 12/09 11:59", ShiftClock.label("2026-12-08", tz))
+    fun shiftLabelShowsEightToEight() {
+        assertEquals("12/08 08:00 ~ 12/09 07:59", ShiftClock.label("2026-12-08", tz))
     }
 
     @Test

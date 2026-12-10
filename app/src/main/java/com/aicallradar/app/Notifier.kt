@@ -10,6 +10,7 @@ import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.CallTypeSpans
 import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.NearbyCall
+import com.aicallradar.app.data.ReturnGuide
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -17,6 +18,8 @@ object Notifier {
     const val CH_SERVICE = "radar_service"
     const val CH_ALERT = "call_alert"
     const val CH_NEARBY = "nearby_call"
+    const val CH_RETURN = "return_guide"
+    const val RETURN_ID = 30001
     const val SERVICE_NOTI_ID = 42
     private const val NEARBY_ID_BASE = 20000
 
@@ -39,6 +42,11 @@ object Notifier {
             NotificationChannel(CH_NEARBY, "근처 콜 포착", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "내 주변에서 다른 기사가 잡은 콜이 뜰 때 알려 줍니다 (음성 안내 없음)"
                 enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_RETURN, "복귀 교통편", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "운행을 마친 자리에서 가장 가까운 복귀 스팟·정류장·역을 알려 줍니다"
             }
         )
     }
@@ -112,5 +120,41 @@ object Notifier {
             .setAutoCancel(true)
         if (color != null) builder.setColor(color)
         nm.notify(NEARBY_ID_BASE + (call.fp.hashCode() and 0x0FFF), builder.build())
+    }
+
+    /**
+     * 운행 완료 복귀 안내 — 가장 가까운 복귀 스팟과 근처 정류장/역.
+     * 누르면 앱의 운행일지 '복귀 교통편' 카드가 펼쳐진다.
+     */
+    fun showReturn(c: Context, r: ReturnGuide.Result, nowMs: Long) {
+        ensureChannels(c)
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val spot = r.nearest.firstOrNull()
+        val title = if (spot == null) "🚌 복귀 안내" else "🚌 복귀 " + spot.name + " " + ReturnGuide.fmtM(r.nearestDistM)
+        val lines = ArrayList<String>()
+        spot?.let { lines.add("가까운 복귀 스팟 · " + it.name + " " + ReturnGuide.fmtM(r.nearestDistM) + " (도보 " + Math.round(r.nearestDistM / 70.0) + "분)") }
+        r.nearestStation?.let { lines.add("🚇 " + it.name + " " + ReturnGuide.fmtM(it.distM)) }
+        r.nearestStop?.let { lines.add("🚏 " + it.name + " " + ReturnGuide.fmtM(it.distM)) }
+        val work = r.targets.firstOrNull()
+        work?.let {
+            lines.add(it.label + " · " + it.spot.name + " " + ReturnGuide.fmtM(it.distM))
+        }
+        val body = if (lines.isEmpty()) "정류장·역 정보를 찾지 못했습니다" else lines.joinToString("\n")
+        val intent = Intent(c, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_RETURN)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val pi = PendingIntent.getActivity(
+            c, 7, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = Notification.Builder(c, CH_RETURN)
+            .setSmallIcon(R.drawable.ic_radar)
+            .setContentTitle(title)
+            .setContentText(body.lineSequence().firstOrNull() ?: "")
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(RETURN_ID, n)
     }
 }

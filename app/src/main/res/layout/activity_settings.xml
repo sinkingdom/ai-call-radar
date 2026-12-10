@@ -365,6 +365,78 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- ============== 복귀 거점 ============== -->
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="복귀 거점" />
+
+                <TextView
+                    style="@style/RowDesc"
+                    android:text="콜을 마친 자리에서 어디로 돌아갈지 정합니다 (운행일지 맨 위 복귀 교통편)" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="영업 거점" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="콜 타러 돌아갈 중심지 · 안 고르면 가까운 서울 허브" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvWorkSpot"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="자동"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="10dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/RowTitle"
+                            android:text="퇴근 지역" />
+
+                        <TextView
+                            style="@style/RowDesc"
+                            android:text="일 마치고 집으로 갈 동네" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvHomeSpot"
+                        style="@style/Chip"
+                        android:background="@drawable/bg_chip_off"
+                        android:text="설정 안 함"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- ============== PRO 이용권 ============== -->
             <LinearLayout style="@style/Card">
 

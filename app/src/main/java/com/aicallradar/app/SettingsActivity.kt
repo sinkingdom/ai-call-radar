@@ -1,6 +1,7 @@
 package com.aicallradar.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.ReturnCatalog
 import com.aicallradar.app.data.TrialManager
 
 /**
@@ -56,6 +58,7 @@ class SettingsActivity : Activity() {
         setupChecklist()
         setupRadar()
         setupTier()
+        setupReturnSpots()
         setupLegal()
         setupVersion()
     }
@@ -65,6 +68,7 @@ class SettingsActivity : Activity() {
         renderChecklist()
         renderRadar()
         renderTier()
+        renderReturnSpots()
     }
 
     private fun bindViews() {
@@ -263,5 +267,38 @@ class SettingsActivity : Activity() {
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // ------------------------------------------------- 복귀 거점(영업·퇴근)
+
+    private fun setupReturnSpots() {
+        findViewById<TextView>(R.id.tvWorkSpot).setOnClickListener {
+            pickReturnSpot("영업 거점") { key -> Prefs.setWorkSpot(this, key) }
+        }
+        findViewById<TextView>(R.id.tvHomeSpot).setOnClickListener {
+            pickReturnSpot("퇴근 지역") { key -> Prefs.setHomeSpot(this, key) }
+        }
+    }
+
+    private fun renderReturnSpots() {
+        val work = ReturnCatalog.spot(Prefs.workSpot(this))
+        val home = ReturnCatalog.spot(Prefs.homeSpot(this))
+        findViewById<TextView>(R.id.tvWorkSpot).text = work?.name ?: "자동"
+        findViewById<TextView>(R.id.tvHomeSpot).text = home?.name ?: "설정 안 함"
+    }
+
+    /** 스팟 목록에서 하나 고르기 — '자동/해제'를 맨 위에 둔다. */
+    private fun pickReturnSpot(title: String, onPick: (String?) -> Unit) {
+        val spots = ReturnCatalog.spots
+        val labels = ArrayList<String>()
+        labels.add("자동 / 설정 안 함")
+        spots.forEach { labels.add((if (it.hub) "서울 · " else "경기·인천 · ") + it.name) }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                onPick(if (which == 0) null else spots[which - 1].key)
+                renderReturnSpots()
+            }
+            .show()
     }
 }

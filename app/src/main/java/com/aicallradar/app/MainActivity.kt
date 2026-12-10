@@ -131,6 +131,26 @@ class MainActivity : Activity() {
         }
         locationWatcher = watcher
         ZoneLocator.addWatcher(watcher)
+
+        handleOpenIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            handleOpenIntent(intent)
+        }
+    }
+
+    /** 알림(복귀 교통편)에서 열렸으면 운행일지 탭의 복귀 카드를 펼친다. */
+    private fun handleOpenIntent(intent: Intent?) {
+        val what = intent?.getStringExtra(EXTRA_OPEN) ?: return
+        if (what == OPEN_RETURN) {
+            intent.removeExtra(EXTRA_OPEN)
+            selectTab(Tab.LOG)
+            logbook.openReturnCard()
+        }
     }
 
     override fun onResume() {
@@ -725,5 +745,9 @@ class MainActivity : Activity() {
     companion object {
         private const val TICK_MS = 4000L
         private const val MAP_TIMEOUT_MS = 12_000L
+
+        /** 알림에서 넘어올 때 무엇을 열지 — 운행일지의 복귀 교통편 카드. */
+        const val EXTRA_OPEN = "open"
+        const val OPEN_RETURN = "return"
     }
 }
