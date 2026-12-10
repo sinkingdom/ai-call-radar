@@ -3,8 +3,20 @@ package com.aicallradar.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,37 +26,45 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.aicallradar.app.data.AiBadge
 import com.aicallradar.app.data.AppTotal
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.DayAnalysis
 import com.aicallradar.app.data.DrivingLogRepository
+import com.aicallradar.app.data.LogbookAnalysis
 import com.aicallradar.app.data.Money
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.ReturnCatalog
+import com.aicallradar.app.data.ReturnGuide
 import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
-import com.aicallradar.app.data.ReturnCatalog
-import com.aicallradar.app.data.ReturnGuide
 import com.aicallradar.app.data.RideTotals
+import com.aicallradar.app.data.RunStyle
 import com.aicallradar.app.data.ShiftClock
 import com.aicallradar.app.data.ShiftCompare
 import com.aicallradar.app.data.ShiftStats
 import com.aicallradar.app.data.ZoneLocator
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * 운행일지(가계부) 화면 — 오전 08:00 기준 하루 정산(카카오와 동일), 월별 달력, 앱별 비교, 3초 수정.
+ * 운행일지(가계부) 화면 — 오전 08:00 기준 하루 정산(카카오와 동일), 6칸 격자 운행 표, 콜마다 AI 분석 칸,
+ * 맨 아래 AI 종합 분석표, 월별 달력, 앱별 비교, 3초 수정.
  *
- * 모든 값은 기기 안의 [DrivingLogRepository] 에서만 온다. 화면은 [refreshAll] 로 다시 그린다.
+ * 웹(`ai-call-radar-android/web/index.html`)의 운행일지 v1.0.13~ 구성을 네이티브로 옮긴 화면이다.
+ * 모든 값은 기기 안의 [DrivingLogRepository] 에서만 오고, 분석은 [LogbookAnalysis] 가 계산한다
+ * (서버·API 를 쓰지 않으므로 토큰·크레딧 0원). 화면은 [refreshAll] 로 다시 그린다.
  */
 class LogbookPanel(private val activity: Activity) {
 
     private val wonFmt = NumberFormat.getNumberInstance(Locale.KOREA)
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.KOREA)
-    private val dayFmt = SimpleDateFormat("MM/dd", Locale.KOREA)
+    private val dayFmt = SimpleDateFormat("MM/dd E", Locale.KOREA)
 
     private lateinit var tvShift: TextView
     private lateinit var tvNet: TextView
@@ -66,7 +86,12 @@ class LogbookPanel(private val activity: Activity) {
     private lateinit var tvCalLegend: TextView
     private lateinit var tvLogFilter: TextView
     private lateinit var btnClearFilter: TextView
-    private lateinit var logList: LinearLayout
+    private lateinit var logStyleHost: LinearLayout
+    private lateinit var logStyleCut: TextView
+    private lateinit var logTableFrame: LinearLayout
+    private lateinit var logTableHost: LinearLayout
+    private lateinit var tvLogTableHint: TextView
+    private lateinit var logSummaryHost: LinearLayout
     private lateinit var tvLogEmpty: TextView
     private lateinit var btnAddRide: TextView
     private lateinit var etInsurance: EditText
@@ -75,8 +100,19 @@ class LogbookPanel(private val activity: Activity) {
     private lateinit var tvRules: TextView
 
     private var monthKey: String = ShiftClock.monthKey(ShiftClock.shiftDate(System.currentTimeMillis()))
-    private var filterDate: String? = null
+    /** 달력에서 고른 근무일. null 이면 오늘(오늘 기록이 없으면 가장 최근 근무일). */
+    private var viewDate: String? = null
+    private var style: RunStyle = RunStyle.MIX
     private var lastVersion = Long.MIN_VALUE
+    private var lastRides: List<RideEntry> = emptyList()
+    private var lastAnalysis: DayAnalysis? = null
+
+    /** 표 열 폭(dp) — 머리글과 모든 행이 같은 값을 써서 세로선이 맞는다. 0 은 남는 폭(출발→도착). */
+    private val colNo = 26
+    private val colMove = 40
+    private val colRun = 40
+    private val colWait = 34
+    private val colAmt = 60
 
     private val ctx: Context get() = activity
 
@@ -86,6 +122,8 @@ class LogbookPanel(private val activity: Activity) {
         bind()
         buildWeekdayHeader()
         wire()
+        style = Prefs.runStyle(ctx)
+        buildStyleChips()
         setupReturnCard()
         etInsurance.setText(Prefs.insurancePerRide(ctx).toString())
         swLogAuto.isChecked = Prefs.logbookEnabled(ctx)
@@ -100,10 +138,22 @@ class LogbookPanel(private val activity: Activity) {
         lastVersion = version
 
         val all = DrivingLogRepository.entries(ctx)
-        renderSummary(all)
-        renderApps(all.filter { it.shiftDate == ShiftClock.shiftDate(System.currentTimeMillis()) })
+        val today = ShiftClock.shiftDate(System.currentTimeMillis())
+        val view = viewDate
+            ?: if (all.any { it.shiftDate == today }) today
+            else all.maxOfOrNull { it.shiftDate } ?: today
+        val rides = all.filter { it.shiftDate == view }.sortedBy { it.acceptedAt }
+        val analysis = LogbookAnalysis.analyze(rides, style)
+        lastRides = rides
+        lastAnalysis = analysis
+
+        renderHero(all, view, rides, analysis)
+        renderStyleCut()
+        renderTable(rides, analysis)
+        renderSummaryTable(view, analysis)
+        renderApps(rides)
         renderCalendar(all)
-        renderList(all)
+        renderFilterLine(view, rides)
         if (returnSummary != null) renderReturn()
     }
 
@@ -128,7 +178,12 @@ class LogbookPanel(private val activity: Activity) {
         tvCalLegend = activity.findViewById(R.id.tvCalLegend)
         tvLogFilter = activity.findViewById(R.id.tvLogFilter)
         btnClearFilter = activity.findViewById(R.id.btnClearFilter)
-        logList = activity.findViewById(R.id.logList)
+        logStyleHost = activity.findViewById(R.id.logStyleHost)
+        logStyleCut = activity.findViewById(R.id.logStyleCut)
+        logTableFrame = activity.findViewById(R.id.logTableFrame)
+        logTableHost = activity.findViewById(R.id.logTableHost)
+        tvLogTableHint = activity.findViewById(R.id.tvLogTableHint)
+        logSummaryHost = activity.findViewById(R.id.logSummaryHost)
         tvLogEmpty = activity.findViewById(R.id.tvLogEmpty)
         btnAddRide = activity.findViewById(R.id.btnAddRide)
         etInsurance = activity.findViewById(R.id.etLogInsurance)
@@ -140,7 +195,7 @@ class LogbookPanel(private val activity: Activity) {
     private fun wire() {
         btnPrevMonth.setOnClickListener { monthKey = ShiftClock.addMonth(monthKey, -1); refreshAll(force = true) }
         btnNextMonth.setOnClickListener { monthKey = ShiftClock.addMonth(monthKey, 1); refreshAll(force = true) }
-        btnClearFilter.setOnClickListener { filterDate = null; refreshAll(force = true) }
+        btnClearFilter.setOnClickListener { viewDate = null; refreshAll(force = true) }
         btnAddRide.setOnClickListener { openManualDialog() }
         tvRules.text = "기본 수수료 · " + RideRules.SUMMARY
         btnSaveInsurance.setOnClickListener {
@@ -169,53 +224,545 @@ class LogbookPanel(private val activity: Activity) {
 
     // --------------------------------------------------------------- summary
 
-    private fun renderSummary(all: List<RideEntry>) {
+    private fun renderHero(all: List<RideEntry>, view: String, rides: List<RideEntry>, an: DayAnalysis) {
         val today = ShiftClock.shiftDate(System.currentTimeMillis())
-        val todays = all.filter { it.shiftDate == today }
-        val t = RideTotals.of(todays)
-        val s = ShiftStats.of(todays)
+        val totals = RideTotals.of(rides)
+        val s = ShiftStats.of(rides)
 
-        tvShift.text = ShiftClock.label(today) + " 기준 오늘"
-        tvNet.text = won(t.net)
-        tvCount.text = t.count.toString() + "건"
-        tvTime.text = "콜 " + t.count + "건 · 근무 " + hm(s.workMin) + " · 시간당 " + won(s.perHour)
+        tvShift.text = ShiftClock.label(view) + if (view == today) " 기준 오늘" else " 기준"
+        tvNet.text = won(totals.net)
+        tvCount.text = totals.count.toString() + "건"
+        tvTime.text = "콜 " + totals.count + "건 · 근무 " + hm(s.workMin) + " · 시간당 " + won(s.perHour)
         tvWait.text = "총 대기 " + s.waitMin + "분 · 운행 " + s.rideMin + "분"
         tvDist.text = "운행 " + km(s.rideKm) + " · 배정후이동 " + km(s.pickupKm) + " · 자리이동 " + km(s.idleKm)
-        tvFare.text = "총 요금 " + won(t.fare)
-        tvFees.text = "수수료 " + won(t.commission) + " · 보험료 " + won(t.insurance)
-        tvTransit.text = "교통비 " + won(t.transit) + " · 팁·경유 +" + won(t.tip + t.stopover)
-        tvHint.text = if (t.count == 0) {
+        tvFare.text = "총 요금 " + won(totals.fare) + if (totals.excludedCount > 0) " · 제외 " + totals.excludedCount + "건" else ""
+        tvFees.text = "수수료 " + won(totals.commission) + " · 보험료 " + won(totals.insurance)
+        tvTransit.text = "교통비 " + won(totals.transit) + " · 팁·경유 +" + won(totals.tip + totals.stopover)
+        tvHint.text = if (totals.count == 0) {
             "기사 앱에서 콜을 수락하면 배정 완료 화면을 읽어 자동으로 쏙니다. 콜을 잡은 시각 · 운행 시작 · 운행 완료까지 저절로 기록됩니다."
         } else {
-            "콜 " + t.count + "건 평균 순수익 " + won(if (t.count == 0) 0 else t.net / t.count) +
-                (if (t.excludedCount > 0) " · 제외 " + t.excludedCount + "건" else "")
+            "콜 " + totals.count + "건 평균 순수익 " + won(totals.net / totals.count) +
+                (if (an.warn.isNotBlank()) " · " + an.warn else "")
         }
-        renderVs(all, today, t.net)
+        renderVs(all, view, totals.net)
     }
 
-    /** 어제(직전 근무일) '같은 시각까지'와 견준다. */
-    private fun renderVs(all: List<RideEntry>, today: String, todayNet: Int) {
-        val prevKey = ShiftClock.addDays(today, -1)
-        val prev = all.filter { it.shiftDate == prevKey }
-        if (prev.isEmpty()) {
-            tvVs.text = "어제 같은 시각 기록 없음 — 하루 지나면 비교가 나옵니다"
+    /** 어제(직전 근무일) '같은 시각까지'와 견준다 — 오늘이 아니면 그날 전체와 견준다. */
+    private fun renderVs(all: List<RideEntry>, view: String, net: Int) {
+        val vs = LogbookAnalysis.compareToPrevious(all, view, net)
+        if (vs.previousShift == null || !vs.previousHadRides) {
+            tvVs.text = "비교할 이전 근무일이 없습니다 — 하루 지나면 '어제 같은 시각' 비교가 나옵니다"
             tvVs.setTextColor(color(R.color.muted))
             return
         }
-        val now = System.currentTimeMillis()
-        val elapsedMin = ((now - ShiftClock.shiftStartMs(today)) / 60_000L).toInt().coerceAtLeast(0)
-        val prevNet = ShiftCompare.netUntil(prev, prevKey, elapsedMin)
-        val diff = todayNet - prevNet
-        if (prevNet == 0 && todayNet == 0) {
+        if (vs.previousNet == 0 && net == 0) {
             tvVs.text = "어제 같은 시각과 달리 아직 기록이 없습니다"
             tvVs.setTextColor(color(R.color.muted))
             return
         }
-        val arrow = if (diff >= 0) "▲" else "▼"
-        tvVs.text = "어제 같은 시각 대비 " + (if (diff >= 0) "+" else "-") +
-            wonFmt.format(Math.abs(diff)) + "원 " + arrow + " · 어제 " + won(prevNet)
-        tvVs.setTextColor(color(if (diff >= 0) R.color.good else R.color.hot))
+        val arrow = if (vs.diff >= 0) "▲" else "▼"
+        tvVs.text = "어제 같은 시각 대비 " + (if (vs.diff >= 0) "+" else "-") +
+            wonFmt.format(Math.abs(vs.diff)) + "원 " + arrow + " · 어제 " + won(vs.previousNet)
+        tvVs.setTextColor(color(if (vs.diff >= 0) R.color.good else R.color.hot))
     }
+
+    // --------------------------------------------------------- style chips
+
+    private fun buildStyleChips() {
+        logStyleHost.removeAllViews()
+        for (st in RunStyle.values()) {
+            val on = st == style
+            val chip = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = activity.getDrawable(if (on) R.drawable.bg_style_on else R.drawable.bg_style_off)
+                setPadding(dp(2), dp(6), dp(2), dp(5))
+                isClickable = true
+                setOnClickListener {
+                    if (style != st) {
+                        style = st
+                        Prefs.setRunStyle(ctx, st)
+                        refreshAll(force = true)
+                    }
+                }
+            }
+            chip.addView(TextView(ctx).apply {
+                text = st.emoji
+                textSize = 14f
+                gravity = Gravity.CENTER
+            })
+            chip.addView(TextView(ctx).apply {
+                text = st.shortName
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(color(if (on) R.color.accent else R.color.muted))
+            })
+            chip.addView(TextView(ctx).apply {
+                text = st.desc
+                textSize = 8.5f
+                gravity = Gravity.CENTER
+                setTextColor(color(if (on) R.color.accent else R.color.muted))
+                alpha = 0.8f
+            })
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            if (st != RunStyle.values().first()) lp.marginStart = dp(5)
+            logStyleHost.addView(chip, lp)
+        }
+    }
+
+    private fun renderStyleCut() {
+        logStyleCut.text = style.cut
+    }
+
+    // ---------------------------------------------------------------- 격자 표
+
+    /**
+     * 6칸 격자 표 — `# | 출발→도착 | 이동 | 운행 | 대기 | 금액`.
+     * 칸 사이는 1dp 세로선, 행 사이는 1dp 가로선으로 딱딱 나뉜다.
+     * 각 콜 바로 아래에 2칸짜리 `🤖 AI 분석` 행(왼쪽 이름표+배지, 오른쪽 조언 한 문장)을 붙인다.
+     */
+    private fun renderTable(rides: List<RideEntry>, an: DayAnalysis) {
+        logTableHost.removeAllViews()
+        tvLogEmpty.visibility = if (rides.isEmpty()) View.VISIBLE else View.GONE
+        logTableFrame.visibility = if (rides.isEmpty()) View.GONE else View.VISIBLE
+        if (rides.isEmpty()) {
+            tvLogTableHint.text = "대기 = 앞 콜 완료 → 이 콜 배정"
+            return
+        }
+
+        logTableHost.addView(headerRow())
+        val waits = LogbookAnalysis.waitsOf(rides)
+
+        rides.forEachIndexed { i, e ->
+            val wait = waits[i]
+            val alt = if (i % 2 == 1) color(R.color.surface2) else null
+            logTableHost.addView(callRow(i + 1, e, wait, an, alt))
+            logTableHost.addView(aiRow(e, an, i))
+        }
+
+        val totals = RideTotals.of(rides)
+        val s = ShiftStats.of(rides)
+        logTableHost.addView(
+            totalsRow(
+                text = "합계 " + totals.count + "건\n대기 합계",
+                move = s.moveMin.toString() + "분",
+                moveSub = km(s.pickupKm),
+                run = s.rideMin.toString() + "분",
+                runSub = "",
+                wait = s.waitMin.toString() + "분",
+                amount = won(totals.fare)
+            )
+        )
+        tvLogTableHint.text = "합계 " + totals.count + "건 · 대기 " + s.waitMin + "분 · 순수익 " + won(totals.net)
+    }
+
+    private fun headerRow(): LinearLayout {
+        val fill = color(R.color.surface2)
+        val no = headCell("#", colNo, Gravity.CENTER)
+        val route = headCell("출발 → 도착", 0, Gravity.START)
+        val move = headCell("이동", colMove, Gravity.CENTER)
+        val run = headCell("운행", colRun, Gravity.CENTER)
+        val wait = headCell("대기", colWait, Gravity.CENTER)
+        val amount = headCell("금액", colAmt, Gravity.CENTER)
+        return gridRow(listOf(no to colNo, route to 0, move to colMove, run to colRun, wait to colWait, amount to colAmt), fill)
+    }
+
+    private fun headCell(text: String, width: Int, gravity: Int): TextView = TextView(ctx).apply {
+        this.text = text
+        textSize = 8.5f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(color(R.color.muted))
+        this.gravity = gravity or Gravity.CENTER_VERTICAL
+        setPadding(dp(3), dp(5), dp(3), dp(5))
+        maxLines = 2
+    }
+
+    private fun callRow(index: Int, e: RideEntry, wait: Int?, an: DayAnalysis, fill: Int?): LinearLayout {
+        val noCell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(1), dp(6), dp(1), dp(6))
+            addView(TextView(ctx).apply {
+                text = index.toString()
+                textSize = 9.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(color(R.color.accent))
+                background = activity.getDrawable(R.drawable.bg_chip_on)
+                minWidth = dp(20)
+                setPadding(dp(4), dp(1), dp(4), dp(1))
+            })
+        }
+
+        val route = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(3), dp(5))
+            addView(TextView(ctx).apply {
+                text = e.origin.ifBlank { "출발지 ?" } + " → " + e.destination.ifBlank { "도착지 ?" }
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(if (e.excluded) R.color.muted else R.color.text))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            val meta = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(2), 0, 0)
+            }
+            meta.addView(TextView(ctx).apply {
+                text = e.appLabel()
+                textSize = 8.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(R.color.accent))
+                setPadding(0, 0, dp(4), 0)
+            })
+            if (e.grade.isNotBlank()) {
+                meta.addView(TextView(ctx).apply {
+                    text = e.gradeLabel()
+                    textSize = 8.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(color(gradeColor(e.grade)))
+                    setPadding(0, 0, dp(4), 0)
+                })
+            }
+            meta.addView(TextView(ctx).apply {
+                text = timeFmt.format(Date(e.acceptedAt))
+                textSize = 8.5f
+                setTextColor(color(R.color.muted))
+            })
+            addView(meta)
+        }
+
+        val move = numberCell(e.moveMin, e.pickupDistM?.takeIf { it > 0 }?.let { LogbookAnalysis.fmtM(it) })
+        val run = numberCell(e.rideMin, e.rideDistKm?.takeIf { it > 0 }?.let { String.format(Locale.KOREA, "%.1f", it) + "km" })
+        val waitCell = numberCell(wait, null)
+
+        val amount = TextView(ctx).apply {
+            text = if (e.excluded) "제외" else Money.text(e.app, e.net, e.payment == RidePayment.CASH)
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color(if (e.excluded) R.color.muted else R.color.good))
+            setPadding(dp(2), dp(6), dp(2), dp(6))
+        }
+
+        val row = gridRow(
+            listOf(noCell to colNo, route to 0, move to colMove, run to colRun, waitCell to colWait, amount to colAmt),
+            fill
+        )
+        row.isClickable = true
+        row.setOnClickListener { openEditDialog(e) }
+        return row
+    }
+
+    /** 숫자 칸 — 큰 숫자(분) 아래에 작은 단위 값(km·m). 없으면 `—`. */
+    private fun numberCell(min: Int?, sub: String?): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(2), dp(6), dp(2), dp(6))
+        if (min != null) {
+            addView(TextView(ctx).apply {
+                text = min.toString() + "분"
+                textSize = 10.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(color(R.color.text))
+                maxLines = 1
+            })
+            if (sub != null) {
+                addView(TextView(ctx).apply {
+                    text = sub
+                    textSize = 7.5f
+                    gravity = Gravity.CENTER
+                    setTextColor(color(R.color.muted))
+                    maxLines = 1
+                })
+            }
+        } else {
+            addView(TextView(ctx).apply {
+                text = "—"
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(color(R.color.muted))
+            })
+        }
+    }
+
+    /** 콜 바로 아래 2칸 — 왼쪽 `🤖 AI 분석` + 상태 배지, 오른쪽 조언 한 문장. */
+    private fun aiRow(e: RideEntry, an: DayAnalysis, index: Int): LinearLayout {
+        val advice = an.rows.getOrNull(index)
+        val left = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            addView(TextView(ctx).apply {
+                text = "🤖 AI 분석"
+                textSize = 8.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(R.color.accent))
+            })
+            addView(TextView(ctx).apply {
+                val badge = advice?.badge
+                text = badge?.label ?: (if (e.excluded) "집계 제외" else "집계 전")
+                textSize = 8f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(badgeColor(badge)))
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+        val right = TextView(ctx).apply {
+            text = emphasize(advice?.advice ?: "시간·거리를 넣으면 이 콜의 회전·분당 분석이 채워집니다.")
+            textSize = 10f
+            setTextColor(color(R.color.text))
+            setPadding(dp(7), dp(5), dp(6), dp(5))
+            setLineSpacing(dp(1).toFloat(), 1f)
+        }
+        val row = gridRow(listOf(left to 84, right to 0), color(R.color.ai_cell))
+        row.isClickable = true
+        row.setOnClickListener { openEditDialog(e) }
+        return row
+    }
+
+    private fun badgeColor(badge: AiBadge?): Int = when (badge?.kind) {
+        AiBadge.QUICK -> R.color.warn
+        AiBadge.WAIT -> R.color.warn
+        AiBadge.MOVE -> R.color.hot
+        AiBadge.GOOD -> R.color.good
+        else -> R.color.muted
+    }
+
+    private fun totalsRow(
+        text: String,
+        move: String,
+        moveSub: String,
+        run: String,
+        runSub: String,
+        wait: String,
+        amount: String
+    ): LinearLayout {
+        val fill = 0xFF12303F.toInt()
+        val first = TextView(ctx).apply {
+            this.text = text
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(color(R.color.accent))
+            setPadding(dp(6), dp(7), dp(4), dp(7))
+            setLineSpacing(dp(1).toFloat(), 1f)
+        }
+        val moveCell = TextView(ctx).apply {
+            this.text = move + if (moveSub.isNotBlank()) "\n" + moveSub else ""
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text))
+            setPadding(dp(2), dp(7), dp(2), dp(7))
+        }
+        val runCell = TextView(ctx).apply {
+            this.text = run + if (runSub.isNotBlank()) "\n" + runSub else ""
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text))
+            setPadding(dp(2), dp(7), dp(2), dp(7))
+        }
+        val waitCell = TextView(ctx).apply {
+            this.text = wait
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.text))
+            setPadding(dp(2), dp(7), dp(2), dp(7))
+        }
+        val amountCell = TextView(ctx).apply {
+            this.text = amount
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.good))
+            setPadding(dp(2), dp(7), dp(2), dp(7))
+        }
+        return gridRow(
+            listOf(first to 0, moveCell to colMove, runCell to colRun, waitCell to colWait, amountCell to colAmt),
+            fill,
+            bottom = false
+        )
+    }
+
+    // ------------------------------------------------------- AI 종합 분석표
+
+    /** 표 맨 아래 `📊 종합 분석표` — 칸선으로 나눈 이름표/설명 5줄. */
+    private fun renderSummaryTable(view: String, an: DayAnalysis) {
+        logSummaryHost.removeAllViews()
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = activity.getDrawable(R.drawable.bg_table)
+        }
+        box.addView(TextView(ctx).apply {
+            text = emphasize("📊 종합 분석표  " + an.style.full + " 기준 · " + dayLabel(view), R.color.accent)
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(color(R.color.accent))
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            setBackgroundColor(0xFF12303F.toInt())
+        })
+
+        val rows = LogbookAnalysis.summaryRows(an, dayLabel(view))
+        rows.forEachIndexed { i, r ->
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(TextView(ctx).apply {
+                text = r.key
+                textSize = 9f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(R.color.accent))
+                setPadding(dp(7), dp(6), dp(5), dp(6))
+                background = activity.getDrawable(R.drawable.bg_sum_key)
+            }, LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(TextView(ctx).apply {
+                text = emphasize(r.body)
+                textSize = 9.5f
+                setTextColor(color(R.color.text))
+                setPadding(dp(7), dp(6), dp(7), dp(6))
+                setLineSpacing(dp(1).toFloat(), 1f)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val last = i == rows.size - 1
+            row.background = cellBg(null, right = false, bottom = !last)
+            box.addView(row)
+        }
+        logSummaryHost.addView(box)
+    }
+
+    private fun renderFilterLine(view: String, rides: List<RideEntry>) {
+        val today = ShiftClock.shiftDate(System.currentTimeMillis())
+        val totals = RideTotals.of(rides)
+        tvLogFilter.text = (if (view == today) "오늘" else "근무일") + " · " + dayLabel(view) +
+            " · " + totals.count + "건 · 순수익 " + won(totals.net)
+        btnClearFilter.visibility = if (viewDate != null) View.VISIBLE else View.GONE
+    }
+
+    /** `12/10 (목)` — 근무일 머리표. */
+    private fun dayLabel(dateKey: String): String {
+        val f = SimpleDateFormat("yyyy-MM-dd", Locale.KOREA)
+        val d = try {
+            f.parse(dateKey)
+        } catch (e: Exception) {
+            null
+        } ?: return dateKey
+        val md = SimpleDateFormat("MM/dd", Locale.KOREA).format(d)
+        val dow = arrayOf("일", "월", "화", "수", "목", "금", "토")[
+            Calendar.getInstance().apply { time = d }.get(Calendar.DAY_OF_WEEK) - 1
+        ]
+        return "$md ($dow)"
+    }
+
+    // ------------------------------------------------------------- 격자 그리기
+
+    /**
+     * 한 행을 만든다. [cells] 는 (뷰, 폭dp) — 폭 0 은 남는 폭을 weight 로 나눠 갖는다.
+     * 칸마다 오른쪽 1dp 세로선, 행마다 아래 1dp 가로선을 그려 표가 격자로 보이게 한다.
+     */
+    private fun gridRow(
+        cells: List<Pair<View, Int>>,
+        fill: Int?,
+        bottom: Boolean = true
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        cells.forEachIndexed { i, (v, w) ->
+            v.background = cellBg(fill, right = i < cells.size - 1, bottom = bottom)
+            val lp = if (w <= 0) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            else LinearLayout.LayoutParams(dp(w), ViewGroup.LayoutParams.WRAP_CONTENT)
+            row.addView(v, lp)
+        }
+        return row
+    }
+
+    /** 칸 바탕 + 오른쪽/아래 1dp 선. */
+    private fun cellBg(fill: Int?, right: Boolean, bottom: Boolean): Drawable {
+        val layers = ArrayList<Drawable>(2)
+        if (fill != null) layers.add(ColorDrawable(fill))
+        layers.add(
+            EdgeBorder(
+                rightPx = if (right) dp(1).toFloat() else 0f,
+                bottomPx = if (bottom) dp(1).toFloat() else 0f,
+                colorInt = color(R.color.grid)
+            )
+        )
+        return LayerDrawable(layers.toTypedArray())
+    }
+
+    /** 칸의 오른쪽·아래에만 1dp 선을 긋는 바탕 — 표의 격자선. */
+    private class EdgeBorder(
+        private val rightPx: Float,
+        private val bottomPx: Float,
+        private val colorInt: Int
+    ) : Drawable() {
+        private val paint = Paint().apply {
+            isAntiAlias = false
+            color = colorInt
+            style = Paint.Style.FILL
+        }
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            if (rightPx > 0f) {
+                canvas.drawRect(b.right - rightPx, b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+            }
+            if (bottomPx > 0f) {
+                canvas.drawRect(b.left.toFloat(), b.bottom - bottomPx, b.right.toFloat(), b.bottom.toFloat(), paint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(cf: ColorFilter?) {
+            paint.colorFilter = cf
+        }
+
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /** `**…**` 강조를 굵게 + 경고색으로 바꾼 문장. */
+    private fun emphasize(text: String, boldColor: Int = R.color.warn): CharSequence {
+        if (!text.contains("**")) return text
+        val out = StringBuilder()
+        val spans = ArrayList<IntArray>()
+        var bold = false
+        var open = 0
+        var i = 0
+        while (i < text.length) {
+            if (i + 1 < text.length && text[i] == '*' && text[i + 1] == '*') {
+                if (!bold) {
+                    open = out.length
+                    bold = true
+                } else {
+                    spans.add(intArrayOf(open, out.length))
+                    bold = false
+                }
+                i += 2
+            } else {
+                out.append(text[i])
+                i++
+            }
+        }
+        if (bold) spans.add(intArrayOf(open, out.length))
+        val sp = SpannableString(out)
+        for (r in spans) {
+            if (r[0] >= r[1]) continue
+            sp.setSpan(StyleSpan(Typeface.BOLD), r[0], r[1], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(ForegroundColorSpan(color(boldColor)), r[0], r[1], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sp
+    }
+
+    private fun density(): Float = activity.resources.displayMetrics.density
+
+    // --------------------------------------------------------------- app compare
 
     private fun renderApps(todays: List<RideEntry>) {
         appCompare.removeAllViews()
@@ -283,6 +830,9 @@ class LogbookPanel(private val activity: Activity) {
         val days = ShiftClock.daysInMonth(monthKey)
         val todayKey = ShiftClock.shiftDate(System.currentTimeMillis())
 
+        val currentView = viewDate ?: if (all.any { it.shiftDate == todayKey }) todayKey
+        else all.maxOfOrNull { it.shiftDate } ?: todayKey
+
         var day = 1
         var row = newCalendarRow()
         for (i in 0 until firstWeekday) {
@@ -296,7 +846,10 @@ class LogbookPanel(private val activity: Activity) {
                 column = 0
             }
             val dateKey = monthKey + "-" + String.format(Locale.KOREA, "%02d", day)
-            row.addView(dayCell(dateKey, day, byDay[dateKey] ?: emptyList(), dateKey == todayKey), cellParams())
+            row.addView(
+                dayCell(dateKey, day, byDay[dateKey] ?: emptyList(), dateKey == todayKey, dateKey == currentView),
+                cellParams()
+            )
             day++
             column++
         }
@@ -306,7 +859,7 @@ class LogbookPanel(private val activity: Activity) {
         }
         if (row.childCount > 0) calendar.addView(row)
 
-        tvCalLegend.text = "칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그날 운행만 아래에 보입니다."
+        tvCalLegend.text = "칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그 근무일 표로 바뀝니다."
     }
 
     private fun newCalendarRow(): LinearLayout =
@@ -326,9 +879,14 @@ class LogbookPanel(private val activity: Activity) {
         minimumHeight = dp(38)
     }
 
-    private fun dayCell(dateKey: String, day: Int, entries: List<RideEntry>, isToday: Boolean): LinearLayout {
+    private fun dayCell(
+        dateKey: String,
+        day: Int,
+        entries: List<RideEntry>,
+        isToday: Boolean,
+        selected: Boolean
+    ): LinearLayout {
         val totals = RideTotals.of(entries)
-        val selected = filterDate == dateKey
         val cell = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -337,7 +895,8 @@ class LogbookPanel(private val activity: Activity) {
             background = activity.getDrawable(if (selected) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
             isClickable = true
             setOnClickListener {
-                filterDate = if (filterDate == dateKey) null else dateKey
+                viewDate = if (viewDate == dateKey) null else dateKey
+                monthKey = ShiftClock.monthKey(dateKey)
                 refreshAll(force = true)
             }
         }
@@ -367,196 +926,6 @@ class LogbookPanel(private val activity: Activity) {
             cell.addView(sub)
         }
         return cell
-    }
-
-    // ------------------------------------------------------------------ list
-
-    private fun renderList(all: List<RideEntry>) {
-        logList.removeAllViews()
-        val filtered = if (filterDate != null) all.filter { it.shiftDate == filterDate } else all.take(60)
-
-        tvLogFilter.text = if (filterDate == null) {
-            "전체 기간 · 최근 " + filtered.size + "건"
-        } else {
-            val t = RideTotals.of(all.filter { it.shiftDate == filterDate })
-            filterDate + " · " + t.count + "건 · 순수익 " + won(t.net)
-        }
-
-        tvLogEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
-
-        var lastShift = ""
-        for (entry in filtered) {
-            if (filterDate == null && entry.shiftDate != lastShift) {
-                lastShift = entry.shiftDate
-                val t = RideTotals.of(all.filter { it.shiftDate == entry.shiftDate })
-                logList.addView(shiftHeader(entry.shiftDate, t))
-            }
-            logList.addView(rideRow(entry))
-        }
-    }
-
-    private fun shiftHeader(shiftDate: String, totals: RideTotals): TextView =
-        TextView(ctx).apply {
-            text = ShiftClock.label(shiftDate) + " · " + totals.count + "건 · " + won(totals.net)
-            textSize = 11f
-            setTextColor(color(R.color.accent))
-            setPadding(0, dp(10), 0, dp(4))
-            typeface = Typeface.DEFAULT_BOLD
-        }
-
-    private fun rideRow(entry: RideEntry): LinearLayout {
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = activity.getDrawable(R.drawable.bg_chip_off)
-            setPadding(dp(10), dp(8), dp(10), dp(6))
-            val p = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            p.topMargin = dp(6)
-            layoutParams = p
-            isClickable = true
-            setOnClickListener { openEditDialog(entry) }
-        }
-
-        val top = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val app = TextView(ctx).apply {
-            text = entry.appLabel()
-            textSize = 10f
-            setTextColor(color(R.color.accent))
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, dp(5), 0)
-        }
-        top.addView(app)
-        if (entry.grade.isNotBlank()) {
-            val chip = TextView(ctx).apply {
-                text = entry.gradeLabel()
-                textSize = 9.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(color(gradeColor(entry.grade)))
-                setPadding(dp(5), dp(1), dp(5), dp(1))
-                background = activity.getDrawable(R.drawable.bg_card)
-            }
-            val p = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            p.marginEnd = dp(5)
-            top.addView(chip, p)
-        }
-        val time = TextView(ctx).apply {
-            text = timeFmt.format(Date(entry.acceptedAt)) + " · " + entry.paymentLabel() +
-                " · " + entry.commissionPct + "%"
-            textSize = 10f
-            setTextColor(color(R.color.muted))
-        }
-        top.addView(time, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val net = TextView(ctx).apply {
-            text = if (entry.excluded) "제외" else rideMoney(entry, entry.net)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(color(if (entry.excluded) R.color.muted else R.color.good))
-        }
-        top.addView(net)
-        row.addView(top)
-
-        val route = TextView(ctx).apply {
-            text = entry.routeLabel()
-            textSize = 12f
-            setTextColor(color(if (entry.excluded) R.color.muted else R.color.text))
-            maxLines = 2
-            setPadding(0, dp(2), 0, 0)
-        }
-        row.addView(route)
-
-        // 배정 시각 · 배정후이동 · 운행 · 총소요 · 거리 — 앱이 자동으로 잡아 둔 시간/거리.
-        val timing = ArrayList<String>()
-        timing.add(timeFmt.format(Date(entry.acceptedAt)) + " 배정")
-        entry.waitMin?.let { if (it > 0) timing.add("⏱ " + it + "분 대기") }
-        entry.moveMin?.let { timing.add("이동 " + it + "분") }
-        entry.rideMin?.let { timing.add("운행 " + it + "분") }
-        entry.totalMin?.let { timing.add("총 " + it + "분") }
-        val kmText = ArrayList<String>()
-        entry.pickupDistM?.let { kmText.add(it.toString() + "m") }
-        entry.rideDistKm?.let { kmText.add(String.format(Locale.KOREA, "%.1f", it) + "km") }
-        val timingView = TextView(ctx).apply {
-            text = timing.joinToString(" · ") + (if (kmText.isEmpty()) "" else " · " + kmText.joinToString(" / "))
-            textSize = 10f
-            setTextColor(color(R.color.muted))
-            setPadding(0, dp(3), 0, 0)
-        }
-        row.addView(timingView)
-
-        val metaText = StringBuilder("요금 " + rideMoney(entry, entry.fare))
-        if (entry.tip > 0) metaText.append(" · 팁 +" + rideMoney(entry, entry.tip))
-        if (entry.stopover > 0) metaText.append(" · 경유 +" + rideMoney(entry, entry.stopover))
-        if (entry.transit > 0) {
-            metaText.append(" · " + (entry.transitKind.ifBlank { "교통" }) + " -" + won(entry.transit))
-        }
-        if (entry.memo.isNotBlank()) metaText.append(" · " + entry.memo)
-        val meta = TextView(ctx).apply {
-            text = metaText.toString()
-            textSize = 10f
-            setTextColor(color(R.color.muted))
-        }
-        row.addView(meta)
-
-        if (!entry.excluded) {
-            val quick = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(5), 0, 0)
-            }
-            quick.addView(quickChip("팁 +") { askAmount("팁", entry.tip) { v -> save(entry.copy(tip = v)) } })
-            quick.addView(quickChip("경유 +") { askAmount("경유비", entry.stopover) { v -> save(entry.copy(stopover = v)) } })
-            quick.addView(quickChip("교통 +") { askAmount("교통비(" + entry.transitKind.ifBlank { "셔틀/택시/버스" } + ")", entry.transit) { v -> save(entry.copy(transit = v)) } })
-            quick.addView(quickChip("수정") { openEditDialog(entry) })
-            row.addView(quick)
-        } else {
-            val quick = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            quick.addView(quickChip("되살리기") { save(entry.copy(excluded = false)) })
-            quick.addView(quickChip("삭제") { confirmDelete(entry) })
-            row.addView(quick)
-        }
-        return row
-    }
-
-    private fun quickChip(label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label
-            textSize = 10f
-            setTextColor(color(R.color.text))
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            background = activity.getDrawable(R.drawable.bg_card)
-            isClickable = true
-            setOnClickListener { onClick() }
-            val p = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            p.marginEnd = dp(5)
-            layoutParams = p
-        }
-
-    private fun save(entry: RideEntry) {
-        DrivingLogRepository.update(ctx, entry)
-        refreshAll(force = true)
-        toast("저장했습니다 · 순수익 " + rideMoney(entry, entry.net))
-    }
-
-    private fun confirmDelete(entry: RideEntry) {
-        AlertDialog.Builder(ctx)
-            .setTitle("운행 삭제")
-            .setMessage(entry.routeLabel() + " · " + rideMoney(entry, entry.fare) + "\n이 기록을 지울까요?")
-            .setPositiveButton("삭제") { _, _ ->
-                DrivingLogRepository.delete(ctx, entry.id)
-                refreshAll(force = true)
-                toast("삭제했습니다")
-            }
-            .setNegativeButton("취소", null)
-            .show()
     }
 
     // --------------------------------------------------------------- dialogs
@@ -593,6 +962,17 @@ class LogbookPanel(private val activity: Activity) {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(6), dp(18), 0)
+        }
+        // 이 콜의 AI 코칭 한 줄 — 왜 배지가 붙었는지 여기서 바로 읽는다.
+        val idx = lastRides.indexOfFirst { it.id == entry.id }
+        lastAnalysis?.rows?.getOrNull(idx)?.let { row ->
+            box.addView(TextView(ctx).apply {
+                text = emphasize(row.coach)
+                textSize = 11f
+                setTextColor(color(R.color.text))
+                setLineSpacing(dp(1).toFloat(), 1f)
+                setPadding(0, 0, 0, dp(4))
+            })
         }
         var grade = entry.grade
         gradePicker(box, entry.grade) { grade = it }
@@ -700,6 +1080,7 @@ class LogbookPanel(private val activity: Activity) {
                     grade = grade
                 )
                 DrivingLogRepository.appendIfNew(ctx, entry)
+                viewDate = ShiftClock.shiftDate(now)
                 refreshAll(force = true)
                 toast("운행 1건을 넣었습니다 · 순수익 " + won(entry.net))
                 dialog.dismiss()
@@ -798,7 +1179,43 @@ class LogbookPanel(private val activity: Activity) {
             setOnClickListener { onPick() }
         }
 
+    private fun save(entry: RideEntry) {
+        DrivingLogRepository.update(ctx, entry)
+        refreshAll(force = true)
+        toast("저장했습니다 · 순수익 " + rideMoney(entry, entry.net))
+    }
+
+    private fun confirmDelete(entry: RideEntry) {
+        AlertDialog.Builder(ctx)
+            .setTitle("운행 삭제")
+            .setMessage(entry.routeLabel() + " · " + rideMoney(entry, entry.fare) + "\n이 기록을 지울까요?")
+            .setPositiveButton("삭제") { _, _ ->
+                DrivingLogRepository.delete(ctx, entry.id)
+                refreshAll(force = true)
+                toast("삭제했습니다")
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
     // --------------------------------------------------------------- helpers
+
+    private fun quickChip(label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label
+            textSize = 10f
+            setTextColor(color(R.color.text))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = activity.getDrawable(R.drawable.bg_card)
+            isClickable = true
+            setOnClickListener { onClick() }
+            val p = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            p.marginEnd = dp(5)
+            layoutParams = p
+        }
 
     private fun won(value: Int): String = wonFmt.format(value) + "원"
 
@@ -807,19 +1224,14 @@ class LogbookPanel(private val activity: Activity) {
         Money.text(entry.app, value, entry.payment == RidePayment.CASH)
 
     /** 분 → `11시간 42분` */
-    private fun hm(minutes: Int): String {
-        if (minutes <= 0) return "0분"
-        val h = minutes / 60
-        val m = minutes % 60
-        return if (h > 0) h.toString() + "시간 " + m + "분" else m.toString() + "분"
-    }
+    private fun hm(minutes: Int): String = LogbookAnalysis.hm(minutes)
 
     /** km → `168.1km` */
     private fun km(value: Double): String = String.format(Locale.KOREA, "%.1f", value) + "km"
 
     private fun shortWon(value: Int): String = when {
         value == 0 -> "0"
-        value >= 10000 -> (value / 10000) .toString() + "만"
+        value >= 10000 -> (value / 10000).toString() + "만"
         value <= -10000 -> (value / 10000).toString() + "만"
         else -> (value / 1000).toString() + "천"
     }
@@ -842,6 +1254,10 @@ class LogbookPanel(private val activity: Activity) {
     private fun toast(message: String) {
         Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
     }
+
+    /** 플로팅 바 등에서 다시 그릴 때 쓰는 마지막 분석 결과(테스트·다른 화면 공유용). */
+    fun lastAnalysisOrNull(): DayAnalysis? = lastAnalysis
+
     // ==================================================== 복귀 교통편 (v1.0.15)
 
     private var returnHost: LinearLayout? = null

@@ -175,6 +175,13 @@ object Prefs {
         sp(c).edit().putInt("log_insurance", value.coerceIn(0, 100000)).apply()
     }
 
+    /** 운행일지 AI 분석의 운행 스타일(⚡삥 · 🚗중거리 · 🛣장거리 · 🔀믹스). 기본 믹스. */
+    fun runStyle(c: Context): RunStyle = RunStyle.fromId(sp(c).getString("log_run_style", null))
+
+    fun setRunStyle(c: Context, style: RunStyle) {
+        sp(c).edit().putString("log_run_style", style.id).apply()
+    }
+
     /** 배정 완료 화면을 운행일지에 자동 기록할지. */
     fun logbookEnabled(c: Context): Boolean = sp(c).getBoolean("logbook_enabled", true)
 

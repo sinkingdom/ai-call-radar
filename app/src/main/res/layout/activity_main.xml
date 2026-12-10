@@ -264,17 +264,240 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
-                <!-- Today's shift -->
+                <!-- 운행 요약 — 테두리 박스 안에 순수익·콜·근무·대기·이동 + 전일 대비 -->
                 <LinearLayout style="@style/Card">
 
                     <TextView
                         style="@style/CardTitle"
-                        android:text="오늘 운행 (오전 08:00 ~ 다음날 07:59)" />
+                        android:text="운행 요약" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_log_hero"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvLogShift"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="근무일 계산 중"
+                                android:textColor="@color/good"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvLogFare"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="총 요금 0원"
+                                android:textColor="@color/muted"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_log_net"
+                                android:orientation="vertical"
+                                android:paddingLeft="10dp"
+                                android:paddingTop="7dp"
+                                android:paddingRight="10dp"
+                                android:paddingBottom="7dp">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="진짜 순수익 (수수료·보험·교통비 빼고)"
+                                    android:textColor="@color/muted"
+                                    android:textSize="9.5sp" />
+
+                                <TextView
+                                    android:id="@+id/tvLogNet"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="0원"
+                                    android:textColor="@color/good"
+                                    android:textSize="27sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="86dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginLeft="6dp"
+                                android:background="@drawable/bg_log_net"
+                                android:gravity="center"
+                                android:orientation="vertical"
+                                android:paddingTop="7dp"
+                                android:paddingBottom="7dp">
+
+                                <TextView
+                                    android:id="@+id/tvLogCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="0건"
+                                    android:textColor="@color/good"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="총 콜"
+                                    android:textColor="@color/muted"
+                                    android:textSize="9sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvLogTime"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="콜 0건 · 근무 0분 · 시간당 0원"
+                            android:textColor="@color/text"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvLogWait"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="총 대기 0분 · 운행 0분"
+                            android:textColor="@color/muted"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/tvLogDist"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="운행 0km · 배정후이동 0km · 자리이동 0km"
+                            android:textColor="@color/muted"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/tvLogVs"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_log_net"
+                            android:paddingLeft="8dp"
+                            android:paddingTop="5dp"
+                            android:paddingRight="8dp"
+                            android:paddingBottom="5dp"
+                            android:text=""
+                            android:textColor="@color/muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvLogFees"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="수수료 0원 · 보험료 0원"
+                            android:textColor="@color/muted"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvLogTransit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="교통비 0원 · 팁·경유 0원"
+                            android:textColor="@color/muted"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvLogHint"
+                            style="@style/RowDesc"
+                            android:layout_marginTop="6dp"
+                            android:text="기사 앱에서 콜을 수락하면 배정 완료 화면을 읽어 자동으로 쏙니다. 콜을 잡은 시각 · 운행 시작 · 운행 완료까지 저절로 기록됩니다." />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 운행 표 — 6칸 격자(# · 출발→도착 · 이동 · 운행 · 대기 · 금액) + 콜마다 AI 분석 칸 -->
+                <LinearLayout style="@style/Card">
 
                     <TextView
-                        android:id="@+id/tvLogShift"
-                        style="@style/RowDesc"
-                        android:text="근무일 계산 중" />
+                        style="@style/CardTitle"
+                        android:text="운행 표 · AI 분석" />
+
+                    <LinearLayout
+                        android:id="@+id/logStyleHost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+
+                    <TextView
+                        android:id="@+id/logStyleCut"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="믹스 기준 — 거리 구분 없이 전체 콜로 시간당 순수익을 봅니다."
+                        android:textColor="@color/muted"
+                        android:textSize="9.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvLogTableHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="대기 = 앞 콜 완료 → 이 콜 배정"
+                        android:textColor="@color/muted"
+                        android:textSize="9.5sp" />
+
+                    <LinearLayout
+                        android:id="@+id/logTableFrame"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:background="@drawable/bg_table"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/logTableHost"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvLogEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp"
+                        android:text="아직 기록이 없습니다. 배정 완료 화면이 뜨면 자동으로 쌓이고, 안 잡힌 콜은 '+ 직접 입력'으로 넣을 수 있습니다."
+                        android:textColor="@color/muted"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:id="@+id/logSummaryHost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -283,124 +506,35 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tvLogFilter"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical">
+                            android:text="오늘"
+                            android:textColor="@color/accent"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                style="@style/RowDesc"
-                                android:text="진짜 순수익 (수수료·보험·교통비 빼고)" />
+                        <TextView
+                            android:id="@+id/btnClearFilter"
+                            style="@style/Chip"
+                            android:background="@drawable/bg_chip_off"
+                            android:paddingTop="5dp"
+                            android:paddingBottom="5dp"
+                            android:text="오늘로"
+                            android:textSize="11sp" />
 
-                            <TextView
-                                android:id="@+id/tvLogNet"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="0원"
-                                android:textColor="@color/good"
-                                android:textSize="26sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_pill_good"
-                            android:gravity="center"
-                            android:orientation="vertical"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="9dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="9dp">
-
-                            <TextView
-                                android:id="@+id/tvLogCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="0건"
-                                android:textColor="@color/good"
-                                android:textSize="19sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="총 콜수"
-                                android:textColor="@color/muted"
-                                android:textSize="10sp" />
-                        </LinearLayout>
+                        <TextView
+                            android:id="@+id/btnAddRide"
+                            style="@style/Chip"
+                            android:layout_marginLeft="5dp"
+                            android:background="@drawable/bg_chip_on"
+                            android:paddingTop="5dp"
+                            android:paddingBottom="5dp"
+                            android:text="+ 직접 입력"
+                            android:textSize="11sp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvLogTime"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="콜 0건 · 근무 0시간 · 시간당 0원"
-                        android:textColor="@color/text"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvLogWait"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="총 대기 0분 · 운행 0분"
-                        android:textColor="@color/muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogDist"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="운행 0km · 배정후이동 0km · 자리이동 0km"
-                        android:textColor="@color/muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogVs"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text=""
-                        android:textColor="@color/muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogFare"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="총 요금 0원"
-                        android:textColor="@color/text"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogFees"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="수수료 0원 · 보험 0원"
-                        android:textColor="@color/muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogTransit"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="교통비 0원 · 팁·경유 0원"
-                        android:textColor="@color/muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvLogHint"
-                        style="@style/RowDesc"
-                        android:layout_marginTop="8dp"
-                        android:text="기사 앱에서 콜을 수락하면 배정 완료 화면을 읽어 자동으로 한 줄 남깁니다." />
                 </LinearLayout>
 
                 <!-- Kakao T earnings -->
@@ -467,71 +601,7 @@
                         android:id="@+id/tvCalLegend"
                         style="@style/RowDesc"
                         android:layout_marginTop="6dp"
-                        android:text="날짜를 누르면 그날 운행만 아래에 보입니다. 칸의 숫자는 순수익입니다." />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/tvLogFilter"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="전체 기간"
-                            android:textColor="@color/accent"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/btnClearFilter"
-                            style="@style/Chip"
-                            android:background="@drawable/bg_chip_off"
-                            android:paddingTop="5dp"
-                            android:paddingBottom="5dp"
-                            android:text="전체 보기"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Ride list -->
-                <LinearLayout style="@style/Card">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            style="@style/CardTitle"
-                            android:layout_width="0dp"
-                            android:layout_weight="1"
-                            android:text="운행 목록" />
-
-                        <TextView
-                            android:id="@+id/btnAddRide"
-                            style="@style/Chip"
-                            android:background="@drawable/bg_chip_on"
-                            android:paddingTop="6dp"
-                            android:paddingBottom="6dp"
-                            android:text="+ 직접 입력"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvLogEmpty"
-                        style="@style/RowDesc"
-                        android:text="아직 기록이 없습니다. 배정 완료 화면이 뜨면 자동으로 쌓이고, 안 잡힌 콜은 '+ 직접 입력'으로 넣을 수 있습니다." />
-
-                    <LinearLayout
-                        android:id="@+id/logList"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
+                        android:text="칸의 작은 글씨는 '콜수·순수익'입니다. 날짜를 누르면 그 근무일 표로 바뀝니다." />
                 </LinearLayout>
 
                 <!-- Logbook settings -->
