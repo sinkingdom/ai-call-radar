@@ -490,18 +490,14 @@
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .lg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
-  /* ===== 콜 지도: 5/10/30분 · 큰 콜 · 오늘의 콜 ===== */
+  /* ===== 콜 지도: 5/10/30분 · 오늘의 콜 ===== */
   .call-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .call-bar .seg { flex: 0 0 auto; }
   .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
   .seg-btn { border: 0; background: transparent; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
   .seg-btn.on { background: rgba(56, 189, 248, 0.16); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45); }
   .seg-btn:disabled { opacity: 0.4; cursor: default; }
-  .big-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer; }
-  .big-toggle em { font-style: normal; font-size: 10px; opacity: 0.8; }
-  .big-toggle.on { color: var(--warn); border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.10); }
-  .big-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
-  .call-bar-count { font-size: 11px; color: var(--muted); margin-left: 2px; white-space: nowrap; }
+  .call-bar-count { font-size: 11px; color: var(--muted); margin-left: auto; white-space: nowrap; }
   .call-legend { display: flex; font-size: 10.5px; color: var(--muted); margin-top: 7px; }
   .call-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .call-legend b { font-weight: 700; color: rgba(148, 163, 184, 0.55); margin: 0 1px; }
@@ -550,7 +546,6 @@
   .rc3 { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .rc-empty { padding: 16px 10px; text-align: center; color: var(--muted); font-size: 11.5px; border: 1px dashed var(--border); border-radius: 10px; }
   @media (max-width: 480px) {
-    .big-toggle em { display: none; }
     .call-log-head { flex-wrap: wrap; row-gap: 6px; }
     .rc-fare { font-size: 11.5px; }
   }
@@ -1274,9 +1269,6 @@
           <button class="seg-btn on" data-w="10" onclick="setCallWindow(10)">10분</button>
           <button class="seg-btn" data-w="30" onclick="setCallWindow(30)">30분</button>
         </div>
-        <button class="big-toggle" id="bigOnlyBtn" onclick="toggleBigOnly()" aria-pressed="false">
-          <span class="big-dot"></span>큰 콜만 <em>2만+ · 프리미엄·추천가</em>
-        </button>
         <span class="call-bar-count mono" id="callBarCount">0건</span>
       </div>
       <div class="call-legend"><span><i class="cl-ring"></i>5분 이내<b>·</b><i class="cl-dot" style="background:#10b981"></i>민트 2만 이하<b>·</b><i class="cl-dot" style="background:#f59e0b"></i>오렌지 2~4만<b>·</b><i class="cl-dot" style="background:#f43f5e"></i>레드 4만 이상</span></div>
@@ -2875,7 +2867,6 @@ const CALL_APPS = { kakao: '카카오T', tmap: '티맵', colma: '콜마너', log
 const CALL_FRESH_MS = 5 * 60 * 1000;
 
 let callWin = 10;        // 실시간 콜 기본 시간 창 — 요약 카드와 같은 최근 10분(2026-12-10 5분 → 10분)
-let callBig = false;
 let callTab = 'live';
 let callRows = [];
 let callCounts = null;
@@ -2903,7 +2894,6 @@ function resolveCallWindow(raw, migrated) {
     if (callWin === 10) localStorage.setItem('aicall_call_window', '10');
     localStorage.setItem(MIG, '1');
   }
-  callBig = localStorage.getItem('aicall_call_big') === '1';
 })();
 
 function escHtml(s) {
@@ -2969,11 +2959,6 @@ function setCallTab(t) {
   document.querySelectorAll('.call-subtab').forEach(b => b.classList.toggle('on', b.dataset.tab === callTab));
   pollRecentCalls(true);
 }
-function toggleBigOnly() {
-  callBig = !callBig;
-  localStorage.setItem('aicall_call_big', callBig ? '1' : '0');
-  pollRecentCalls(true);
-}
 
 async function pollRecentCalls(force) {
   const now = Date.now();
@@ -2982,7 +2967,7 @@ async function pollRecentCalls(force) {
   callBusy = true;
   const q = new URLSearchParams();
   q.set('window', callTab === 'today' ? 'today' : String(callWin));
-  q.set('big_only', callBig ? '1' : '0');
+  q.set('big_only', '0');   // 금액대 필터 없이 모든 콜을 보여 준다(2026-12-10 '큰 콜만' 토글 제거)
   const p = refPoint();
   if (p) {
     q.set('lat', String(p.lat));
@@ -3054,28 +3039,23 @@ function renderCallUi() {
     b.classList.toggle('on', Number(b.dataset.w) === callWin);
     b.disabled = !live;
   });
-  const bigBtn = document.getElementById('bigOnlyBtn');
-  if (bigBtn) {
-    bigBtn.classList.toggle('on', callBig);
-    bigBtn.setAttribute('aria-pressed', callBig ? 'true' : 'false');
-  }
   const cnt = document.getElementById('callBarCount');
   if (cnt) cnt.textContent = callRows.length + '건' + (callError ? ' · 연결 재시도' : '');
-  const buckets = callCounts ? ((callBig ? callCounts.big : callCounts.all) || {}) : {};
+  const buckets = callCounts ? (callCounts.all || {}) : {};
   const liveEl = document.getElementById('cntLive');
   const todayEl = document.getElementById('cntToday');
   if (liveEl) liveEl.textContent = String(buckets[String(callWin)] || 0);
   if (todayEl) todayEl.textContent = String(buckets.today || 0);
 
   const sub = document.getElementById('callLogSub');
-  if (sub) sub.textContent = callRangeLabel() + ' · 반경 ' + fmtRadius(radarRadius) + ' · ' + (callBig ? '큰 콜만' : '전체') + ' · ' + callRows.length + '건';
+  if (sub) sub.textContent = callRangeLabel() + ' · 반경 ' + fmtRadius(radarRadius) + ' · 전체 · ' + callRows.length + '건';
 
   const list = document.getElementById('callList');
   if (!list) return;
   if (!callRows.length) {
     const emptyText = callTab === 'live'
-      ? `최근 ${callWin}분 동안 ${callBig ? '큰 ' : ''}콜이 없습니다`
-      : `오늘은 아직 ${callBig ? '큰 ' : ''}콜이 없습니다`;
+      ? `최근 ${callWin}분 동안 콜이 없습니다`
+      : `오늘은 아직 콜이 없습니다`;
     list.innerHTML = `<div class="rc-empty">${emptyText} · 앱이 콜을 잡으면 여기에 쌓입니다${callError ? '<br>서버 연결 재시도 중' : ''}</div>`;
     return;
   }
