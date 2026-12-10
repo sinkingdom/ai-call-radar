@@ -2,6 +2,7 @@ package com.aicallradar.app.parse
 
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.RideMerge
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
 
@@ -140,7 +141,11 @@ object RideParser {
         val payment = paymentOf(compact, joined)
         val commission = RideRules.commissionPct(app, payment)
         val (origin, destination) = routes(lines)
-        if (origin.isBlank() && destination.isBlank()) return null
+        // v1.0.22 — 출발지·도착지 중 한쪽이라도 없으면 운행일지에 넣지 않는다.
+        // 예전에는 라벨만 있는 콜 카드(`출발지` / `도착지` 가 각각 한 줄)에서 출발지를 `도착지` 로 읽어
+        // `도착지 → 도착지 ?` 같은 가짜 줄이 쌓였고, 그 줄들의 요금이 매출 합계를 부풀렸다(2026-12-11).
+        // 이미 잡은 콜의 단계(운행 시작·운료)는 [stageOf] 가 따로 읽으므로 시각 기록은 그대로 남는다.
+        if (origin.isBlank() || destination.isBlank()) return null
 
         val badges = badgesOf(lines, compact, app)
         val grade = gradeOf(lines, compact, app)
@@ -315,6 +320,8 @@ object RideParser {
         val s = raw.trim()
         if (s.length < 2 || s.length > 60) return false
         if (BARE_LABELS.contains(s)) return false
+        // `도착지`·`바로 길안내`·`도착알림` 처럼 라벨·버튼 문구만 있는 칸은 주소가 아니다(v1.0.22).
+        if (RideMerge.isNoiseAddress(s)) return false
         // `도착알림`·`출발지 도착` 같은 상태·버튼 문구는 주소가 아니다.
         if (isStatusNoise(s)) return false
         // '출발지에 도착하시면…' 같은 안내문은 주소가 아니다.
@@ -358,7 +365,11 @@ object RideParser {
         val t = text.trim()
         if (t.length !in 2..60) return false
         if (BARE_LABELS.contains(t) || t in ORIGIN_LABELS || t in DEST_LABELS) return false
+        // `도착지 ▼`·`출발지:` 처럼 라벨에 기호만 붙은 칸은 주소가 아니다(v1.0.22 — 예전에
+        // `출발지` 다음 줄 `도착지` 를 출발지로 읽어 `도착지 → 도착지 ?` 줄이 생겼다).
+        if (RideMerge.isNoiseAddress(t)) return false
         if (isStatusNoise(t)) return false
+        if (ORIGIN_LABELS.any { t.startsWith(it) } || DEST_LABELS.any { t.startsWith(it) }) return false
         return !UI_NOISE.any { t.contains(it) }
     }
 

@@ -130,6 +130,48 @@ class RideParserTest {
         assertNull(RideParser.parse(screen, CallApp.KAKAO.id, 0L))
     }
 
+    // ------------------------------- v1.0.22 — `도착지 → 도착지 ?` 가짜 줄 원천 차단
+
+    /**
+     * 주소가 아직 안 뜨고 `출발지`·`도착지` 라벨만 있는 콜 카드(제휴 070 콜에서 흔했다).
+     * 예전 파서는 다음 줄 `도착지` 를 출발지로 읽어 `도착지 → 도착지 ?` 줄을 만들었다
+     * (사용자 스크린샷 2026-12-11 — 매출 859,360원으로 부푼 주범).
+     */
+    private val labelOnlyScreen = listOf(
+        "배정 완료", "배정취소", "메뉴",
+        "제휴(070)", "070-1234-5678", "실수령 36,000원",
+        "출발지", "도착지",
+        "고객과 통화", "밀어서 고객에게 도착알림"
+    )
+
+    @Test
+    fun labelOnlyCardMakesNoRide() {
+        assertNull(RideParser.parse(labelOnlyScreen, CallApp.KAKAO.id, 0L))
+    }
+
+    @Test
+    fun labelTextIsNeverReadAsAnAddress() {
+        // 라벨이 앞에 있어도 진짜 주소는 그대로 읽는다.
+        val screen = listOf(
+            "배정 완료", "배정취소", "메뉴",
+            "출발지", "도착지",
+            "묵동", "먹골역 7호선 7번출구", "∨",
+            "서울 중랑구 묵동", "소망어린이공원",
+            "현금 | 확정", "16,000원"
+        )
+        val ride = RideParser.parse(screen, CallApp.KAKAO.id, 0L)!!
+        assertEquals("묵동 먹골역 7호선 7번출구", ride.origin)
+        assertEquals("서울 중랑구 묵동 소망어린이공원", ride.destination)
+        assertTrue(ride.origin != "도착지" && ride.destination != "도착지")
+    }
+
+    /** 출발지·도착지 중 한쪽이 비면 운행일지에 넣지 않는다(v1.0.22). */
+    @Test
+    fun screenWithOnlyOneAddressIsIgnored() {
+        val screen = listOf("배정 완료", "묵동 먹골역", "카드 | 확정", "16,000", "P", "고객")
+        assertNull(RideParser.parse(screen, CallApp.KAKAO.id, 0L))
+    }
+
     @Test
     fun sameScreenProducesTheSameFingerprint() {
         val a = RideParser.parse(assignedKakao, CallApp.KAKAO.id, 1L)!!

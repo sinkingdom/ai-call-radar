@@ -182,7 +182,150 @@ class DuplicateCleanupTest {
         assertEquals(2, CallLogStore.recent(ctx).size)
     }
 
+    // ------------------------------------ v1.0.22 — 5~30분 뒤 두 번째 줄 · 가짜 줄
+
+    /**
+     * 실제 운행: 배정 뒤 **12분** 지나고(운행 완료 26분) `도착알림` 화면이 다시 배정으로 읽혀
+     * 두 번째 줄이 생겼다. v1.0.20 5분 창으로는 못 잡았던 줄이다.
+     */
+    @Test
+    fun arrivalNoticeTwelveMinutesLaterIsMerged() {
+        val t = at(2026, 12, 10, 19, 0)
+        writeRides(
+            ride(
+                "a", t, "묵동 먹골역 7번출구", "서울 중랑구 묵동 소망어린이공원", 16000, "fp-a",
+                startedAt = t + 6 * 60_000L, completedAt = t + 26 * 60_000L
+            ),
+            ride("b", t + 12 * 60_000L, "도착알림", "서울 중랑구 묵동 소망어린이공원", 16000, "fp-b")
+        )
+
+        assertEquals(1, DrivingLogRepository.migrateDuplicates(ctx))
+
+        val e = DrivingLogRepository.entries(ctx).single()
+        assertEquals("a", e.id)
+        assertEquals(t, e.acceptedAt)
+        assertEquals(16000, e.fare)
+        assertEquals(t + 6 * 60_000L, e.startedAt)
+        assertEquals(t + 26 * 60_000L, e.completedAt)
+        // `도착알림`(버튼 글자)이 아니라 정상 출발지를 남긴다.
+        assertEquals("묵동 먹골역 7번출구", e.origin)
+    }
+
+    /** v1.0.17 이전에는 `바로 길안내` 버튼 글자가 출발지로 찍힌 줄이 남았다. */
+    @Test
+    fun rowWithWayFindingNoiseIsMerged() {
+        val t = at(2026, 12, 10, 13, 50)
+        writeRides(
+            ride("a", t, "바로 길안내", "서울 중랑구 묵동 아름드리치과의원", 18600, "fp-a"),
+            ride(
+                "b", t + 3 * 60_000L, "서울 중랑구 묵동 먹골역", "서울 중랑구 묵동 아름드리치과의원",
+                18600, "fp-b",
+                startedAt = t + 8 * 60_000L, completedAt = t + 18 * 60_000L
+            )
+        )
+
+        assertEquals(1, DrivingLogRepository.migrateDuplicates(ctx))
+
+        val e = DrivingLogRepository.entries(ctx).single()
+        assertEquals("서울 중랑구 묵동 먹골역", e.origin)
+        assertEquals("서울 중랑구 묵동 아름드리치과의원", e.destination)
+        assertEquals(t + 18 * 60_000L, e.completedAt)
+    }
+
+    /** 앞 콜을 18분 달려 끝내고 26분 뒤 같은 요금 콜을 새로 잡았다 — 다른 운행이다. */
+    @Test
+    fun twoRealCompletedRidesAreNotMerged() {
+        val t = at(2026, 12, 10, 20, 0)
+        writeRides(
+            ride(
+                "a", t, "묵동 먹골역", "소망어린이공원", 16000, "fp-a",
+                startedAt = t + 2 * 60_000L, completedAt = t + 18 * 60_000L
+            ),
+            ride(
+                "b", t + 26 * 60_000L, "창동역", "노원역", 16000, "fp-b",
+                startedAt = t + 28 * 60_000L, completedAt = t + 45 * 60_000L
+            )
+        )
+
+        assertEquals(0, DrivingLogRepository.migrateDuplicates(ctx))
+        assertEquals(2, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 같은 출발지·같은 요금이라도 도착지가 다르면 같은 동네의 다른 콜이다. */
+    @Test
+    fun sameOriginDifferentDestinationStaysSeparate() {
+        val t = at(2026, 12, 10, 20, 0)
+        writeRides(
+            ride("a", t, "묵동 먹골역", "소망어린이공원", 16000, "fp-a"),
+            ride("b", t + 90_000L, "묵동 먹골역", "중랑구청", 16000, "fp-b")
+        )
+        assertEquals(0, DrivingLogRepository.migrateDuplicates(ctx))
+        assertEquals(2, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /**
+     * 사용자 스크린샷(2026-12-11 `IMG_8923`) — `도착지 → 도착지 ?` 가짜 줄. 매출 합계를 부풀린 주범.
+     * 라벨 글자가 출발지로 찍힌 줄과, 주소 없이 운행 기록도 없는 줄은 지운다.
+     */
+    @Test
+    fun fakeDestinationRowsAreRemoved() {
+        val t = at(2026, 12, 10, 10, 50)
+        writeRides(
+            ride(
+                "real", t, "묵동", "아름드리치과의원", 18600, "fp-real",
+                startedAt = t + 5 * 60_000L, completedAt = t + 15 * 60_000L
+            ),
+            ride("f1", t + 60_000L, "도착지", "", 36000, "fp-f1"),
+            ride("f2", t + 90_000L, "도착지", "", 39200, "fp-f2"),
+            ride("f3", t + 120_000L, "도착알림", "", 54400, "fp-f3"),
+            ride("f4", t + 150_000L, "서울 중랑구 묵동", "", 76640, "fp-f4")
+        )
+
+        assertEquals(4, DrivingLogRepository.migrateDuplicates(ctx))
+
+        val rows = DrivingLogRepository.entries(ctx)
+        assertEquals(1, rows.size)
+        assertEquals("real", rows.single().id)
+        // 부풀린 요금이 합계에서 빠진다.
+        assertEquals(18600, rows.sumOf { it.fare })
+    }
+
+    /** 손으로 넣은 줄은 라벨이 비어 있어도 사용자의 기록이다 — 지우지 않는다. */
+    @Test
+    fun manualRowsAreNeverDeletedAsFake() {
+        val t = at(2026, 12, 10, 21, 0)
+        writeRides(
+            ride("hand", t, "도착지", "", 30000, "fp-hand", auto = false),
+            ride(
+                "real", t + 60 * 60_000L, "묵동", "아름드리공원", 18600, "fp-real",
+                startedAt = t + 61 * 60_000L, completedAt = t + 75 * 60_000L
+            )
+        )
+        assertEquals(0, DrivingLogRepository.migrateDuplicates(ctx))
+        assertEquals(2, DrivingLogRepository.entries(ctx).size)
+    }
+
     // ------------------------------------------------------------ 한 번만
+
+    /**
+     * v1.0.20 정리를 이미 마친 기기(v1.0.20·21)에서도 v1.0.22 정리는 **한 번 더** 돈다.
+     */
+    @Test
+    fun v22CleanupRunsOnADeviceThatAlreadyRanV20() {
+        val t = at(2026, 12, 10, 10, 50)
+        Prefs.setDedupeMigrationDone(ctx)          // v1.0.20 은 이미 끝났다
+        assertFalse(Prefs.dedupeMigrationDoneV22(ctx))
+        writeRides(
+            ride("f1", t, "도착지", "", 36000, "fp-f1"),
+            ride("f2", t + 12 * 60_000L, "도착지", "", 39200, "fp-f2")
+        )
+
+        assertEquals(2, LogCleanup.ensureMigrated(ctx))
+        assertTrue(Prefs.dedupeMigrationDoneV22(ctx))
+        assertEquals(0, DrivingLogRepository.entries(ctx).size)
+        // 다시 불러도 파일을 다시 훑지 않는다.
+        assertEquals(0, LogCleanup.ensureMigrated(ctx))
+    }
 
     @Test
     fun cleanupRunsOnlyOnce() {

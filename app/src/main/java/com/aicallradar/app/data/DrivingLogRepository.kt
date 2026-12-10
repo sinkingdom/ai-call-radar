@@ -143,46 +143,51 @@ object DrivingLogRepository {
     }
 
     /**
-     * 이미 쌓인 운행일지에서 **같은 콜이 두 줄로 남은 것**을 한 건으로 합친다 (v1.0.20, 한 번만).
+     * 이미 쌓인 운행일지에서 **같은 콜이 두 줄로 남은 것**을 한 건으로 합치고, **가짜 줄**을 걷어 낸다
+     * (v1.0.20 → v1.0.22, 판당 한 번).
      *
      * 배정·도착알림 화면이 다시 그려질 때마다 지문이 달라져 두 번째 줄이 생겼다. 앱을 업데이트해도
-     * 지난 기록은 그대로 남으므로, 기기 안 파일을 한 번 훑어 짧은 간격(5분)으로 연달은 같은 콜
-     * (앱·요금·주소가 같은 줄)을 병합한다. 손으로 넣은 줄(`auto=false`)과 제외 표시한 줄은 건드리지 않고,
-     * 운행 시작·완료 시각과 더 자세히 읽힌 주소는 남긴다.
+     * 지난 기록은 그대로 남으므로, 기기 안 파일을 한 번 훑어 연달은 같은 콜을 병합한다.
      *
-     * @return 합쳐 없앤 줄 수
+     * - 창은 30분([RideMerge.WINDOW_MS]) — 배정 뒤 5~30분 지나 `도착알림`·`운행종료` 화면에서
+     *   두 번째 줄이 생긴 경우까지 잡는다. 다만 **서로 다른 정상 운행 2건**은 합치지 않는다.
+     * - `도착지 → 도착지 ?` 처럼 출발지·도착지가 라벨 글자로 찍힌 줄과, 도착지 없이 운행 기록도 없는
+     *   미완성 줄은 합치고 남은 뒤에도 지운다([RideMerge.isFakeRow]).
+     * - 손으로 넣은 줄(`auto=false`)과 제외 표시한 줄은 건드리지 않고, 운행 시작·완료 시각과 더 자세히
+     *   읽힌 주소는 남긴다.
+     *
+     * @return 합치거나 지워 없앤 줄 수
      */
     fun migrateDuplicates(c: Context): Int {
         synchronized(lock) {
             val list = ensure(c)
-            if (list.size < 2) return 0
+            if (list.isEmpty()) return 0
             val asc = list.sortedBy { it.acceptedAt }
-            val out = ArrayList<RideEntry>(asc.size)
+            val merged = ArrayList<RideEntry>(asc.size)
             var removed = 0
             for (row in asc) {
-                val last = out.lastOrNull()
-                if (last != null &&
-                    Math.abs(row.acceptedAt - last.acceptedAt) <= MIGRATE_WINDOW_MS &&
-                    sameCallRow(last, row)
-                ) {
-                    out[out.size - 1] = mergeRide(last, row)
+                val last = merged.lastOrNull()
+                if (last != null && RideMerge.shouldMerge(last, row)) {
+                    merged[merged.size - 1] = mergeRide(last, row)
                     removed++
                 } else {
-                    out.add(row)
+                    merged.add(row)
                 }
             }
+            // 합치고도 남은 가짜 줄(`도착지 → 도착지 ?`)은 매출 합계를 부풀리므로 걷어 낸다.
+            val kept = merged.filterNot { RideMerge.isFakeRow(it) }.sortedByDescending { it.acceptedAt }
+            removed += merged.size - kept.size
             if (removed == 0) return 0
-            out.sortByDescending { it.acceptedAt }
             list.clear()
-            list.addAll(out)
+            list.addAll(kept)
             rewrite(c, list)
             version++
             return removed
         }
     }
 
-    /** 마이그레이션이 합치는 줄 간격 — 같은 콜의 화면 갱신은 몇 분 안에 끝난다. */
-    const val MIGRATE_WINDOW_MS = 5L * 60L * 1000L
+    /** v1.0.20 마이그레이션이 쓰던 창 — 옛 호출·테스트 호환용. 이제 [RideMerge.WINDOW_MS] 를 쓴다. */
+    const val MIGRATE_WINDOW_MS = RideMerge.WINDOW_MS
 
     /**
      * 같은 콜 두 줄을 한 줄로 — 요금이 큰 쪽(총액)을 기준으로 삼고, 없는 값만 다른 줄에서 채운다.
@@ -194,8 +199,9 @@ object DrivingLogRepository {
         return main.copy(
             id = a.id,
             acceptedAt = minOf(a.acceptedAt, b.acceptedAt),
-            origin = richerText(main.origin, other.origin),
-            destination = richerText(main.destination, other.destination),
+            // `도착지`·`바로 길안내` 같은 라벨 문구 대신 정상 주소를 남긴다(v1.0.22).
+            origin = RideMerge.richerAddress(main.origin, other.origin),
+            destination = RideMerge.richerAddress(main.destination, other.destination),
             grade = main.grade.ifBlank { other.grade },
             startedAt = firstPositive(main.startedAt, other.startedAt),
             completedAt = firstPositive(main.completedAt, other.completedAt),
@@ -213,13 +219,6 @@ object DrivingLogRepository {
             lat = main.lat ?: other.lat,
             lng = main.lng ?: other.lng
         )
-    }
-
-    /** 더 자세히 읽힌 주소 — 긴 쪽을 남긴다. */
-    private fun richerText(a: String, b: String): String {
-        val x = a.trim()
-        val y = b.trim()
-        return if (y.length > x.length) y else x
     }
 
     private fun firstPositive(a: Long, b: Long): Long =

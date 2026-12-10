@@ -186,6 +186,20 @@ object Prefs {
 
     private const val KEY_MIGRATED_DEDUPE_V20 = "migrated_dedupe_v20"
 
+    /**
+     * v1.0.22 정리를 이미 했는가 — **v1.0.20 표시와 별개**다.
+     *
+     * v1.0.20 정리를 이미 마친 기기(v1.0.20·21)에서도 30분 창 병합과 `도착지 → 도착지 ?` 가짜 줄 삭제를
+     * 한 번 더 돌려야 지난 기록이 바로잡힌다(사용자 스크린샷 2026-12-11: 23건 · 859,360원).
+     */
+    fun dedupeMigrationDoneV22(c: Context): Boolean = sp(c).getBoolean(KEY_MIGRATED_DEDUPE_V22, false)
+
+    fun setDedupeMigrationDoneV22(c: Context, done: Boolean = true) {
+        sp(c).edit().putBoolean(KEY_MIGRATED_DEDUPE_V22, done).apply()
+    }
+
+    private const val KEY_MIGRATED_DEDUPE_V22 = "migrated_dedupe_v22"
+
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
     /**
