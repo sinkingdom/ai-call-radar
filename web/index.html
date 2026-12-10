@@ -260,6 +260,15 @@
   }
   .rank-num { font-size: 24px; font-weight: 800; color: var(--warn); line-height: 1.05; }
   .rank-label { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  /* 켜 둔 앱별 AI 분석 순번 — 카 2위 · 티 1위 · 로 4위 · 콜 3위 */
+  .app-rank-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .app-rank-line .arl { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
+    border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--text);
+    background: rgba(148, 163, 184, 0.10); border: 1px solid var(--border); }
+  .app-rank-line .arl b { font-weight: 700; color: var(--muted); }
+  .app-rank-line .arl.top { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
+  .app-rank-line .arl.off { color: var(--muted); opacity: .75; }
+  .rank-tier { font-size: 10.5px; color: var(--accent); margin-top: 2px; }
 
   /* 추천 스팟 줄 — [배지] + 구역명·건수를 한 줄에 붙여 카드 높이를 1~2줄 줄인다. */
   .rank-rec {
@@ -283,7 +292,9 @@
     text-overflow: ellipsis;
   }
   .rank-rec-dist { flex: 0 0 auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
-  .rank-hero .btn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 7px; }
+  .rank-hero .btn-row { grid-template-columns: 1.15fr .82fr .95fr; margin-top: 7px; }
+  .rank-hero .btn-row #alertToggleBtn { font-size: 11px; }
+  .btn-ghost.alert-off { color: var(--hot); border-color: rgba(251,113,133,.45); }
   .rank-note { font-size: 10.5px; color: var(--muted); margin: 6px 2px 8px; }
   .tag-hot {
     background: var(--hot-glow);
@@ -1196,8 +1207,10 @@
           <div class="rank-num mono" id="myRankNum">—</div>
           <div class="rank-label">AI 분석 순번</div>
           <div class="rank-label" id="myRankSample" style="opacity:.75">표본 없음</div>
+          <div class="rank-tier" id="myRankTier">일반 기사 기준</div>
         </div>
       </div>
+      <div class="app-rank-line" id="myAppRankLine"></div>
       <div class="app-rank-row" id="myAppRanks"></div>
 
       <div class="rank-rec" id="recBody" onclick="moveToBest()" title="눌러서 지도에서 그 구역 확인">
@@ -1214,6 +1227,8 @@
       <div class="btn-row">
         <button class="btn btn-hot" id="moveRecBtn" onclick="moveToBest()">추천 스팟 이동</button>
         <button class="btn btn-ghost" onclick="toggleFloatBar()">플로팅 바</button>
+        <button class="btn btn-ghost" id="alertToggleBtn" onclick="toggleCallAlerts()" style="display:none"
+                title="상단 콜 알림(근처·내 콜 팝업)을 켜고 끕니다. 수신 콜·운행일지는 그대로 기록됩니다">🔔 알림 켜짐</button>
       </div>
     </div>
 
@@ -1282,7 +1297,7 @@
       </div>
     </div>
 
-    <div class="rank-note">AI 분석 순번(추정) · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
+    <div class="rank-note"><span id="rankNoteTier">일반 기사 기준</span> AI 분석 순번(추정) · 받을 수 없는 콜(카카오 프리미엄·로지·콜마너 법인)은 순위에서 제외 · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
 
     <div class="card call-log-card">
       <div class="call-log-head">
@@ -1334,6 +1349,37 @@
           <div class="setting-desc">일 마치고 집으로 갈 동네. 복귀 교통편의 '퇴근지' 탭에 뜹니다.</div>
         </div>
         <select class="ret-sel" id="retHomeSel" onchange="retSaveSpot('home', this.value)"></select>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title"><span>🧑‍✈️ 기사 등급 (순위 계산 기준)</span><span style="font-size:11px;color:var(--accent)">받을 수 있는 콜만</span></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">카카오T 프로 기사 <span style="color:var(--warn);font-size:11px;">프리미엄</span></div>
+          <div class="setting-desc">끄면(기본) 프리미엄 콜을 빼고 일반·추천가·귀가지원·저단가 콜로만 AI 분석 순번을 계산합니다. 켜면 프리미엄까지 포함합니다.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="tierProSwitch" onchange="setTier('pro', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">로지·콜마너 법인 기사 <span style="color:var(--warn);font-size:11px;">법인</span></div>
+          <div class="setting-desc">끄면(기본) 법인 콜을 빼고 일반 콜로만 순번을 계산합니다. 켜면 법인 콜까지 포함합니다.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="tierCorpSwitch" onchange="setTier('corp', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row" style="border-bottom:0;padding-bottom:0;">
+        <div>
+          <div class="setting-label">티맵 대리</div>
+          <div class="setting-desc">등급 구분 없이 받은 콜 전체로 순번을 계산합니다.</div>
+        </div>
+        <span class="chip on" style="cursor:default;">전체 포함</span>
       </div>
     </div>
 
@@ -1630,6 +1676,88 @@ let rankThreshold = parseInt(localStorage.getItem('aicall_rank_limit') || '3', 1
 let distLimit = localStorage.getItem('aicall_dist_limit') || '500m';
 let pushEnabled = localStorage.getItem('aicall_push_enabled') !== 'false';
 let proTier = localStorage.getItem('aicall_pro_tier') !== 'false';
+/* 기사 등급 — 순위 모수. 기본은 일반 기사(카카오 프리미엄·로지·콜마너 법인 콜 제외).
+   앱에서는 ⚙️ 설정 → '프로 기사'·'법인 기사' 스위치와 같은 값을 URL(?pro=1&corp=1) 또는
+   JS 브리지(window.AICallRadarNative.proDriver()/corpDriver())로 넘겨받는다. */
+const TIER_PRO_KEY = 'aicall_tier_pro';
+const TIER_CORP_KEY = 'aicall_tier_corp';
+function queryTier() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const t = (q.get('driver_tier') || q.get('tier') || '').toLowerCase();
+    const yes = v => ['1', 'true', 'on', 'yes'].includes(String(v || '').toLowerCase());
+    const pro = yes(q.get('pro')) || t === 'pro' || t === 'pro_corp' || t === 'corp_pro';
+    const corp = yes(q.get('corp')) || t === 'corp' || t === 'pro_corp' || t === 'corp_pro';
+    if (q.has('pro') || q.has('corp') || t) return { pro, corp };
+  } catch (e) {}
+  return null;
+}
+function bridgeTier() {
+  try {
+    const bn = window.AICallRadarNative;
+    if (bn && typeof bn.proDriver === 'function') {
+      return { pro: !!bn.proDriver(), corp: !!(bn.corpDriver && bn.corpDriver()) };
+    }
+  } catch (e) {}
+  return null;
+}
+let tierPro = false, tierCorp = false;
+(function initTier() {
+  const q = queryTier();
+  const b = q ? null : bridgeTier();
+  if (q) { tierPro = q.pro; tierCorp = q.corp; }
+  else if (b) { tierPro = b.pro; tierCorp = b.corp; }
+  else {
+    tierPro = localStorage.getItem(TIER_PRO_KEY) === '1';
+    tierCorp = localStorage.getItem(TIER_CORP_KEY) === '1';
+  }
+})();
+function tierLabel() {
+  return (tierPro && tierCorp) ? '프로·법인 기사 기준' : tierPro ? '프로 기사 기준'
+    : tierCorp ? '법인 기사 기준' : '일반 기사 기준';
+}
+function setTier(which, on) {
+  const v = !!on;
+  if (which === 'pro') tierPro = v; else tierCorp = v;
+  localStorage.setItem(which === 'pro' ? TIER_PRO_KEY : TIER_CORP_KEY, v ? '1' : '0');
+  try {
+    const bn = window.AICallRadarNative;
+    if (bn && which === 'pro' && bn.setProDriver) bn.setProDriver(v);
+    if (bn && which === 'corp' && bn.setCorpDriver) bn.setCorpDriver(v);
+  } catch (e) {}
+  renderTierUI();
+  render();
+  pollSummary(true);
+}
+/* 앱(WebView)이 설정 화면의 스위치를 바꿨을 때 페이지 상태를 그 자리에서 맞춘다. */
+window.aicallSetDriverTier = function (pro, corp) {
+  tierPro = !!pro;
+  tierCorp = !!corp;
+  renderTierUI();
+  if (typeof render === 'function') render();
+  pollSummary(true);
+};
+function renderTierUI() {
+  const p = document.getElementById('tierProSwitch'); if (p) p.checked = tierPro;
+  const c = document.getElementById('tierCorpSwitch'); if (c) c.checked = tierCorp;
+  const t = document.getElementById('myRankTier'); if (t) t.textContent = tierLabel();
+  const n = document.getElementById('rankNoteTier'); if (n) n.textContent = tierLabel();
+}
+/* 앱별 AI 분석 순번 — 켜 둔 앱만. 예: 카 2위 · 티 1위 · 로 - · 콜 3위 */
+const APP_SHORT = { kakao: '카', tmap: '티', logi: '로', colma: '콜' };
+function appRankLine(z) {
+  const r = realFor(z);
+  const apps = (r && (r.apps || r.apps_15m)) || {};
+  const list = APPS.filter(a => selectedApps.includes(a.id));
+  if (!list.length) return '';
+  return list.map(a => {
+    const row = apps[a.id] || null;
+    const rk = row && row.rank ? row.rank + '위' : '-';
+    const cls = (row && row.rank) ? (row.rank <= 1 ? 'arl top' : 'arl') : 'arl off';
+    return `<span class="${cls}" title="${a.label} 콜 ${row ? (row.calls_10m || 0) : 0}건 · 기기 ${row ? (row.drivers_10m || 0) : 0}대">` +
+      `<b>${APP_SHORT[a.id] || a.label}</b> ${rk}</span>`;
+  }).join('');
+}
 let bestZoneId = 'posco';
 let lastBest = null;          // 마지막 추천 구역(실수신 기준)
 
@@ -1684,6 +1812,7 @@ function applySummary(data) {
         drivers_15m: r.drivers_15m || 0,
         by_app_15m: r.by_app_15m || {},
         by_type_15m: r.by_type_15m || {},
+        apps: r.apps || {},
         last_at_ms: r.last_at_ms || 0
       };
     });
@@ -1704,6 +1833,9 @@ function realFor(z) {
       drivers_15m: liveNear.drivers_15m || 0,
       by_app_15m: liveNear.by_app_15m || {},
       by_type_15m: liveNear.by_type_15m || {},
+      apps: liveNear.apps || {},
+      excluded: liveNear.excluded_15m || {},
+      tier_label: liveNear.tier_label || '',
       last_at_ms: liveNear.last_at_ms || 0
     };
   }
@@ -1717,6 +1849,7 @@ function realFor(z) {
       drivers_15m: r.drivers_15m || 0,
       by_app_15m: r.by_app_15m || {},
       by_type_15m: r.by_type_15m || {},
+      apps: r.apps || {},
       last_at_ms: r.last_at_ms || 0
     };
   }
@@ -1739,6 +1872,7 @@ function zoneStats(z) {
       hasData: false, calls: 0, calls30, drivers, ahead: null, rank: null,
       status: 'nodata', wait: '수집 대기 중', waitMin: null,
       byApp: (r && r.by_app_15m) || {}, byType: (r && r.by_type_15m) || {},
+      apps: (r && (r.apps || r.apps_15m)) || {},
       lastAt: (r && r.last_at_ms) || 0, score: -1
     };
   }
@@ -1751,6 +1885,7 @@ function zoneStats(z) {
     rank: drivers > 0 ? drivers : 1, status,
     wait: drivers > 0 ? `약 ${waitMin}분(추정)` : '즉시 가능', waitMin,
     byApp: r.by_app_15m || {}, byType: r.by_type_15m || {},
+    apps: r.apps || r.apps_15m || {},
     lastAt: r.last_at_ms || 0, score: ratio
   };
 }
@@ -1836,6 +1971,7 @@ function moveToBest() {
 
 function render() {
   refreshGeoStatus();
+  syncCallAlertBtn();
 
   document.getElementById('appChips').innerHTML = APPS.map(a =>
     `<button class="app-chip ${selectedApps.includes(a.id) ? 'on' : ''}" onclick="toggleApp('${a.id}')">${a.label}</button>`
@@ -1880,12 +2016,16 @@ function render() {
       ? `수집 대기 중 · ${WIN_TXT} 기기 ${cs.drivers}대 수신 · 콜은 아직 없음`
       : `수집 대기 중 · ${NO_DATA_SUB}`;
   }
-  document.getElementById('myAppRanks').innerHTML = appRankPills(cur);
+  /* 앱별 순번 줄(#myAppRankLine)이 켜 둔 앱의 건수·순번을 함께 보여 주므로 건수 알약 줄은 비워 둔다. */
+  document.getElementById('myAppRanks').innerHTML = '';
   const rankEl = document.getElementById('myRankNum');
   const rankSampleEl = document.getElementById('myRankSample');
   rankEl.textContent = cs.rank ? `${cs.rank}번째` : '—';
   rankEl.style.color = cs.rank === 1 ? 'var(--good)' : (cs.rank && cs.rank <= 2) ? 'var(--accent)' : cs.rank ? 'var(--warn)' : 'var(--muted)';
   if (rankSampleEl) rankSampleEl.textContent = cs.drivers > 0 ? `표본 ${cs.drivers}대` : '표본 없음';
+  renderTierUI();
+  const appLineEl = document.getElementById('myAppRankLine');
+  if (appLineEl) appLineEl.innerHTML = appRankLine(cur);
 
   /* 추천: 주변 4방향(+ 내 위치) 중 실제 콜이 1건 이상 있는 곳에서 콜/기기 비율이 가장 유리한 구역.
      위치를 모를 때는 예전처럼 반경 10km 안의 강남 스팟에서 고른다. */
@@ -2001,6 +2141,34 @@ function toggleFloatBar(force) {
   if (!el) return;
   const show = (typeof force === 'boolean') ? force : !el.classList.contains('show');
   el.classList.toggle('show', show);
+}
+
+/* ===== 상단 콜 알림 ON/OFF (v1.0.20) =====
+   앱 안 웹뷰에서는 AICallRadarNative 브리지로 Prefs 와 바로 동기화하고,
+   폰 브라우저로 연 페이지(브리지 없음)에서는 이 버튼을 숨긴다 — 웹은 폰 알림을 못 끄기 때문. */
+function aicallNative() {
+  return (window.AICallRadarNative && typeof window.AICallRadarNative.callAlertsOn === 'function')
+    ? window.AICallRadarNative : null;
+}
+function syncCallAlertBtn() {
+  const b = document.getElementById('alertToggleBtn');
+  if (!b) return;
+  const nat = aicallNative();
+  if (!nat) { b.style.display = 'none'; return; }
+  let on = true;
+  try { on = !!nat.callAlertsOn(); } catch (e) { on = true; }
+  b.style.display = '';
+  b.textContent = on ? '🔔 알림 켜짐' : '🔕 알림 꺼짐';
+  b.classList.toggle('alert-off', !on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+function toggleCallAlerts() {
+  const nat = aicallNative();
+  if (!nat) return;
+  let cur = true;
+  try { cur = !!nat.callAlertsOn(); } catch (e) {}
+  try { nat.setCallAlerts(!cur); } catch (e) {}
+  syncCallAlertBtn();
 }
 
 function setRank(n) { rankThreshold = n; saveOpt('rank_limit', n); render(); }
@@ -2820,6 +2988,10 @@ async function pollSummary(force) {
   lastPollAt = nowT;
   try {
     const q = new URLSearchParams();
+    // 기사 등급(프로·법인)과 켜 둔 앱만 순위 모수로 받는다.
+    q.set('pro', tierPro ? '1' : '0');
+    q.set('corp', tierCorp ? '1' : '0');
+    if (selectedApps && selectedApps.length) q.set('apps', selectedApps.join(','));
     const p = refPoint();
     if (p) {
       q.set('lat', p.lat.toFixed(6));
@@ -4655,8 +4827,10 @@ pollRecentCalls(true);
 setInterval(pollRecentCalls, 12000);
 
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) { pollSummary(); pollRecentCalls(true); }
+  if (!document.hidden) { pollSummary(); pollRecentCalls(true); syncCallAlertBtn(); }
 });
+
+syncCallAlertBtn();
 
 render();
 renderLog();
