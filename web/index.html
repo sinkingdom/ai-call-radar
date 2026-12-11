@@ -1180,6 +1180,63 @@
   html.app-mode .push-banner { top: 6px; }
   /* 앱에서는 콜 앱 선택이 ⚙️ 설정에 있고, 지도 탭에서는 통합 카드가 바로 올라오게 접는다. */
   html.app-mode .app-bar { display: none; }
+  /* ===== 근처 화장실·쉼터 (v1.0.28) ===== */
+  .near-card { padding: 12px 14px 13px; }
+  .near-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px; }
+  .near-head .t { font-size: 13px; font-weight: 800; letter-spacing: -0.2px; }
+  .near-head .s { font-size: 10.5px; color: var(--muted); }
+  .near-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .near-btn { display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 10px 12px; border-radius: 14px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text); cursor: pointer; min-width: 0; }
+  .near-btn b { font-size: 17px; line-height: 1.15; }
+  .near-btn span { font-size: 12.5px; font-weight: 800; }
+  .near-btn em { font-style: normal; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .near-btn:active { border-color: var(--accent); background: var(--accent-glow); }
+
+  .ns-sheet { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; }
+  .ns-sheet[hidden] { display: none; }
+  .ns-bg { position: absolute; inset: 0; background: rgba(3, 7, 14, 0.66); }
+  .ns-body { position: relative; width: 100%; max-width: 560px; margin: 0 auto; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 18px 18px 0 0; max-height: 84vh; display: flex; flex-direction: column;
+    box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.55); padding-bottom: env(safe-area-inset-bottom); }
+  .ns-top { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+  .ns-tabs { display: flex; gap: 6px; flex: 1; }
+  .ns-tab { flex: 1; padding: 9px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+  .ns-tab.on { color: var(--accent); border-color: var(--accent); background: var(--accent-glow); }
+  .ns-x { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); font-size: 17px; cursor: pointer; flex: 0 0 34px; }
+  .ns-filters { display: flex; gap: 6px; padding: 0 14px 8px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .ns-filters::-webkit-scrollbar { display: none; }
+  .ns-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-size: 11.5px; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
+  .ns-chip.on { color: var(--text); border-color: var(--accent); background: var(--accent-glow); }
+  .ns-sub { padding: 0 16px 6px; font-size: 11px; color: var(--muted); }
+  .ns-list { padding: 2px 6px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .ns-item { padding: 11px 12px; margin: 0 4px 8px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+  .ns-item.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-glow); }
+  .ns-item-h { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; }
+  .ns-item-h .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ns-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(56, 189, 248, 0.14); color: var(--accent); flex: 0 0 auto; }
+  .ns-badge.hot { background: rgba(251, 113, 133, 0.16); color: var(--hot); }
+  .ns-badge.cold { background: rgba(96, 165, 250, 0.18); color: #93c5fd; }
+  .ns-badge.cool { background: rgba(251, 191, 36, 0.16); color: var(--warn); }
+  .ns-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .ns-meta b { color: var(--text); font-weight: 800; }
+  .ns-addr { font-size: 10.5px; color: var(--muted); opacity: 0.85; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ns-act { display: flex; gap: 6px; margin-top: 8px; }
+  .ns-act a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 10px; font-size: 11.5px; font-weight: 800;
+    text-decoration: none; border: 1px solid var(--border); color: var(--text); background: rgba(255, 255, 255, 0.03); }
+  .ns-act a.k { background: rgba(254, 229, 0, 0.12); color: #fde047; border-color: rgba(254, 229, 0, 0.35); }
+  .ns-act a.n { background: rgba(3, 199, 90, 0.12); color: #4ade80; border-color: rgba(3, 199, 90, 0.35); }
+  .ns-empty { padding: 20px 14px 24px; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.65; }
+  .ns-empty b { color: var(--text); }
+  .ns-map-pin { display: flex; align-items: center; gap: 3px; transform: translate(-50%, -100%); padding: 3px 7px;
+    border-radius: 9px; background: rgba(11, 15, 23, 0.92); border: 1px solid var(--accent); color: #e2f5ff;
+    font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); cursor: pointer; }
+  .ns-map-pin.cold { border-color: #60a5fa; color: #dbeafe; }
+  .ns-map-pin.heat { border-color: var(--warn); color: #fff7db; }
+  .ns-map-pin.sel { background: var(--accent); color: #06131f; }
 </style>
 </head>
 <body>
@@ -1318,6 +1375,21 @@
       <div class="live-strip" id="liveStrip" hidden>
         <span class="live-dot"></span>
         <span id="liveText">실시간 수신 데이터 연결 중…</span>
+      </div>
+    </div>
+
+    <div class="card near-card" id="nearCard">
+      <div class="near-head">
+        <span class="t">🚻 근처 화장실 · 🛋️ 대기·쉼터</span>
+        <span class="s" id="nearCardSub">내 위치 기준</span>
+      </div>
+      <div class="near-quick">
+        <button class="near-btn" type="button" onclick="openNearSheet('toilet')" title="가까운 공중·개방화장실을 거리순으로">
+          <b>🚻</b><span>근처 화장실</span><em id="nearHintToilet">가까운 곳 찾는 중…</em>
+        </button>
+        <button class="near-btn" type="button" onclick="openNearSheet('shelter')" title="무더위·한파 쉼터와 대기 장소">
+          <b>🛋️</b><span>대기·쉼터</span><em id="nearHintShelter">가까운 곳 찾는 중…</em>
+        </button>
       </div>
     </div>
 
@@ -5175,9 +5247,278 @@ renderLog();
 fetchDongStats();
 setInterval(fetchDongStats, 5 * 60 * 1000);
 </script>
+<div class="ns-sheet" id="nearSheet" hidden role="dialog" aria-modal="true" aria-label="근처 화장실·쉼터">
+  <div class="ns-bg" onclick="closeNearSheet()"></div>
+  <div class="ns-body">
+    <div class="ns-top">
+      <div class="ns-tabs">
+        <button class="ns-tab on" type="button" data-k="toilet" onclick="setNearTab('toilet')">🚻 화장실</button>
+        <button class="ns-tab" type="button" data-k="shelter" onclick="setNearTab('shelter')">🛋️ 대기·쉼터</button>
+      </div>
+      <button class="ns-x" type="button" onclick="closeNearSheet()" aria-label="닫기">×</button>
+    </div>
+    <div class="ns-filters" id="nearFilters"></div>
+    <div class="ns-sub" id="nearSub">내 위치 기준 · 가까운 순</div>
+    <div class="ns-list" id="nearList"></div>
+  </div>
+</div>
 <div class="float-bar" id="floatBar">
   <span id="floatBarText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
   <button class="float-close" onclick="closeBottomFloatBar()">닫기</button>
 </div>
+<script>
+/* ===== 근처 화장실·쉼터 (v1.0.28) =====
+   데이터: 서버 /api/nearby-toilets · /api/nearby-shelters (spots.db — 행정안전부 공중화장실정보,
+   서울시 무더위·한파쉼터). 값은 모두 서버가 준 실측 좌표·운영시간이고, 화면에서 지어내지 않는다. */
+const NEAR = { tab: 'toilet', only24h: false, kind: 'all', items: [], sel: -1, pins: [], open: false, busy: false, meta: null };
+
+function nearOrigin() {
+  if (typeof myLoc !== 'undefined' && myLoc && myLoc.lat) return { lat: myLoc.lat, lng: myLoc.lng };
+  if (typeof kmap !== 'undefined' && kmap) {
+    try { const c = kmap.getCenter(); return { lat: c.getLat(), lng: c.getLng() }; } catch (e) {}
+  }
+  return { lat: 37.5045, lng: 127.0515 };
+}
+
+function nearApi(kind, limit) {
+  const o = nearOrigin();
+  if (kind === 'toilet') {
+    return '/api/nearby-toilets?lat=' + o.lat + '&lng=' + o.lng + '&limit=' + limit + (NEAR.only24h ? '&only24h=1' : '');
+  }
+  return '/api/nearby-shelters?lat=' + o.lat + '&lng=' + o.lng + '&limit=' + limit + '&kind=' + NEAR.kind;
+}
+
+function nearDist(m) {
+  if (m == null) return '';
+  return m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
+}
+
+function nearBadge(it) {
+  if (it.kind === 'toilet') return '<span class="ns-badge' + (it.open24 ? ' hot' : '') + '">' + (it.open24 ? '24시간' : (it.sub || '화장실')) + '</span>';
+  if (it.both) return '<span class="ns-badge cold">❄️ 한파</span><span class="ns-badge cool">☀️ 무더위</span>';
+  const cls = it.kind === 'cold' ? 'cold' : (it.kind === 'heat' ? 'cool' : '');
+  const label = it.kind === 'cold' ? '한파쉼터' : (it.kind === 'heat' ? '무더위쉼터' : (it.sub || '쉼터'));
+  return '<span class="ns-badge ' + cls + '">' + label + '</span>';
+}
+
+function renderNearFilters() {
+  const box = document.getElementById('nearFilters');
+  if (!box) return;
+  let html = '';
+  if (NEAR.tab === 'toilet') {
+    html += '<button class="ns-chip' + (NEAR.only24h ? '' : ' on') + '" type="button" onclick="setNearFilter(\'all\')">전체</button>';
+    html += '<button class="ns-chip' + (NEAR.only24h ? ' on' : '') + '" type="button" onclick="setNearFilter(\'24h\')">🕛 24시간만</button>';
+  } else {
+    const opts = [['all', '전체'], ['heat', '☀️ 무더위'], ['cold', '❄️ 한파'], ['worker', '🛠️ 이동노동자'], ['24h', '🕛 24시간']];
+    opts.forEach(function (p) {
+      html += '<button class="ns-chip' + (NEAR.kind === p[0] ? ' on' : '') + '" type="button" onclick="setNearFilter(\'' + p[0] + '\')">' + p[1] + '</button>';
+    });
+  }
+  box.innerHTML = html;
+}
+
+function renderNear() {
+  const list = document.getElementById('nearList');
+  const sub = document.getElementById('nearSub');
+  if (!list) return;
+  const m = NEAR.meta || {};
+  if (sub) {
+    const where = (typeof myLoc !== 'undefined' && myLoc && myLoc.lat) ? '내 위치' : '지도 중심';
+    sub.textContent = NEAR.busy ? '불러오는 중…'
+      : (where + ' 기준 · ' + nearDist(m.radius_m || 0) + ' 안 ' + (m.total_near || NEAR.items.length) + '곳 · 가까운 순');
+  }
+  if (NEAR.busy && !NEAR.items.length) {
+    list.innerHTML = '<div class="ns-empty">가까운 곳을 찾는 중…</div>';
+    return;
+  }
+  if (!NEAR.items.length) {
+    const isShelter = NEAR.tab === 'shelter';
+    list.innerHTML = isShelter
+      ? '<div class="ns-empty"><b>이 근처에는 공개된 쉼터가 없습니다.</b><br>무더위·한파 쉼터 목록은 지금 <b>서울시 공개 데이터</b> 기준입니다.<br>가까운 화장실은 이 창의 🚻 화장실 탭에서 볼 수 있습니다.</div>'
+      : '<div class="ns-empty"><b>반경 6km 안에 등록된 화장실이 없습니다.</b><br>지도를 옮긴 뒤 다시 열거나, 24시간 필터를 해제해 보세요.</div>';
+    return;
+  }
+  list.innerHTML = NEAR.items.map(function (it, i) {
+    const meta = '<b>' + nearDist(it.distance_m) + '</b> · 도보 ' + it.walk_min + '분' +
+      (it.hours ? ' · ' + it.hours : '');
+    const det = it.detail ? '<div style="font-size:10.5px;color:var(--muted);margin-top:2px">' + it.detail + '</div>' : '';
+    return '<div class="ns-item' + (NEAR.sel === i ? ' sel' : '') + '" onclick="nearSelect(' + i + ',true)">' +
+      '<div class="ns-item-h"><span style="flex:0 0 auto">' + (it.kind === 'toilet' ? '🚻' : (it.kind === 'cold' ? '❄️' : (it.kind === 'heat' ? '☀️' : '🛋️'))) + '</span>' +
+      '<span class="nm">' + it.name + '</span>' + nearBadge(it) + '</div>' +
+      '<div class="ns-meta">' + meta + '</div>' + det +
+      '<div class="ns-addr">' + (it.addr || '') + '</div>' +
+      '<div class="ns-act">' +
+      '<a class="k" href="' + it.links.kakao + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">카카오맵 길찾기</a>' +
+      '<a class="n" href="' + it.links.naver + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">네이버지도</a>' +
+      '</div></div>';
+  }).join('');
+}
+
+function nearMerge(items) {
+  /* 같은 자리의 한파쉼터·무더위쉼터는 카드 하나로(❄️+☀️) 묶는다 — 목록이 한 곳으로 두 칸 차지하지 않게. */
+  if (!(NEAR.tab === 'shelter' && NEAR.kind === 'all')) return items;
+  const out = [];
+  items.forEach(function (it) {
+    const twin = out.find(function (o) {
+      return o.kind !== it.kind && o.name === it.name &&
+        Math.abs(o.lat - it.lat) < 0.0005 && Math.abs(o.lng - it.lng) < 0.0005;
+    });
+    if (twin) {
+      twin.both = true;
+      twin.hours = [twin.hours, it.hours].filter(Boolean).join(' / ');
+      if (it.detail && it.detail !== twin.detail) {
+        twin.detail = twin.detail ? (twin.detail + ' / ' + it.detail) : it.detail;
+      }
+      if (!twin.addr && it.addr) twin.addr = it.addr;
+      return;
+    }
+    out.push(Object.assign({}, it));
+  });
+  return out;
+}
+
+function nearLoad() {
+  NEAR.busy = true;
+  renderNearFilters();
+  renderNear();
+  fetch(nearApi(NEAR.tab, 8), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      NEAR.busy = false;
+      if (!d || d.ok === false) {
+        NEAR.items = [];
+        NEAR.meta = null;
+        const list = document.getElementById('nearList');
+        if (list) list.innerHTML = '<div class="ns-empty">시설 목록을 불러오지 못했습니다.<br>' + ((d && d.note) || '') + '</div>';
+        return;
+      }
+      NEAR.items = nearMerge(d.items || []);
+      NEAR.meta = d;
+      NEAR.sel = -1;
+      renderNear();
+      nearDrawPins();
+    })
+    .catch(function () {
+      NEAR.busy = false;
+      const list = document.getElementById('nearList');
+      if (list) list.innerHTML = '<div class="ns-empty">네트워크 오류로 목록을 못 받았습니다.</div>';
+    });
+}
+
+function nearClearPins() {
+  NEAR.pins.forEach(function (p) { try { p.setMap(null); } catch (e) {} });
+  NEAR.pins = [];
+}
+
+function nearDrawPins() {
+  nearClearPins();
+  if (!NEAR.open || !NEAR.items.length) return;
+  if (typeof kmap === 'undefined' || !kmap || !window.kakao || !kakao.maps) return;
+  const bounds = new kakao.maps.LatLngBounds();
+  NEAR.items.forEach(function (it, i) {
+    const el = document.createElement('div');
+    el.className = 'ns-map-pin' + (it.kind === 'cold' ? ' cold' : (it.kind === 'heat' ? ' heat' : '')) + (NEAR.sel === i ? ' sel' : '');
+    el.textContent = (it.kind === 'toilet' ? '🚻 ' : (it.kind === 'cold' ? '❄️ ' : (it.kind === 'heat' ? '☀️ ' : '🛋️ '))) + nearDist(it.distance_m);
+    el.title = it.name;
+    el.addEventListener('click', function () { nearSelect(i, false); });
+    const ov = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(it.lat, it.lng),
+      content: el, yAnchor: 1, zIndex: 6
+    });
+    ov.setMap(kmap);
+    NEAR.pins.push(ov);
+    bounds.extend(new kakao.maps.LatLng(it.lat, it.lng));
+  });
+  const o = nearOrigin();
+  bounds.extend(new kakao.maps.LatLng(o.lat, o.lng));
+  try { kmap.setBounds(bounds, 40, 40, 60, 60); } catch (e) {}
+}
+
+function nearSelect(i, pan) {
+  NEAR.sel = i;
+  const it = NEAR.items[i];
+  if (!it) return;
+  renderNear();
+  nearDrawPins();
+  if (typeof kmap !== 'undefined' && kmap) {
+    try { kmap.panTo(new kakao.maps.LatLng(it.lat, it.lng)); if (pan) kmap.setLevel(3); } catch (e) {}
+  }
+  const list = document.getElementById('nearList');
+  const el = list && list.children[i];
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function openNearSheet(tab) {
+  const sheet = document.getElementById('nearSheet');
+  if (!sheet) return;
+  if (tab && tab !== NEAR.tab) { NEAR.tab = tab; NEAR.kind = 'all'; NEAR.only24h = false; NEAR.items = []; }
+  document.querySelectorAll('.ns-tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-k') === NEAR.tab); });
+  NEAR.open = true;
+  sheet.hidden = false;
+  document.body.style.overflow = 'hidden';
+  nearLoad();
+}
+
+function closeNearSheet() {
+  const sheet = document.getElementById('nearSheet');
+  if (sheet) sheet.hidden = true;
+  NEAR.open = false;
+  NEAR.sel = -1;
+  document.body.style.overflow = '';
+  nearClearPins();
+  nearHintUpdate();
+}
+
+function setNearTab(k) {
+  if (NEAR.tab === k) return;
+  NEAR.tab = k;
+  NEAR.items = [];
+  NEAR.sel = -1;
+  NEAR.meta = null;
+  document.querySelectorAll('.ns-tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-k') === k); });
+  nearClearPins();
+  nearLoad();
+}
+
+function setNearFilter(v) {
+  if (NEAR.tab === 'toilet') {
+    NEAR.only24h = v === '24h';
+  } else {
+    NEAR.kind = v;
+    NEAR.only24h = v === '24h';
+    if (v === '24h') NEAR.kind = 'all';
+  }
+  NEAR.items = [];
+  NEAR.meta = null;
+  nearClearPins();
+  nearLoad();
+}
+
+let _nearHintAt = 0;
+function nearHintUpdate(force) {
+  const now = Date.now();
+  if (!force && now - _nearHintAt < 60000) return;
+  _nearHintAt = now;
+  const o = nearOrigin();
+  fetch('/api/nearby-toilets?lat=' + o.lat + '&lng=' + o.lng + '&limit=1', { cache: 'no-store' })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      const el = document.getElementById('nearHintToilet');
+      if (!el || !d || !d.items || !d.items.length) return;
+      const it = d.items[0];
+      el.textContent = it.name + ' ' + nearDist(it.distance_m) + (it.open24 ? ' · 24h' : '');
+    }).catch(function () {});
+  fetch('/api/nearby-shelters?lat=' + o.lat + '&lng=' + o.lng + '&limit=1&kind=all', { cache: 'no-store' })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      const el = document.getElementById('nearHintShelter');
+      if (!el) return;
+      if (!d || !d.items || !d.items.length) { el.textContent = '서울 공개 목록 기준'; return; }
+      const it = d.items[0];
+      el.textContent = it.name + ' ' + nearDist(it.distance_m);
+    }).catch(function () {});
+}
+
+setTimeout(function () { nearHintUpdate(true); }, 2500);
+setTimeout(function () { nearHintUpdate(true); }, 12000);
+</script>
 </body>
 </html>
