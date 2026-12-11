@@ -149,6 +149,8 @@ class FloatingBarService : Service() {
             setTextColor(resources.getColor(R.color.muted, theme))
             textSize = 13f
             setPadding(dp(10), dp(2), dp(6), dp(2))
+            // 화면 위 바의 `✕` — 이 서비스(위쪽 바)만 닫는다. 웹 페이지의 아래쪽 `#floatBar` 는
+            // 페이지 쪽 일이라 앱이 건드리지 않는다(v1.0.27에서 두 바의 닫기를 분리).
             setOnClickListener {
                 Prefs.setFloatEnabled(this@FloatingBarService, false)
                 stopSelf()

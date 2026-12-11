@@ -100,22 +100,46 @@ class FloatingBarToggle(private val activity: Activity) {
         const val NAME = "AICallRadarNative"
 
         /**
-         * 페이지의 `toggleFloatBar` 를 감싸, 같은 버튼이 화면 위 바를 켜고 끄게 한다.
-         * 페이지에 그 함수가 없어도 새로 만들어 두므로 버튼은 그대로 동작한다.
+         * 페이지의 `toggleFloatBar` 를 감싸, 첫 화면 `플로팅 바` 버튼이 위·아래 바를 함께 켜고 끄게 한다.
+         *
+         * v1.0.27 — 아래쪽 페이지 바(`#floatBar`)의 `닫기` 는 페이지의 `closeBottomFloatBar()` 가 맡아
+         * 아래쪽만 닫는다. v1.0.26까지는 그 버튼도 `toggleFloatBar(false)` 를 불러 이 감싼 함수를 타고
+         * `setFloatingBar(false)` → `stopService` 로 이어져, 하나를 끄면 위·아래가 함께 꺼졌다
+         * (사용자 제보: "하나 끄니까 다 꺼지는데?"). 그래서 아래쪽 닫기는 이 스크립트를 거치지 않는다.
+         *
+         * 토글은 위·아래 중 하나라도 떠 있으면 둘 다 내린다 — 두 바의 상태를 한 버튼으로 맞춘다.
          */
         val WIRE_JS = """
 (function(){
   try {
     if (window.__aicallFloatWired) return;
     var orig = window.toggleFloatBar;
+    function nativeOn(){
+      try {
+        if (window.$NAME && typeof window.$NAME.floatingBarOn === 'function') return !!window.$NAME.floatingBarOn();
+      } catch (e) {}
+      return false;
+    }
     window.toggleFloatBar = function(force){
       var el = document.getElementById('floatBar');
-      var show = (typeof force === 'boolean') ? force : !(el && el.classList.contains('show'));
+      var cssOn = !!(el && el.classList && el.classList.contains('show'));
+      var on = nativeOn();
+      var show = (typeof force === 'boolean') ? force : !(cssOn || on);
+      // 이미 위·아래 모두 꺼져 있으면 서비스를 건드리지 않고 아래쪽만 정리한다(괜한 "껐어요" 알림 방지).
+      if (!show && !on) { if (orig) orig(show); return; }
       var ok = show;
       try { if (window.$NAME) ok = window.$NAME.setFloatingBar(show); } catch (e) {}
       if (show && !ok) return;
-      if (orig) return orig(force);
+      if (orig) orig(show);
     };
+    // 아래쪽 바 닫기 — 페이지에 그 함수가 없는 옛 페이지에서도 아래쪽만 닫히도록 대신 만들어 둔다.
+    // 여기서는 절대 setFloatingBar 를 부르지 않는다(위쪽 화면 바 유지).
+    if (typeof window.closeBottomFloatBar !== 'function') {
+      window.closeBottomFloatBar = function(){
+        var el = document.getElementById('floatBar');
+        if (el && el.classList) el.classList.remove('show');
+      };
+    }
     window.__aicallFloatWired = 1;
     try { if (typeof window.syncCallAlertBtn === 'function') window.syncCallAlertBtn(); } catch (e) {}
   } catch (e) {}

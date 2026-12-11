@@ -59,8 +59,8 @@ android {
         applicationId = "com.aicallradar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.0.26"
+        versionCode = 28
+        versionName = "1.0.27"
     }
 
     signingConfigs {
@@ -119,4 +119,6 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.12.2")
+    // 웹 페이지의 플로팅 바 배선(toggleFloatBar / closeBottomFloatBar)을 단위 테스트에서 실제로 실행한다(v1.0.27).
+    testImplementation("org.openjdk.nashorn:nashorn-core:15.4")
 }
