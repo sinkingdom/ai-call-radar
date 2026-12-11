@@ -1039,8 +1039,8 @@
   .ai-strat .n { color: var(--accent); font-weight: 850; flex-shrink: 0; }
   .ai-strat b { color: var(--warn); }
 
-  /* ---- 운행 스타일 선택 (삥 · 중거리 · 장거리 · 믹스) ---- */
-  .style-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 9px; }
+  /* ---- 운행 스타일 선택 (삥 · 단거리 · 중거리 · 장거리 · 믹스) ---- */
+  .style-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 9px; }
   .style-chip {
     border: 1px solid var(--border); background: var(--surface-2); border-radius: 11px;
     padding: 6px 2px 5px; text-align: center; cursor: pointer; font-family: inherit;
@@ -1488,7 +1488,7 @@
       <div class="ai-banner-ico">🤖</div>
       <div>
         <div class="ai-banner-t">AI 자동 운행 분석</div>
-        <div class="ai-banner-d">콜마다 배정·운행·대기 시간과 이동 거리를 자동으로 분석해 효율 배지를 달고, 행을 누르면 1줄 코칭이 열립니다. 아래 칩에서 ⚡삥 · 🚗중거리 · 🛣장거리 · 🔀믹스를 고르면 그 거리대 콜만 모아 분석하고, 맨 아래 하루 총평·내일 전략도 그 기준으로 바뀝니다.</div>
+        <div class="ai-banner-d">콜마다 배정·운행·대기 시간과 이동 거리를 자동으로 분석해 효율 배지를 달고, 행을 누르면 1줄 코칭이 열립니다. 아래 칩에서 ⚡삥 · 🏃단거리 · 🚗중거리 · 🛣장거리 · 🔀믹스를 고르면 그 운행 시간대 콜만 모아 분석하고, 맨 아래 하루 총평·내일 전략도 그 기준으로 바뀝니다.</div>
       </div>
     </div>
 
@@ -3546,19 +3546,21 @@ function dongOf(text) {
 }
 
 /* ============================ AI 분석 ============================ */
-/* ---- 운행 스타일 (삥·중거리·장거리·믹스) — 고른 거리대 콜만 모아 분석한다 ---- */
+/* ---- 운행 스타일 (삥·단거리·중거리·장거리·믹스) — 고른 시간대 콜만 모아 분석한다 ---- */
 const STYLE_KEY = 'aicall_run_style';
 const RUN_STYLES = [
-  { id: 'bbang', emoji: '⚡', name: '삥', full: '삥(단거리)', desc: '25분↓',
-    cut: '삥 기준 — 운행 25분 이하 · 7km·2만 이하 콜만 모아 분석합니다. 장거리 콜은 모수에서 빼고, 같은 동네 5~10분 회전이 나온 곳을 먼저 봅니다.' },
-  { id: 'mid', emoji: '🚗', name: '중거리', full: '중거리', desc: '25~45분',
-    cut: '중거리 기준 — 운행 26~44분 · 7~18km · 2~3.5만 콜만 모아 분석합니다.' },
-  { id: 'long', emoji: '🛣️', name: '장거리', full: '장거리', desc: '45분+',
-    cut: '장거리 기준 — 운행 45분 이상 · 18km+ · 3.5만+ 고단가 콜만 모아 분석합니다.' },
+  { id: 'bbang', emoji: '⚡', name: '삥', full: '삥', desc: '10분↓',
+    cut: '삥 기준 — 운행 10분 이하 콜만 모아 분석합니다. 요금·거리와 상관없이 10분 이하면 삥입니다(3만원 콜이어도 삥). 같은 동네 회전이 나온 곳을 먼저 봅니다.' },
+  { id: 'short', emoji: '🏃', name: '단거리', full: '단거리', desc: '11~20분',
+    cut: '단거리 기준 — 운행 11~20분 콜만 모아 분석합니다.' },
+  { id: 'mid', emoji: '🚗', name: '중거리', full: '중거리', desc: '21~39분',
+    cut: '중거리 기준 — 운행 21~39분 콜만 모아 분석합니다.' },
+  { id: 'long', emoji: '🛣️', name: '장거리', full: '장거리', desc: '40분+',
+    cut: '장거리 기준 — 운행 40분 이상 콜만 모아 분석합니다.' },
   { id: 'mix', emoji: '🔀', name: '믹스', full: '믹스', desc: '전체',
-    cut: '믹스 기준 — 거리 구분 없이 전체 콜로 시간당 순수익을 봅니다.' }
+    cut: '믹스 기준 — 시간 구분 없이 전체 콜로 시간당 순수익을 봅니다.' }
 ];
-function styleInfo(id) { return RUN_STYLES.find(s => s.id === id) || RUN_STYLES[3]; }
+function styleInfo(id) { return RUN_STYLES.find(s => s.id === id) || RUN_STYLES[4]; }
 let runStyle = (function () {
   const v = localStorage.getItem(STYLE_KEY) || '';
   return RUN_STYLES.some(s => s.id === v) ? v : 'mix';
@@ -3570,48 +3572,40 @@ function setRunStyle(id) {
   openRideId = null;
   renderLog();
 }
-/** 콜 한 건의 거리 구분 — 운행 시간 우선, 없으면 거리, 그것도 없으면 요금. */
+/** 콜 한 건의 거리 구분 — 오직 운행 시간(분)만: 10분 이하 삥 · 11~20분 단거리 · 21~39분 중거리 · 40분 이상 장거리.
+    요금·거리는 쓰지 않는다(10분 콜이 3만원이어도 삥). 시간이 없으면 null — 금액으로 짐작하지 않는다. */
 function callBand(r) {
   const run = runMinOf(r), tot = totalMinOf(r);
   const t = (run != null && run > 0) ? run : (tot != null && tot > 0 ? tot : null);
-  const km = Number(r.ride_km) || 0;
-  const net = rideNet(r);
-  if (t != null) {
-    if (t >= 45 || (km >= 18 && t >= 30)) return 'long';
-    if (t <= 25) return 'short';
-    return 'mid';
-  }
-  if (km > 0) return km >= 18 ? 'long' : (km <= 7 ? 'short' : 'mid');
-  if (net >= 35000) return 'long';
-  if (net <= 20000) return 'short';
-  return 'mid';
+  if (t == null) return null;
+  if (t <= 10) return 'bbang';
+  if (t <= 20) return 'short';
+  if (t < 40) return 'mid';
+  return 'long';
 }
-const BAND_NAME = { short: '삥', mid: '중거리', long: '장거리' };
+const BAND_NAME = { bbang: '삥', short: '단거리', mid: '중거리', long: '장거리' };
 /** 출발·도착이 같은 동네인가 — 청담동→청담동 같은 회전 콜. */
 function sameDongOf(r) {
   const a = dongOf(r.origin), b = dongOf(r.destination);
   return (a && b && a === b) ? a : '';
 }
-/** 삥 중의 삥 — 같은 동네 회전, 운행 10분 이내, 또는 5km 이내 단거리. */
+/** 삥 중의 삥 — 같은 동네 회전, 또는 운행 5분 이내 초단거리. (삥은 모두 10분 이하라 5분이 그 안의 최단) */
 function isQuickBbang(r) {
   if (sameDongOf(r)) return true;
   const run = runMinOf(r), tot = totalMinOf(r);
   const t = (run != null && run > 0) ? run : (tot != null && tot > 0 ? tot : null);
-  const km = Number(r.ride_km) || 0;
-  if (t != null && t <= 10) return true;
-  if (km > 0 && km <= 5 && (t == null || t <= 15)) return true;
-  return false;
+  return t != null && t >= 1 && t <= 5;
 }
 
 /**
  * 하루치 운행을 고른 스타일 기준으로 계산해 (1) 콜마다 배지·1줄 코칭,
  * (2) 시간대·동네·앱등급 요약, (3) 다음 근무 전략을 만든다.
- * 스타일(삥·중거리·장거리)을 고르면 그 거리대 콜만 모수로 쓰고, 나머지는 "밖"으로 표시만 한다.
+ * 스타일(삥·단거리·중거리·장거리)을 고르면 그 시간대 콜만 모수로 쓰고, 나머지는 "밖"으로 표시만 한다.
  */
 function analyzeDay(rides, all, style) {
   const stId = (style && RUN_STYLES.some(s => s.id === style)) ? style : runStyle;
   const info = styleInfo(stId);
-  const bandKey = stId === 'bbang' ? 'short' : stId;   // 스타일 id(bbang) ↔ 거리 구분(short)
+  const bandKey = stId;   // 스타일 id 가 곧 거리 구분 키(bbang/short/mid/long, mix 는 전체)
   const out = {
     rows: [], bands: [], dongs: [], grades: [], strategy: [], sample: 0, warn: '',
     style: stId, styleName: info.name, dayCount: 0, styleCount: 0, quickCount: 0, empty: false,
@@ -3631,7 +3625,7 @@ function analyzeDay(rides, all, style) {
     return (use && use > 0) ? rideNet(r) / use : null;
   };
 
-  /* 스타일 모수 — 삥·중거리·장거리는 그 거리대 콜만, 믹스는 전체.
+  /* 스타일 모수 — 삥·단거리·중거리·장거리는 그 시간대 콜만, 믹스는 전체.
      장거리 콜을 삥 모수에 두면 "삥이 어디서 많이 나오는지"가 흐려진다. */
   const pop = stId === 'mix' ? inc : inc.filter(r => callBand(r) === bandKey);
   out.styleCount = pop.length;
@@ -3740,19 +3734,24 @@ function analyzeDay(rides, all, style) {
 
     // 스타일 밖 콜 — 모수에서 빠진 이유를 먼저 알려 준다
     if (stId !== 'mix' && bnd !== bandKey) {
-      const lbl = BAND_NAME[bnd] || '다른';
+      const lbl = BAND_NAME[bnd] || '시간 미기록';
       badge = { kind: 'out', label: '➖ ' + info.name + ' 밖' };
-      if (stId === 'bbang') {
+      if (bnd == null) {
+        coach = '<b>' + timeTxt + '</b> — 운행 시간이 아직 없어 ' + info.name + ' 모수에서 뺐습니다. 요금·거리로는 시간대를 짐작하지 않습니다 — 운행 시작·완료가 찍히면 다시 계산됩니다.';
+      } else if (stId === 'bbang') {
         coach = '<b>' + timeTxt + '</b> — ' + lbl + ' 콜이라 삥 분석에서 뺐습니다. ' +
-          (t != null && t >= 45 ? '이 한 건이면 삥 두세 건 값의 회전을 놓친 셈입니다. ' : '') +
+          (t != null && t >= 40 ? '이 한 건이면 삥 여러 건 회전을 놓친 셈입니다. ' : '') +
           (pickup >= 800 ? '배정후이동 ' + fmtM(pickup) + '까지 붙었습니다. ' : '') +
-          '삥 위주로 도는 날엔 요금이 충분할 때만 잡으세요.';
+          '삥 위주로 도는 날엔 20분 넘는 콜은 회전 흐름을 끊으니 필요할 때만 잡으세요.';
+      } else if (stId === 'short') {
+        coach = '<b>' + timeTxt + '</b> — ' + lbl + ' 콜이라 단거리 분석에서 뺐습니다. ' +
+          (bnd === 'bbang' ? '10분 이하 삥은 회전으로 메우는 쪽이 낫습니다.' : '20분이 넘는 콜은 단거리 흐름을 끊습니다 — 단거리 기준에선 뺐습니다.');
       } else if (stId === 'mid') {
         coach = '<b>' + timeTxt + '</b> — ' + lbl + ' 콜이라 중거리 분석에서 뺐습니다. ' +
-          (bnd === 'short' ? '짧은 콜은 회전으로만 메워지니, 중거리 콜이 뜰 시간대를 따로 잡는 게 좋습니다.' : '장콜 한 건이 하루 흐름을 끊습니다 — 중거리 기준에선 뺍니다.');
+          (bnd === 'long' ? '40분 넘는 장콜 한 건이 하루 흐름을 끊습니다.' : '20분 이하 짧은 콜은 회전으로만 메워지니, 21~39분 콜이 뜰 시간대를 따로 잡는 게 좋습니다.');
       } else {
         coach = '<b>' + timeTxt + '</b> — ' + lbl + ' 콜이라 장거리 분석에서 뺐습니다. ' +
-          (bnd === 'short' ? '고단가 콜만 모아 보려면 이런 콜은 대기 시간을 뺏습니다.' : '중거리 콜은 건당 단가가 낮아 장거리 기준에선 제외했습니다.');
+          (bnd === 'mid' ? '21~39분 중거리는 40분에 못 미쳐 장거리 기준에선 제외했습니다.' : '40분 이상 콜만 모아 보려면 짧은 콜은 대기 시간을 뺏습니다.');
       }
       return { badge: badge, coach: coach };
     }
@@ -3762,7 +3761,7 @@ function analyzeDay(rides, all, style) {
       const sameD = sameDongOf(r);
       if (isQuickBbang(r) && (wv == null || wv < 15)) {
         badge = { kind: 'quick', label: '💎 삥 중 삥' };
-        coach = '<b>' + timeTxt + '</b> — ' + (sameD ? '같은 동네 <b>' + esc(sameD) + '→' + esc(sameD) + '</b> 회전' : (t != null && t <= 10 ? '10분 이내 초단거리' : '5km 이내 단거리')) +
+        coach = '<b>' + timeTxt + '</b> — ' + (sameD ? '같은 동네 <b>' + esc(sameD) + '→' + esc(sameD) + '</b> 회전' : '5분 이내 초단거리') +
           (wv != null ? ' · 다음 콜까지 ' + wv + '분' : '') + '. 업소↔업소는 발렛이 주차를 맡아 주차·복귀 로스가 없으니, 삥은 이런 회전을 끊김 없이 이어 붙이는 게 답입니다.';
       } else if (wv != null && wv >= 15) {
         badge = { kind: 'wait', label: '⏱ 공백' };
@@ -3778,19 +3777,35 @@ function analyzeDay(rides, all, style) {
           (wv != null ? '다음 콜까지 ' + wv + '분. ' : '') + '이 자리·시간대를 기억하세요.';
       } else {
         badge = { kind: 'plain', label: '⚡ 삥' };
-        coach = '<b>' + timeTxt + '</b> — 25분 이하 회전 콜' + (wv != null ? ', 다음 콜까지 ' + wv + '분' : '') + '. 무난한 삥 회전입니다.';
+        coach = '<b>' + timeTxt + '</b> — 10분 이하 회전 콜' + (wv != null ? ', 다음 콜까지 ' + wv + '분' : '') + '. 무난한 삥 회전입니다.';
+      }
+    } else if (stId === 'short') {
+      if (wv != null && wv >= 20) {
+        badge = { kind: 'wait', label: '⏱ 연계끊김' };
+        coach = '<b>다음 콜까지 ' + wv + '분</b> — 11~20분 단거리 한 건을 대기로 반납한 셈입니다. ' +
+          (alt ? '<b>' + esc(alt.dong) + '</b> 쪽 대기가 더 짧았습니다.' : '완료 후 대기 짧은 권역으로 붙으세요.');
+      } else if (mv >= 10 || pickup >= 1000) {
+        badge = { kind: 'move', label: '🚗 이동김' };
+        coach = '<b>배정후이동 ' + mv + '분' + (pickup ? ' · ' + fmtM(pickup) : '') + '</b> — 단거리 한 건 값이 이동에서 빠졌습니다. 500m 넘는 콜은 다음 콜을 놓칩니다.';
+      } else if (pm != null && medPerMin > 0 && pm >= medPerMin * 1.1) {
+        badge = { kind: 'good', label: '👍 단거리 알짜' };
+        coach = '<b>' + timeTxt + '</b> — 단거리 평균(' + Math.round(medPerMin) + '원/분)보다 ' + Math.round((pm / medPerMin - 1) * 100) + '% 높은 회전입니다. ' +
+          (wv != null ? '다음 콜까지 ' + wv + '분. ' : '') + '이 자리·시간대를 기억하세요.';
+      } else {
+        badge = { kind: 'plain', label: '🏃 단거리' };
+        coach = '<b>' + timeTxt + '</b> — 11~20분 단거리 콜' + (wv != null ? ', 다음 콜까지 ' + wv + '분' : '') + '. 무난하게 지나간 콜입니다.';
       }
     } else if (stId === 'mid') {
       if (wv != null && wv >= 20) {
         badge = { kind: 'wait', label: '⏱ 연계끊김' };
         coach = '<b>다음 콜까지 ' + wv + '분</b> — ' + won(net) + ' 중거리 콜 하나를 대기로 반납한 셈입니다. ' +
           (alt ? '<b>' + esc(alt.dong) + '</b> 쪽 대기가 더 짧았습니다.' : '완료 후 대기 짧은 권역으로 붙으세요.');
-      } else if (net >= 20000 && net <= 35000 && t != null) {
+      } else if (pm != null && medPerMin > 0 && pm >= medPerMin * 1.05) {
         badge = { kind: 'good', label: '🎯 중거리 알짜' };
-        coach = '<b>' + timeTxt + '</b> — 2~3.5만 중거리 구간입니다. ' + (wv != null ? '다음 콜까지 ' + wv + '분 — 연계도 좋습니다.' : '완료 동네에서 다음 콜을 잡으세요.');
+        coach = '<b>' + timeTxt + '</b> — 21~39분 중거리 중 분당 수익이 좋은 콜입니다. ' + (wv != null ? '다음 콜까지 ' + wv + '분 — 연계도 좋습니다.' : '완료 동네에서 다음 콜을 잡으세요.');
       } else {
         badge = { kind: 'plain', label: '🚗 중거리' };
-        coach = '<b>' + timeTxt + '</b>' + (wv != null ? ' · 다음 콜까지 ' + wv + '분' : '') + ' — 중거리 기준으로 무난한 콜입니다.';
+        coach = '<b>' + timeTxt + '</b>' + (wv != null ? ' · 다음 콜까지 ' + wv + '분' : '') + ' — 21~39분 중거리 중 무난한 콜입니다.';
       }
     } else if (stId === 'long') {
       if ((wv != null && wv >= 25) || idle >= 4) {
@@ -3798,10 +3813,10 @@ function analyzeDay(rides, all, style) {
         coach = '<b>하차 후 ' + (wv != null ? wv + '분 대기' : '대기') + (idle >= 0.3 ? ' · 자리이동 ' + idle.toFixed(1) + 'km' : '') + '</b> — 외곽 하차 뒤 복귀 콜이 없으면 단가가 그대로 깎입니다. 하차 전에 복귀 동선을 정하세요.';
       } else if (net >= 35000 || (pm != null && medPerMin > 0 && pm >= medPerMin * 1.05)) {
         badge = { kind: 'good', label: '💎 고단가' };
-        coach = '<b>' + timeTxt + '</b> — 장거리 ' + won(net) + ' · 복귀 대기 ' + (wv != null ? wv + '분' : '짧음') + '. 장거리 기준에 맞는 콜입니다.';
+        coach = '<b>' + timeTxt + '</b> — 장거리 ' + won(net) + ' · 복귀 대기 ' + (wv != null ? wv + '분' : '짧음') + '. 40분 이상 콜 중 건당 단가가 좋은 쪽입니다.';
       } else {
         badge = { kind: 'plain', label: '🛣 장거리' };
-        coach = '<b>' + timeTxt + '</b> — 장거리 기준에선 단가가 낮은 쪽입니다. 건당 ' + won(net) + '을 기준으로 잡으세요.';
+        coach = '<b>' + timeTxt + '</b> — 40분 이상 콜 중에선 단가가 낮은 쪽입니다. 건당 ' + won(net) + '을 기준으로 잡으세요.';
       }
     } else if (longWait || bigIdle) {
       badge = { kind: 'wait', label: '⏱ 대기김' };
@@ -3869,9 +3884,9 @@ function analyzeDay(rides, all, style) {
       out.strategy.push('서버 표본 ' + (mostBand ? mostBand.label : '같은 시간대') + '에 <b>' + esc(srv.dong) + '</b> 콜이 ' + srv.count + '건으로 가장 많았습니다 — 반경 안이면 다음 대기 후보(표본엔 거리 구분 없음).');
     }
     if (out.quickCount) {
-      out.strategy.push('같은 동네·10분 이내 <b>초단거리 삥 ' + out.quickCount + '건</b> — 상권(업소↔업소) 회전은 발렛이 주차를 맡아 로스가 없습니다. 이 회전을 몇 번 이어 붙이느냐가 삥의 수익입니다.');
+      out.strategy.push('같은 동네 회전·<b>5분 이내 초단거리 삥 ' + out.quickCount + '건</b> — 상권(업소↔업소) 회전은 발렛이 주차를 맡아 로스가 없습니다. 이 회전을 몇 번 이어 붙이느냐가 삥의 수익입니다.');
     } else {
-      out.strategy.push('오늘은 같은 동네·10분 이내 초단거리 삥이 <b>0건</b> — 짧은 콜은 나왔지만 권역을 넘나들었습니다. 청담·신사처럼 같은 상권으로 돌아오는 자리를 먼저 잡으세요.');
+      out.strategy.push('오늘은 같은 동네 회전·5분 이내 초단거리 삥이 <b>0건</b> — 짧은 콜은 나왔지만 권역을 넘나들었습니다. 청담·신사처럼 같은 상권으로 돌아오는 자리를 먼저 잡으세요.');
     }
     const homeLoss = pop.filter(r => (waitOfRide.get(r.id) || 0) >= 15 || (r.idle_km || 0) >= 1.5);
     if (homeLoss.length) {
@@ -3880,14 +3895,29 @@ function analyzeDay(rides, all, style) {
     } else if (out.avgGap != null && out.avgGap >= 10) {
       out.strategy.push('콜 사이 공백 평균 <b>' + out.avgGap + '분</b> · 배정후이동 평균 <b>' + fmtM(popPickupM) + '</b> — 삥은 공백이 곧 손실입니다. 500m 넘는 콜은 회전을 끊습니다.');
     } else if (cutCount > 0) {
-      out.strategy.push('삥 밖 <b>' + cutCount + '건</b>은 분석에서 뺐습니다 — 삥 회전은 25분 이하 콜만 모아야 정확합니다. 배정후이동 평균 <b>' + fmtM(popPickupM) + '</b>.');
+      out.strategy.push('삥 밖 <b>' + cutCount + '건</b>은 분석에서 뺐습니다 — 삥 회전은 10분 이하 콜만 모아야 정확합니다. 배정후이동 평균 <b>' + fmtM(popPickupM) + '</b>.');
+    }
+  } else if (stId === 'short') {
+    if (topDong) {
+      out.strategy.push('<b>' + esc(topDong.dong) + '</b>에서 단거리 ' + topDong.count + '건 · 평균 대기 ' + topDong.avgWait + '분 — 11~20분 콜을 이어 받기 좋은 권역입니다.');
+    }
+    if (mostBand) {
+      out.strategy.push('<b>' + mostBand.label + '</b>에 단거리 ' + mostBand.count + '건 · 건당 ' + won(out.avgNet) + ' — 이 시간대에 11~20분 콜이 몰립니다.');
+    }
+    if (bestGrade) {
+      out.strategy.push('<b>' + appLabel(bestGrade.app) + ' ' + (GRADE_INFO[bestGrade.grade] || GRADE_INFO.normal)[0] + '</b> 분당 ' + Math.round(bestGrade.perMin) + '원 · ' + bestGrade.count + '건 — 단거리는 회전이 빨라 다음 콜과 이어 붙이는 게 값이 남습니다.');
+    }
+    if (out.avgGap != null) {
+      out.strategy.push('콜 사이 평균 공백 <b>' + out.avgGap + '분</b>' +
+        (slowDong && slowDong.avgWait > out.avgGap + 8 ? ' · ' + esc(slowDong.dong) + '은 ' + slowDong.avgWait + '분' : '') +
+        ' — 완료 동네에서 다음 콜이 잡혀야 단거리 회전이 살아납니다.');
     }
   } else if (stId === 'mid') {
     if (topDong) {
       out.strategy.push('<b>' + esc(topDong.dong) + '</b>에서 중거리 ' + topDong.count + '건 · 평균 대기 ' + topDong.avgWait + '분 — 완료 후 다시 붙기 좋은 권역입니다.');
     }
     if (mostBand) {
-      out.strategy.push('<b>' + mostBand.label + '</b>에 중거리 ' + mostBand.count + '건 · 건당 ' + won(out.avgNet) + ' — 이 시간대에 중거리 콜이 몰립니다.');
+      out.strategy.push('<b>' + mostBand.label + '</b>에 21~39분 중거리 ' + mostBand.count + '건 · 건당 ' + won(out.avgNet) + ' — 이 시간대에 중거리 콜이 몰립니다.');
     }
     if (bestGrade) {
       out.strategy.push('<b>' + appLabel(bestGrade.app) + ' ' + (GRADE_INFO[bestGrade.grade] || GRADE_INFO.normal)[0] + '</b> 분당 ' + Math.round(bestGrade.perMin) + '원 · ' + bestGrade.count + '건 — 중거리는 다음 콜로 이어지는 등급을 골라야 값이 남습니다.');
@@ -4385,7 +4415,7 @@ function summaryTableHtml(an, s) {
    (표의 대기 칸과 겹치는 '앞 콜 후 N분 · 다음 N분' 나열은 넣지 않는다.) */
 function aiAdvice(r, a, i, mv, rn, wait, hasNext, nxt) {
   if (r.excluded) return '순수익에서 뺀 콜입니다. 행을 눌러 되살릴 수 있습니다.';
-  const tt = totalMinOf(r);
+  const tt = (rn != null && rn > 0) ? rn : totalMinOf(r);
   const pm = (rn != null && rn > 0) ? Math.round(rideNet(r) / rn) : null;
   const kind = a && a.badge ? a.badge.kind : null;
   const pmTxt = (pm != null && isFinite(pm) && pm > 0) ? pm.toLocaleString('ko-KR') + '원/분' : '';

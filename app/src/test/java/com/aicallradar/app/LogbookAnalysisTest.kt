@@ -80,18 +80,32 @@ class LogbookAnalysisTest {
     }
 
     @Test
-    fun bandsFollowRunMinutesThenDistanceThenFare() {
-        assertEquals(RideBand.SHORT, LogbookAnalysis.bandOf(ride("a", at(10, 19, 0), runMin = 12)))
-        assertEquals(RideBand.MID, LogbookAnalysis.bandOf(ride("b", at(10, 19, 0), runMin = 35)))
-        assertEquals(RideBand.LONG, LogbookAnalysis.bandOf(ride("c", at(10, 19, 0), runMin = 50)))
-        // 시간이 없으면 거리로
-        val noTime = RideEntry(id = "d", acceptedAt = at(10, 19, 0), app = "kakao", origin = "역삼동",
+    fun bandsFollowRunMinutesOnly() {
+        assertEquals(RideBand.BBANG, LogbookAnalysis.bandOf(ride("a", at(10, 19, 0), runMin = 10)))
+        assertEquals(RideBand.SHORT, LogbookAnalysis.bandOf(ride("b", at(10, 19, 0), runMin = 15)))
+        assertEquals(RideBand.MID, LogbookAnalysis.bandOf(ride("c", at(10, 19, 0), runMin = 30)))
+        assertEquals(RideBand.LONG, LogbookAnalysis.bandOf(ride("d", at(10, 19, 0), runMin = 45)))
+        // 경계값: 10분 이하 삥 · 11~20분 단거리 · 21~39분 중거리 · 40분 이상 장거리
+        assertEquals(RideBand.SHORT, LogbookAnalysis.bandOf(ride("e", at(10, 19, 0), runMin = 20)))
+        assertEquals(RideBand.MID, LogbookAnalysis.bandOf(ride("f", at(10, 19, 0), runMin = 21)))
+        assertEquals(RideBand.MID, LogbookAnalysis.bandOf(ride("g", at(10, 19, 0), runMin = 39)))
+        assertEquals(RideBand.LONG, LogbookAnalysis.bandOf(ride("h", at(10, 19, 0), runMin = 40)))
+        // 시간이 없으면 요금·거리로 짐작하지 않고 분류에서 뺀다
+        val noTime = RideEntry(id = "i", acceptedAt = at(10, 19, 0), app = "kakao", origin = "역삼동",
             destination = "판교", fare = 30000, rideDistKm = 20.0)
-        assertEquals(RideBand.LONG, LogbookAnalysis.bandOf(noTime))
-        // 거리도 없으면 요금으로
-        val fareOnly = RideEntry(id = "e", acceptedAt = at(10, 19, 0), app = "kakao", origin = "역삼동",
-            destination = "판교", fare = 12000)
-        assertEquals(RideBand.SHORT, LogbookAnalysis.bandOf(fareOnly))
+        assertNull("시간 없는 콜은 금액·거리로 분류하지 않는다", LogbookAnalysis.bandOf(noTime))
+    }
+
+    /** 사용자 확정(2026-12-11): 10분 이하 콜은 3만원짜리여도 무조건 삥 — 금액은 기준이 아니다. */
+    @Test
+    fun tenMinuteThirtyThousandWonCallIsBbang() {
+        val pricey = ride("p", at(10, 19, 0), runMin = 10, fare = 30000, rideKm = 9.0)
+        assertEquals(RideBand.BBANG, LogbookAnalysis.bandOf(pricey))
+        val an = LogbookAnalysis.analyze(listOf(pricey), RunStyle.BBANG)
+        assertEquals(1, an.styleCount)
+        assertEquals(AiBadge.PLAIN, an.rows[0].badge?.kind)
+        assertEquals("⚡ 삥", an.rows[0].badge?.label)
+        assertTrue(an.rows[0].coach.contains("운행 10분"))
     }
 
     @Test
@@ -120,7 +134,7 @@ class LogbookAnalysisTest {
 
     @Test
     fun styleChipKeepsOnlyThatBandsCallsAndMarksTheRest() {
-        val bbang = ride("b1", at(10, 19, 0), runMin = 12, fare = 9000)
+        val bbang = ride("b1", at(10, 19, 0), runMin = 5, fare = 9000, origin = "청담동", dest = "청담동")
         val long = ride("l1", at(10, 19, 30), runMin = 55, fare = 42000, rideKm = 30.0)
 
         val bbangAn = LogbookAnalysis.analyze(listOf(bbang, long), RunStyle.BBANG)
@@ -164,10 +178,10 @@ class LogbookAnalysisTest {
 
     @Test
     fun waitingRideIsCalledOutAsGap() {
-        val first = ride("a", at(10, 19, 0), startMin = 5, runMin = 20)
-        val second = ride("b", at(10, 19, 55), startMin = 5, runMin = 15)
+        val first = ride("a", at(10, 19, 0), startMin = 5, runMin = 10)
+        val second = ride("b", at(10, 19, 45), startMin = 5, runMin = 10)
         val an = LogbookAnalysis.analyze(listOf(first, second), RunStyle.BBANG)
-        // 첫 콜은 운영 시작 19:05, 완료 19:25 → 2번 콜 배정 19:55 = 30분 공백
+        // 첫 콜은 운영 시작 19:05, 완료 19:15 → 2번 콜 배정 19:45 = 30분 공백
         assertEquals(30, LogbookAnalysis.waitsOf(listOf(first, second))[1])
         val secondRow = an.rows[1]
         assertEquals(AiBadge.WAIT, secondRow.badge?.kind)

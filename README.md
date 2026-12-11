@@ -124,6 +124,26 @@
 `CallParser` 는 `출발` 다음 줄의 `바로 길안내` 버튼과 `도착지 확인 중`·`동 수집 대기` 같은 상태 문구를 주소로 읽지 않고,
 `내 반경 500m · 중랑구 묵동` 에서는 머리말을 떼고 `중랑구 묵동` 만 남깁니다.
 
+## 운행 구간 — 운행 시간만으로 5칩 (v1.0.24)
+
+사용자 확정(2026-12-11): 삥·거리대 기준은 **오직 운행 시간(분)** 이고, 금액·거리는 쓰지 않습니다
+("삥 가격이 10분 이하래도 어쩔 때는 막 3만 원까지도 올라가고 … 금액은 하지 말고 분, 걸리는 시간 가지고 계산").
+
+| 칩 | 운행 시간 |
+|---|---|
+| ⚡ 삥 (`BBANG`) | **10분 이하** — 3만원 콜이어도 삥 |
+| 🏃 단거리 (`SHORT`) | **11~20분** |
+| 🚗 중거리 (`MID`) | **21~39분** |
+| 🛣 장거리 (`LONG`) | **40분 이상** |
+| 🔀 믹스 (`MIX`) | 전체 |
+
+- `RideBand` 도 `BBANG(삥) · SHORT(단거리) · MID(중거리) · LONG(장거리)` 로 나눴고, `LogbookAnalysis.bandOf()` 는
+  운행 시작→완료(없으면 배정→완료) 시간만 봅니다. 시간이 아직 없는 콜은 `null` — 요금·거리로 짐작하지 않고 스타일 모수에서 뺍니다.
+- `RunStyle` 의 `desc`/`cut` 안내도 `10분↓`·`11~20분`·`21~39분`·`40분+` 만 적습니다(7km·2만 같은 금액·거리 문구 삭제).
+- "삥 중의 삥"은 같은 동네 회전 또는 운행 5분 이내로 좁혔습니다(삥 자체가 모두 10분 이하라서).
+- 단위 테스트: `10분·30,000원 = 삥`, `15분 = 단거리`, `30분 = 중거리`, `45분 = 장거리`, 경계 20/21/39/40분,
+  시간 없는 콜 = 분류 제외. 웹(`index.html`)·피클 미니앱도 같은 기준으로 맞췄습니다.
+
 ## 운행일지 스타일 칩 강조 이동 (v1.0.23)
 
 사용자 제보(2026-12-11): 운행 표 · AI 분석 위의 `⚡ 삥 · 🚗 중거리 · 🛣 장거리 · 🔀 믹스` 칩을 눌러도
@@ -417,7 +437,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 24 · versionName 1.0.23)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 25 · versionName 1.0.24)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

@@ -143,7 +143,7 @@ class LogbookPanelTest {
         val activity = launch()
 
         val chips = texts(activity.findViewById(R.id.logStyleHost))
-        for (name in listOf("삥", "중거리", "장거리", "믹스")) {
+        for (name in listOf("삥", "단거리", "중거리", "장거리", "믹스")) {
             assertTrue("스타일 칩 '$name': $chips", chips.contains(name))
         }
         assertTrue(texts(activity.findViewById(R.id.logStyleCut)).first().startsWith("믹스 기준"))
@@ -177,13 +177,13 @@ class LogbookPanelTest {
         val accent = activity.getColor(R.color.accent)
         val muted = activity.getColor(R.color.muted)
 
-        for (name in listOf("삥", "중거리", "장거리", "믹스")) {
+        for (name in listOf("삥", "단거리", "중거리", "장거리", "믹스")) {
             findRowWith(host, name)!!.performClick()
             shadowOf(activity.mainLooper).idle()
 
             assertEquals("$name 누른 뒤 강조", listOf(name), selectedStyleNames(host))
             // 켜진 칩은 파란 글자, 꺼진 칩은 회색 글자 — 배경(bg_style_on/off)과 같은 상태를 따라간다
-            for (other in listOf("삥", "중거리", "장거리", "믹스")) {
+            for (other in listOf("삥", "단거리", "중거리", "장거리", "믹스")) {
                 val label = chipNameView(host, other)
                 assertEquals(
                     "$name 누른 뒤 '$other' 글자색",
@@ -214,7 +214,7 @@ class LogbookPanelTest {
 
     /** 강조된(파란) 칩의 이름 — isSelected 가 켜진 칩에 적힌 스타일 이름. */
     private fun selectedStyleNames(host: LinearLayout): List<String> {
-        val names = listOf("삥", "중거리", "장거리", "믹스")
+        val names = listOf("삥", "단거리", "중거리", "장거리", "믹스")
         val out = mutableListOf<String>()
         for (i in 0 until host.childCount) {
             val chip = host.getChildAt(i)

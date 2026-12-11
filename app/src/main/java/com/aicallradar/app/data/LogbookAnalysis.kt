@@ -14,10 +14,11 @@ import kotlin.math.roundToInt
  *
  * - 콜마다: 배지(💎 삥 중 삥 · ⏱ 공백 · 🚗 이동김 …) + 1줄 코칭 + 표 아래 AI 분석 칸의 조언 한 문장
  * - 하루: 시간대(2시간) · 동네 · 앱등급 요약과 다음 근무 전략
- * - 스타일(⚡삥 · 🚗중거리 · 🛣장거리 · 🔀믹스)을 고르면 그 거리대 콜만 모수로 쓴다.
+ * - 스타일(⚡삥 · 🏃단거리 · 🚗중거리 · 🛣장거리 · 🔀믹스)을 고르면 그 시간대 콜만 모수로 쓴다.
+ *   구분은 **오직 운행 시간(분)** — 요금·거리는 쓰지 않는다(10분 콜이 3만원이어도 삥).
  */
 
-/** 운행 스타일 — 고른 거리대 콜만 모아 분석한다. */
+/** 운행 스타일 — 고른 시간대 콜만 모아 분석한다. */
 enum class RunStyle(
     val id: String,
     val emoji: String,
@@ -27,26 +28,31 @@ enum class RunStyle(
     val cut: String
 ) {
     BBANG(
-        "bbang", "⚡", "삥", "삥(단거리)", "25분↓",
-        "삥 기준 — 운행 25분 이하 · 7km·2만 이하 콜만 모아 분석합니다. 장거리 콜은 모수에서 빼고, 같은 동네 5~10분 회전이 나온 곳을 먼저 봅니다."
+        "bbang", "⚡", "삥", "삥", "10분↓",
+        "삥 기준 — 운행 10분 이하 콜만 모아 분석합니다. 요금·거리와 상관없이 10분 이하면 삥입니다(3만원 콜이어도 삥). 같은 동네 회전이 나온 곳을 먼저 봅니다."
+    ),
+    SHORT(
+        "short", "🏃", "단거리", "단거리", "11~20분",
+        "단거리 기준 — 운행 11~20분 콜만 모아 분석합니다."
     ),
     MID(
-        "mid", "🚗", "중거리", "중거리", "25~45분",
-        "중거리 기준 — 운행 26~44분 · 7~18km · 2~3.5만 콜만 모아 분석합니다."
+        "mid", "🚗", "중거리", "중거리", "21~39분",
+        "중거리 기준 — 운행 21~39분 콜만 모아 분석합니다."
     ),
     LONG(
-        "long", "🛣️", "장거리", "장거리", "45분+",
-        "장거리 기준 — 운행 45분 이상 · 18km+ · 3.5만+ 고단가 콜만 모아 분석합니다."
+        "long", "🛣️", "장거리", "장거리", "40분+",
+        "장거리 기준 — 운행 40분 이상 콜만 모아 분석합니다."
     ),
     MIX(
         "mix", "🔀", "믹스", "믹스", "전체",
-        "믹스 기준 — 거리 구분 없이 전체 콜로 시간당 순수익을 봅니다."
+        "믹스 기준 — 시간 구분 없이 전체 콜로 시간당 순수익을 봅니다."
     );
 
     /** 이 스타일이 모으는 거리 구분. 믹스는 전체라 null. */
     val band: RideBand?
         get() = when (this) {
-            BBANG -> RideBand.SHORT
+            BBANG -> RideBand.BBANG
+            SHORT -> RideBand.SHORT
             MID -> RideBand.MID
             LONG -> RideBand.LONG
             MIX -> null
@@ -57,9 +63,10 @@ enum class RunStyle(
     }
 }
 
-/** 콜 한 건의 거리 구분 — 삥 · 중거리 · 장거리. */
+/** 콜 한 건의 거리 구분 — 삥 · 단거리 · 중거리 · 장거리(운행 시간만으로). */
 enum class RideBand(val label: String) {
-    SHORT("삥"),
+    BBANG("삥"),
+    SHORT("단거리"),
     MID("중거리"),
     LONG("장거리")
 }
@@ -183,20 +190,20 @@ object LogbookAnalysis {
         return if (tot != null) tot else null
     }
 
-    /** 거리 구분 — 운행 시간 우선, 없으면 거리, 그것도 없으면 요금. */
-    fun bandOf(e: RideEntry): RideBand {
-        val t = runOrTotal(e)
-        val km = e.rideDistKm ?: 0.0
-        if (t != null) {
-            if (t >= 45 || (km >= 18 && t >= 30)) return RideBand.LONG
-            if (t <= 25) return RideBand.SHORT
-            return RideBand.MID
+    /**
+     * 거리 구분 — **오직 운행 시간(분)으로만** 나눈다:
+     * 10분 이하 삥 · 11~20분 단거리 · 21~39분 중거리 · 40분 이상 장거리.
+     * 요금·거리는 쓰지 않는다(10분 콜이 3만원이어도 삥). 운행 시작~완료(없으면 배정~완료) 시각이
+     * 아직 없어 시간을 모르는 콜은 null — 요금·거리로 짐작하지 않고 분류에서 뺀다.
+     */
+    fun bandOf(e: RideEntry): RideBand? {
+        val t = runOrTotal(e)?.takeIf { it > 0 } ?: return null
+        return when {
+            t <= 10 -> RideBand.BBANG
+            t <= 20 -> RideBand.SHORT
+            t < 40 -> RideBand.MID
+            else -> RideBand.LONG
         }
-        if (km > 0) return if (km >= 18) RideBand.LONG else if (km <= 7) RideBand.SHORT else RideBand.MID
-        val net = e.net
-        if (net >= 35000) return RideBand.LONG
-        if (net <= 20000) return RideBand.SHORT
-        return RideBand.MID
     }
 
     /** 출발·도착이 같은 동네인가 — 청담동→청담동 같은 회전 콜. */
@@ -206,14 +213,11 @@ object LogbookAnalysis {
         return if (a.isNotBlank() && b.isNotBlank() && a == b) a else ""
     }
 
-    /** 삥 중의 삥 — 같은 동네 회전, 운행 10분 이내, 또는 5km 이내 단거리. */
+    /** 삥 중의 삥 — 같은 동네 회전, 또는 운행 5분 이내 초단거리. (삥은 모두 10분 이하라 5분이 그 안의 최단) */
     fun isQuickBbang(e: RideEntry): Boolean {
         if (sameDongOf(e).isNotBlank()) return true
         val t = runOrTotal(e)
-        val km = e.rideDistKm ?: 0.0
-        if (t != null && t <= 10) return true
-        if (km > 0 && km <= 5 && (t == null || t <= 15)) return true
-        return false
+        return t != null && t in 1..5
     }
 
     fun dongOf(text: String?): String {
@@ -343,25 +347,33 @@ object LogbookAnalysis {
 
         // 스타일 밖 콜 — 모수에서 빠진 이유를 먼저 알려 준다
         if (band != null && bnd != band) {
-            val coach = when (style) {
+            val coach = if (bnd == null) {
+                "**$timeTxt** — 운행 시간이 아직 없어 ${style.shortName} 모수에서 뺐습니다. " +
+                    "요금·거리로는 거리대를 짐작하지 않습니다 — 운행 시작·완료가 찍히면 다시 계산됩니다."
+            } else when (style) {
                 RunStyle.BBANG ->
                     "**$timeTxt** — " + bnd.label + " 콜이라 삥 분석에서 뺐습니다. " +
-                        (if (t != null && t >= 45) "이 한 건이면 삥 두세 건 값의 회전을 놓친 셈입니다. " else "") +
+                        (if (t != null && t >= 40) "이 한 건이면 삥 여러 건 회전을 놓친 셈입니다. " else "") +
                         (if (pickup >= 800) "배정후이동 ${fmtM(pickup)}까지 붙었습니다. " else "") +
-                        "삥 위주로 도는 날엔 요금이 충분할 때만 잡으세요."
+                        "삥 위주로 도는 날엔 20분 넘는 콜은 회전 흐름을 끊으니 필요할 때만 잡으세요."
+                RunStyle.SHORT ->
+                    "**$timeTxt** — " + bnd.label + " 콜이라 단거리 분석에서 뺐습니다. " +
+                        (if (bnd == RideBand.BBANG) "10분 이하 삥은 회전으로 메우는 쪽이 낫습니다."
+                        else "20분이 넘는 콜은 단거리 흐름을 끊습니다 — 단거리 기준에선 뺐습니다.")
                 RunStyle.MID ->
                     "**$timeTxt** — " + bnd.label + " 콜이라 중거리 분석에서 뺐습니다. " +
-                        (if (bnd == RideBand.SHORT) "짧은 콜은 회전으로만 메워지니, 중거리 콜이 뜰 시간대를 따로 잡는 게 좋습니다."
-                        else "장콜 한 건이 하루 흐름을 끊습니다 — 중거리 기준에선 뺍니다.")
+                        (if (bnd == RideBand.LONG) "40분 넘는 장콜 한 건이 하루 흐름을 끊습니다."
+                        else "20분 이하 짧은 콜은 회전으로만 메워지니, 21~39분 콜이 뜰 시간대를 따로 잡는 게 좋습니다.")
                 else ->
                     "**$timeTxt** — " + bnd.label + " 콜이라 장거리 분석에서 뺐습니다. " +
-                        (if (bnd == RideBand.SHORT) "고단가 콜만 모아 보려면 이런 콜은 대기 시간을 뺏습니다."
-                        else "중거리 콜은 건당 단가가 낮아 장거리 기준에선 제외했습니다.")
+                        (if (bnd == RideBand.MID) "21~39분 중거리는 40분에 못 미쳐 장거리 기준에선 제외했습니다."
+                        else "40분 이상 콜만 모아 보려면 짧은 콜은 대기 시간을 뺏습니다.")
             }
             return RideAdvice(
                 badge = AiBadge(AiBadge.OUT, "➖ " + style.shortName + " 밖"),
                 coach = coach,
-                advice = "고른 스타일 밖이라 분석에서 뺀 콜입니다. 스타일을 바꾸면 다시 계산됩니다."
+                advice = if (bnd == null) "운행 시간이 없어 분류에서 뺀 콜입니다. 운행 시작·완료가 찍히면 다시 계산됩니다."
+                else "고른 스타일 밖이라 분석에서 뺀 콜입니다. 스타일을 바꾸면 다시 계산됩니다."
             )
         }
 
@@ -374,7 +386,7 @@ object LogbookAnalysis {
                         AiBadge(AiBadge.QUICK, "💎 삥 중 삥"),
                         "**$timeTxt** — " +
                             (if (sameD.isNotBlank()) "같은 동네 **$sameD→$sameD** 회전"
-                            else if (t != null && t <= 10) "10분 이내 초단거리" else "5km 이내 단거리") +
+                            else "5분 이내 초단거리") +
                             (if (wv != null) " · 다음 콜까지 ${wv}분" else "") +
                             ". 업소↔업소는 발렛이 주차를 맡아 주차·복귀 로스가 없으니, 삥은 이런 회전을 끊김 없이 이어 붙이는 게 답입니다.",
                         (if (t != null) "${t}분 빠른 회전" else "빠른 회전") +
@@ -405,11 +417,40 @@ object LogbookAnalysis {
                     )
                     else -> RideAdvice(
                         AiBadge(AiBadge.PLAIN, "⚡ 삥"),
-                        "**$timeTxt** — 25분 이하 회전 콜" + (if (wv != null) ", 다음 콜까지 ${wv}분" else "") + ". 무난한 삥 회전입니다.",
+                        "**$timeTxt** — 10분 이하 회전 콜" + (if (wv != null) ", 다음 콜까지 ${wv}분" else "") + ". 무난한 삥 회전입니다.",
                         (if (t != null) "${t}분 회전" else "회전") +
                             (if (pm != null && pm > 0) " · ${won(pm.roundToInt())}/분" else "") + ". 무난하게 지나간 콜입니다."
                     )
                 }
+            }
+
+            RunStyle.SHORT -> when {
+                wv != null && wv >= 20 -> RideAdvice(
+                    AiBadge(AiBadge.WAIT, "⏱ 연계끊김"),
+                    "**다음 콜까지 ${wv}분** — 11~20분 단거리 한 건을 대기로 반납한 셈입니다. " +
+                        (if (alt != null) "**${alt.dong}** 쪽 대기가 더 짧았습니다." else "완료 후 대기 짧은 권역으로 붙으세요."),
+                    "앞뒤 콜 연결이 끊겼습니다. 다음 콜이 뜰 만한 거점을 미리 정해 두세요."
+                )
+                mv >= 10 || pickup >= 1000 -> RideAdvice(
+                    AiBadge(AiBadge.MOVE, "🚗 이동김"),
+                    "**배정후이동 ${mv}분" + (if (pickup > 0) " · ${fmtM(pickup)}" else "") +
+                        "** — 단거리 한 건 값이 이동에서 빠졌습니다. 500m 넘는 콜은 다음 콜을 놓칩니다.",
+                    "배정후이동 " + (if (mv > 0) "**${mv}분**" else "김") +
+                        (if (pickup > 0) "(${fmtM(pickup)})" else "") +
+                        " — 이동이 길면 다음 콜을 놓칩니다. 500m 넘는 콜은 요금을 보고 잡으세요."
+                )
+                pm != null && medPerMin > 0 && pm >= medPerMin * 1.1 -> RideAdvice(
+                    AiBadge(AiBadge.GOOD, "👍 단거리 알짜"),
+                    "**$timeTxt** — 단거리 평균(${medPerMin}원/분)보다 ${((pm / medPerMin - 1) * 100).roundToInt()}% 높은 회전입니다. " +
+                        (if (wv != null) "다음 콜까지 ${wv}분. " else "") + "이 자리·시간대를 기억하세요.",
+                    "${won(pm.roundToInt())}/분 — 하루 평균보다 높은 알짜 콜입니다. 이 자리·시간대를 기억하세요."
+                )
+                else -> RideAdvice(
+                    AiBadge(AiBadge.PLAIN, "🏃 단거리"),
+                    "**$timeTxt** — 11~20분 단거리 콜" + (if (wv != null) ", 다음 콜까지 ${wv}분" else "") + ". 무난하게 지나간 콜입니다.",
+                    (if (t != null) "${t}분 운행" else "운행") +
+                        (if (pm != null && pm > 0) " · ${won(pm.roundToInt())}/분" else "") + ". 무난하게 지나간 콜입니다."
+                )
             }
 
             RunStyle.MID -> when {
@@ -419,16 +460,15 @@ object LogbookAnalysis {
                         (if (alt != null) "**${alt.dong}** 쪽 대기가 더 짧았습니다." else "완료 후 대기 짧은 권역으로 붙으세요."),
                     "앞뒤 콜 연결이 끊겼습니다. 다음 콜이 뜰 만한 거점을 미리 정해 두세요."
                 )
-                net in 20000..35000 && t != null -> RideAdvice(
+                pm != null && medPerMin > 0 && pm >= medPerMin * 1.05 -> RideAdvice(
                     AiBadge(AiBadge.GOOD, "🎯 중거리 알짜"),
-                    "**$timeTxt** — 2~3.5만 중거리 구간입니다. " +
+                    "**$timeTxt** — 21~39분 중거리 중 분당 수익이 좋은 콜입니다. " +
                         (if (wv != null) "다음 콜까지 ${wv}분 — 연계도 좋습니다." else "완료 동네에서 다음 콜을 잡으세요."),
-                    if (pm != null && pm > 0) "${won(pm.roundToInt())}/분 — 하루 평균보다 높은 알짜 콜입니다. 이 자리·시간대를 기억하세요."
-                    else "2~3.5만 중거리 구간입니다. 완료 동네에서 다음 콜을 이어 잡으세요."
+                    "${won(pm.roundToInt())}/분 — 중거리 평균(${medPerMin}원/분)보다 높은 알짜 콜입니다. 이 자리·시간대를 기억하세요."
                 )
                 else -> RideAdvice(
                     AiBadge(AiBadge.PLAIN, "🚗 중거리"),
-                    "**$timeTxt**" + (if (wv != null) " · 다음 콜까지 ${wv}분" else "") + " — 중거리 기준으로 무난한 콜입니다.",
+                    "**$timeTxt**" + (if (wv != null) " · 다음 콜까지 ${wv}분" else "") + " — 21~39분 중거리 중 무난한 콜입니다.",
                     "무난하게 지나간 중거리 콜입니다" + (if (pm != null && pm > 0) " (분당 ${won(pm.roundToInt())})" else "") + "."
                 )
             }
@@ -443,13 +483,13 @@ object LogbookAnalysis {
                 )
                 net >= 35000 || (pm != null && medPerMin > 0 && pm >= medPerMin * 1.05) -> RideAdvice(
                     AiBadge(AiBadge.GOOD, "💎 고단가"),
-                    "**$timeTxt** — 장거리 ${won(net)} · 복귀 대기 " + (if (wv != null) "${wv}분" else "짧음") + ". 장거리 기준에 맞는 콜입니다.",
-                    "${won(net)} 장거리 — 건당 단가가 기준을 넘었습니다. 이 시간대·출발 권역을 기억하세요."
+                    "**$timeTxt** — 장거리 ${won(net)} · 복귀 대기 " + (if (wv != null) "${wv}분" else "짧음") + ". 40분 이상 콜 중 건당 단가가 좋은 쪽입니다.",
+                    "${won(net)} 장거리 — 건당 단가가 좋습니다. 이 시간대·출발 권역을 기억하세요."
                 )
                 else -> RideAdvice(
                     AiBadge(AiBadge.PLAIN, "🛣 장거리"),
-                    "**$timeTxt** — 장거리 기준에선 단가가 낮은 쪽입니다. 건당 ${won(net)}을 기준으로 잡으세요.",
-                    "장거리 기준에선 단가가 낮은 편입니다. 건당 ${won(net)}을 최저선으로 두고 잡으세요."
+                    "**$timeTxt** — 40분 이상 콜 중에선 단가가 낮은 쪽입니다. 건당 ${won(net)}을 기준으로 잡으세요.",
+                    "40분 이상 장거리 중에선 단가가 낮은 편입니다. 건당 ${won(net)}을 최저선으로 두고 잡으세요."
                 )
             }
 
@@ -653,9 +693,9 @@ object LogbookAnalysis {
                         " — 이 시간대에 대기를 걸어 두면 회전이 붙습니다.")
                 }
                 if (pop.size > 0 && pop.count { isQuickBbang(it) } > 0) {
-                    out.add("같은 동네·10분 이내 **초단거리 삥 ${pop.count { isQuickBbang(it) }}건** — 상권(업소↔업소) 회전은 발렛이 주차를 맡아 로스가 없습니다. 이 회전을 몇 번 이어 붙이느냐가 삥의 수익입니다.")
+                    out.add("같은 동네 회전·**5분 이내 초단거리 삥 ${pop.count { isQuickBbang(it) }}건** — 상권(업소↔업소) 회전은 발렛이 주차를 맡아 로스가 없습니다. 이 회전을 몇 번 이어 붙이느냐가 삥의 수익입니다.")
                 } else {
-                    out.add("오늘은 같은 동네·10분 이내 초단거리 삥이 **0건** — 짧은 콜은 나왔지만 권역을 넘나들었습니다. 청담·신사처럼 같은 상권으로 돌아오는 자리를 먼저 잡으세요.")
+                    out.add("오늘은 같은 동네 회전·5분 이내 초단거리 삥이 **0건** — 짧은 콜은 나왔지만 권역을 넘나들었습니다. 청담·신사처럼 같은 상권으로 돌아오는 자리를 먼저 잡으세요.")
                 }
                 val homeLoss = pop.filter { (waitOf[it.id] ?: 0) >= 15 || (it.idleDistKm ?: 0.0) >= 1.5 }
                 if (homeLoss.isNotEmpty()) {
@@ -664,7 +704,24 @@ object LogbookAnalysis {
                 } else if (avgGap != null && avgGap >= 10) {
                     out.add("콜 사이 공백 평균 **${avgGap}분** · 배정후이동 평균 **${fmtM(popPickupM)}** — 삥은 공백이 곧 손실입니다. 500m 넘는 콜은 회전을 끊습니다.")
                 } else if (cutCount > 0) {
-                    out.add("삥 밖 **${cutCount}건**은 분석에서 뺐습니다 — 삥 회전은 25분 이하 콜만 모아야 정확합니다. 배정후이동 평균 **${fmtM(popPickupM)}**.")
+                    out.add("삥 밖 **${cutCount}건**은 분석에서 뺐습니다 — 삥 회전은 10분 이하 콜만 모아야 정확합니다. 배정후이동 평균 **${fmtM(popPickupM)}**.")
+                }
+            }
+
+            RunStyle.SHORT -> {
+                if (topDong != null) {
+                    out.add("**${topDong.dong}**에서 단거리 ${topDong.count}건 · 평균 대기 ${topDong.avgWait}분 — 11~20분 콜을 이어 받기 좋은 권역입니다.")
+                }
+                if (mostBand != null) {
+                    out.add("**${mostBand.label}**에 단거리 ${mostBand.count}건 · 건당 ${won(avgNet)} — 이 시간대에 11~20분 콜이 몰립니다.")
+                }
+                if (bestGrade != null && bestGrade.perMin != null) {
+                    out.add("**${bestGrade.appLabel()} ${bestGrade.gradeLabel()}** 분당 ${bestGrade.perMin.roundToInt()}원 · ${bestGrade.count}건 — 단거리는 회전이 빨라 다음 콜과 이어 붙이는 게 값이 남습니다.")
+                }
+                if (avgGap != null) {
+                    out.add("콜 사이 평균 공백 **${avgGap}분**" +
+                        (if (slowDong != null && slowDong.avgWait > avgGap + 8) " · ${slowDong.dong}은 ${slowDong.avgWait}분" else "") +
+                        " — 완료 동네에서 다음 콜이 잡혀야 단거리 회전이 살아납니다.")
                 }
             }
 
@@ -673,7 +730,7 @@ object LogbookAnalysis {
                     out.add("**${topDong.dong}**에서 중거리 ${topDong.count}건 · 평균 대기 ${topDong.avgWait}분 — 완료 후 다시 붙기 좋은 권역입니다.")
                 }
                 if (mostBand != null) {
-                    out.add("**${mostBand.label}**에 중거리 ${mostBand.count}건 · 건당 ${won(avgNet)} — 이 시간대에 중거리 콜이 몰립니다.")
+                    out.add("**${mostBand.label}**에 21~39분 중거리 ${mostBand.count}건 · 건당 ${won(avgNet)} — 이 시간대에 중거리 콜이 몰립니다.")
                 }
                 if (bestGrade != null && bestGrade.perMin != null) {
                     out.add("**${bestGrade.appLabel()} ${bestGrade.gradeLabel()}** 분당 ${bestGrade.perMin.roundToInt()}원 · ${bestGrade.count}건 — 중거리는 다음 콜로 이어지는 등급을 골라야 값이 남습니다.")
