@@ -142,6 +142,31 @@ object CallLogStore {
     const val MIGRATE_WINDOW_MS = 60L * 1000L
 
     /**
+     * 예약콜 목록 화면을 보기만 해 맨들어진 수신 콜을 지운다 (v1.0.28, 판당 한 번).
+     *
+     * 화면 이름(`예약콜 리스트`)이나 등급 배지(`프리미엄`)가 출발지·도착지로 저장된 줄은 콜이 아니다.
+     *
+     * @return 지운 줄 수
+     */
+    fun purgeReservedFakeCalls(c: Context): Int {
+        synchronized(lock) {
+            loadLocked(c)
+            val list = cache ?: return 0
+            if (list.isEmpty()) return 0
+            val kept = list.filterNot {
+                ScreenLabels.isReservedLabel(it.origin) || ScreenLabels.isReservedLabel(it.destination) ||
+                    ScreenLabels.isGradeLabel(it.origin) || ScreenLabels.isGradeLabel(it.destination)
+            }
+            val removed = list.size - kept.size
+            if (removed == 0) return 0
+            list.clear()
+            list.addAll(kept)
+            rewrite(c, list)
+            return removed
+        }
+    }
+
+    /**
      * 같은 콜 두 줄을 한 줄로 — 요금이 큰 쪽(총액)을 기준으로, 처음 본 시각·등급은 유지한다.
      *
      * 이 저장소에는 `seen` 만 쌓인다(vanished 는 핑만 보낸다). 그래서 기기 안에서는 화면에서

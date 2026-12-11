@@ -3,7 +3,6 @@ package com.aicallradar.app.data
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
-
 /**
  * 운행일지를 기기에 JSON Lines 로 쌓는다 (`driving_log.jsonl`). 최신이 앞.
  *
@@ -188,6 +187,29 @@ object DrivingLogRepository {
 
     /** v1.0.20 마이그레이션이 쓰던 창 — 옛 호출·테스트 호환용. 이제 [RideMerge.WINDOW_MS] 를 쓴다. */
     const val MIGRATE_WINDOW_MS = RideMerge.WINDOW_MS
+
+    /**
+     * 예약콜 목록을 열어 본 것만으로 쌓인 가짜 운행을 지운다 (v1.0.28, 판당 한 번).
+     *
+     * `프리미엄 → 예약콜 리스트` 처럼 화면 이름·등급 배지가 주소 칸에 들어간 줄은 운행이 아니다.
+     * 사용자 스크린샷(2026-12-12 `IMG_8948`)의 `52건 · 1,616,208원`을 지난 기록에서도 바로잡는다.
+     *
+     * @return 지운 줄 수
+     */
+    fun purgeReservedFakeRows(c: Context): Int {
+        synchronized(lock) {
+            val list = ensure(c)
+            if (list.isEmpty()) return 0
+            val kept = list.filterNot { RideMerge.isReservedFakeRow(it) }
+            val removed = list.size - kept.size
+            if (removed == 0) return 0
+            list.clear()
+            list.addAll(kept)
+            rewrite(c, list)
+            version++
+            return removed
+        }
+    }
 
     /**
      * 같은 콜 두 줄을 한 줄로 — 요금이 큰 쪽(총액)을 기준으로 삼고, 없는 값만 다른 줄에서 채운다.

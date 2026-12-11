@@ -2,6 +2,7 @@ package com.aicallradar.app.parse
 
 import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.CallType
+import com.aicallradar.app.data.ScreenLabels
 
 /**
  * 기사 앱 화면에서 긁어온 텍스트 조각들을 콜 1건으로 해석한다.
@@ -55,6 +56,8 @@ object CallParser {
     private val UI_NOISE = listOf(
         "바로 길안내", "길안내", "확인 중", "확인중", "수집 대기", "동 수집", "수집중", "수집 중",
         "계산 중", "계산중", "대기 중", "대기중", "내 반경", "반경 내", "지도 보기", "더 보기",
+        // 화면 아래 탭·버튼 — 콜 카드 주소 줄에 섞여 들어온다(v1.0.28).
+        "콜받기", "예약콜", "내정보", "상세보기", "취소",
         // 배지 줄이 출발지로 읽히던 것 — `프로 단독배정 적용중`(2026-12-10 IMG_8912).
         // 배지 수집(collectBadges)은 원문을 보므로 그대로 남는다.
         "프로 단독배정 적용중", "프로 단독배정", "단독배정 적용중", "단독배정"
@@ -116,6 +119,9 @@ object CallParser {
             if (lines.size >= 160) break
         }
         if (lines.isEmpty()) return null
+        // 예약콜 목록·내역 화면은 새 콜이 아니다 — 예약된 콜 카드를 훑어보기만 해도 수신 콜이 쌓이던 것(v1.0.28).
+        // 다만 그 화면 위로 새 콜 제안(수락/거절)이 떠 있으면 그 콜은 진짜 콜이므로 읽는다.
+        if (ScreenLabels.isReservedCallScreen(lines) && !ScreenLabels.looksLikeOffer(lines)) return null
         val joined = lines.joinToString("\n")
 
         val fare = findFare(joined) ?: return null
@@ -130,7 +136,7 @@ object CallParser {
         val destination = cleanPlace(findValue(lines, DEST_LABELS) ?: addresses.getOrNull(1))
         // 반쪽짜리 로딩 화면(`19:18:54 — → —`)은 새 수신 콜로 세지 않는다 — 주소가 하나도 없기 때문이다.
         if (origin.isEmpty() && destination.isEmpty()) return null
-        val type = classify(lines, joined, callApp)
+        val type = classify(lines, callApp)
         val badges = collectBadges(joined, callApp)
         val net = if (cash) (fare * 0.8).toInt() else fare
         val fp = Integer.toHexString((origin + "|" + destination + "|" + fare + "|" + type.id).hashCode())
@@ -296,6 +302,7 @@ object CallParser {
         if (t.length !in 2..40) return false
         if (t.any { it.isDigit() }) return false
         if (isLabelLine(t) || isNoiseLine(t)) return false
+        if (ScreenLabels.isGradeLabel(t) || ScreenLabels.isReservedLabel(t)) return false
         return !t.contains("확정") && !t.contains("콜") && !t.contains("분") &&
             !t.contains("km") && !t.contains("수익")
     }
@@ -304,6 +311,8 @@ object CallParser {
     private fun isValueCandidate(t: String): Boolean {
         if (t.length !in 2..60) return false
         if (isLabel(t) || isLabelLine(t) || isNoiseLine(t)) return false
+        // 등급 배지(`프리미엄`·`제휴(070)`)와 화면 이름(`예약콜 리스트`)은 주소가 아니다(v1.0.28).
+        if (ScreenLabels.isGradeLabel(t) || ScreenLabels.isReservedLabel(t)) return false
         if (t.contains("확정") || t.contains("|") || t.contains("수익")) return false
         if (DISTANCE_OR_TIME.containsMatchIn(t)) return false   // `541m` · `도보 926m(약18분)`
         return commaAmount(t) == null   // `18,600` 같은 금액 줄은 주소가 아니다
@@ -354,6 +363,7 @@ object CallParser {
             val l = stripZonePrefix(raw)
             if (l.length !in 4..48) continue
             if (isNoiseLine(l)) continue
+            if (ScreenLabels.isGradeLabel(l) || ScreenLabels.isReservedLabel(l)) continue
             if (l.contains("원") || l.contains("콜") || l.contains("분")) continue
             val region = l.contains("구 ") || l.contains("동 ") || l.endsWith("동") ||
                 l.contains("로 ") || l.contains("길 ") || l.contains("대로") || l.contains("읍") || l.contains("면")
@@ -364,52 +374,13 @@ object CallParser {
     }
 
     /**
-     * `T 전화` 로 바뀌어 올라온 제휴 콜 — 사용자 정정(2026-12-11): "티전화도 제휴콜이다."
+     * 콜 등급 — 판정은 [CallGrade] 한 곳에서만 한다(v1.0.28).
      *
-     * 제휴 콜이 안 잡혀 T전화로 바뀌어 올라오면 `무료보험` 배지가 붙지만, 여전히 제휴 콜이라
-     * 제휴 차단(기본 ON)에 함께 걸러져야 한다.
+     * v1.0.27 까지는 이 파일과 [RideParser] 가 서로 다른 규칙을 들고 있어 같은 콜이 수신 콜과
+     * 운행일지에서 다른 등급으로 남았다. 이제 두 파서가 같은 함수를 쓴다.
      */
-    private fun isTcall(joined: String): Boolean =
-        joined.replace(" ", "").replace("\u00A0", "").contains("T전화")
-
-    private fun classify(lines: List<String>, joined: String, app: CallApp): CallType = when (app) {
-        // 티맵 대리 — 제휴(오픈콜)와 보통 티맵 콜 둘로만 나눈다.
-        CallApp.TMAP -> if (joined.contains("제휴") || joined.contains("오픈콜") || joined.contains("오픈 콜")) {
-            CallType.PARTNER
-        } else {
-            CallType.TMAPCALL
-        }
-        // 로지·콜마너 — 법인과 일반 둘로만 나눈다. 즉후·후불·배차 같은 상태는 다루지 않는다.
-        CallApp.LOGI, CallApp.COLMA ->
-            if (joined.contains("법인")) CallType.CORP else CallType.NORMAL
-        // 카카오T — 사용자가 정한 우선순위(v1.0.19):
-        // 귀가지원 → 프리미엄 → 추천가 → 일반 → 저단가 → 제휴.
-        // `배정취소 가능` 은 배지일 뿐 제휴 콜이 아니므로 등급 판정에서 뺐다.
-        CallApp.KAKAO -> when {
-            joined.contains("귀가지원") || joined.contains("귀가 지원") -> CallType.HOME
-            joined.contains("프리미엄") || joined.contains("VIP") || joined.contains("vip") -> CallType.VIP
-            joined.contains("추천가") || joined.contains("추천 가") -> CallType.REC
-            hasNormalBadge(lines) -> CallType.NORMAL
-            joined.contains("저단가") || joined.contains("칼질") -> CallType.LOW
-            // T전화로 바뀌어 올라와 무료보험이 붙어도 여전히 제휴 콜이다(사용자 정정).
-            phone070.containsMatchIn(joined) || joined.contains("제휴") || isTcall(joined) -> CallType.PARTNER
-            else -> CallType.NORMAL
-        }
-    }
-
-    /**
-     * 카드에 `일반` 배지가 붙어 있는가.
-     *
-     * 목록 필터 탭·뒤에 비친 다른 콜의 글자에 걸리지 않도록 **한 줄이 통째로** `일반`·`일반콜` 일 때만 본다.
-     * (v1.0.19 — 일반이 저단가·제휴보다 먼저다)
-     */
-    private fun hasNormalBadge(lines: List<String>): Boolean {
-        for (raw in lines) {
-            val t = raw.replace(" ", "").replace("\u00A0", "")
-            if (t == "일반" || t == "일반콜") return true
-        }
-        return false
-    }
+    private fun classify(lines: List<String>, app: CallApp): CallType =
+        CallGrade.of(lines, app)
 
     private fun collectBadges(joined: String, app: CallApp): List<String> {
         val out = ArrayList<String>()
@@ -426,7 +397,9 @@ object CallParser {
                 if (joined.contains("오픈콜") || joined.contains("오픈 콜")) out.add("오픈콜")
             }
             CallApp.LOGI, CallApp.COLMA -> if (joined.contains("법인")) out.add("법인")
-            CallApp.KAKAO -> if (phone070.containsMatchIn(joined) || joined.contains("제휴") || isTcall(joined)) {
+            CallApp.KAKAO -> if (phone070.containsMatchIn(joined) || joined.contains("제휴") ||
+                joined.replace(" ", "").contains("T전화")
+            ) {
                 out.add("제휴(070)")
             }
         }

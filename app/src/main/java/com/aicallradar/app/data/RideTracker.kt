@@ -46,6 +46,9 @@ object RideTracker {
     /** 완료 직후 같은 콜을 다시 안 받는 시간. */
     private const val REPEAT_AFTER_FINISH_MS = 10L * 60L * 1000L
 
+    /** 배정 화면에서 등급을 못 읽었을 때 수신 콜 기록에서 등급을 이어받는 시간 창. */
+    private const val INHERIT_WINDOW_MS = 20L * 60L * 1000L
+
     private var watcher: (() -> Unit)? = null
     private var pathM = 0.0
     private var lastLat = Double.NaN
@@ -267,7 +270,9 @@ object RideTracker {
             commissionPct = parsed.commissionPct,
             origin = parsed.origin.ifBlank { e.origin },
             destination = parsed.destination.ifBlank { e.destination },
-            grade = parsed.grade.ifBlank { e.grade },
+            // 등급은 화면에 배지로 찍혀 있을 때만 고쳐 쓴다 — 배정 화면에 등급 글자가 없는데도
+            // 기본값(일반)으로 덮어쓰면 수신 콜에서 이어받은 등급이 사라진다(v1.0.28).
+            grade = if (parsed.gradeFromScreen && parsed.grade.isNotBlank()) parsed.grade else e.grade,
             lat = e.lat ?: lat,
             lng = e.lng ?: lng
         )
@@ -320,10 +325,48 @@ object RideTracker {
             auto = true,
             waitMin = waitMin,
             idleDistKm = idleKm,
-            grade = parsed.grade,
+            grade = gradeFor(c, parsed, nowMs),
             lat = lat,
             lng = lng
         )
+    }
+
+    /**
+     * 운행일지에 남길 콜 등급 (v1.0.28).
+     *
+     * 카카오 T 대리 **배정 완료 화면은 등급을 금액 색으로만 보여 주고 글자로는 찍지 않는다**
+     * (2026-12-08 실기기 `IMG_8764`: 글자는 `배정 완료`·주소·`카드 | 확정`·`35,200` 뿐).
+     * 그래서 배정 화면에서 등급을 못 읽었으면 **같은 콜의 수신 콜 기록**(콜이 처음 뜬 화면의 등급 배지)을
+     * 이어받는다. 이렇게 해야 수신 콜과 운행일지가 같은 등급을 보여 준다(사용자 제보 2026-12-12:
+     * "아직도 일반 콜이랑 프리미엄 구분을 못 하는 것 같아").
+     */
+    private fun gradeFor(c: Context, parsed: RideParser.ParsedRide, nowMs: Long): String {
+        if (parsed.gradeFromScreen && parsed.grade.isNotBlank()) return parsed.grade
+        return inheritedGrade(c, parsed, nowMs) ?: parsed.grade
+    }
+
+    /** 같은 콜의 수신 콜 기록에서 등급만 꺼낸다 — 앱·요금·동네가 맞는 20분 안의 기록. */
+    private fun inheritedGrade(c: Context, parsed: RideParser.ParsedRide, nowMs: Long): String? {
+        val calls = try {
+            CallLogStore.recent(c, 200)
+        } catch (t: Throwable) {
+            return null
+        }
+        val want = CallDedupe.places(parsed.origin) + CallDedupe.places(parsed.destination)
+        for (r in calls) {
+            if (r.app != parsed.app) continue
+            val gap = nowMs - r.receivedAt
+            if (gap < 0L || gap > INHERIT_WINDOW_MS) continue
+            if (!CallDedupe.faresMatch(r.fare, parsed.fare)) continue
+            val have = CallDedupe.places(r.origin) + CallDedupe.places(r.destination)
+            val overlap = want.isNotEmpty() && have.isNotEmpty() && want.any { it in have }
+            val sameCall = RideDedupe.sameCall(
+                RideDedupe.RideScreen(parsed.app, parsed.fare, parsed.origin, parsed.destination),
+                RideDedupe.RideScreen(r.app, r.fare, r.origin, r.destination)
+            )
+            if (overlap || sameCall) return r.type
+        }
+        return null
     }
 
     /** 테스트용 초기화. */

@@ -62,6 +62,8 @@ object RideMerge {
     fun isNoiseAddress(text: String): Boolean {
         val t = compact(text)
         if (t.isEmpty()) return false
+        // 등급 배지(`프리미엄`)·화면 이름(`예약콜 리스트`)은 주소 칸에 들어갈 수 없다(v1.0.28).
+        if (ScreenLabels.isGradeLabel(text) || ScreenLabels.isReservedLabel(text)) return true
         if (NOISE.contains(t)) return true
         // `도착지:` `출발지 2026-12-11` 처럼 라벨 뒤에 기호·날짜만 붙은 칸도 주소가 아니다.
         for (w in NOISE_WORDS) {
@@ -85,11 +87,26 @@ object RideMerge {
      */
     fun isFakeRow(e: RideEntry): Boolean {
         if (!e.auto || e.excluded) return false
+        if (isReservedFakeRow(e)) return true
         if (isNoiseAddress(e.origin) || isNoiseAddress(e.destination)) return true
         if (e.startedAt == 0L && e.completedAt == 0L) {
             if (e.origin.isBlank() || e.destination.isBlank()) return true
         }
         return false
+    }
+
+    /**
+     * 예약콜 목록을 열어 본 것만으로 생긴 가짜 운행인가 (v1.0.28).
+     *
+     * 사용자 제보(2026-12-12 `IMG_8948`): `프리미엄 → 예약콜 리스트`, `신사동 → 예약콜 리스트` 가
+     * 운행일지에 쌓여 하루 52건·1,616,208원으로 매출이 부풀었다. 화면 이름이 주소 칸에 들어간 줄과
+     * 등급 배지가 주소 칸에 들어간 줄은 운행이 아니다 — 업데이트 뒤 한 번 지운다.
+     * 손으로 넣은 줄(`auto=false`)은 사용자의 기록이므로 건드리지 않는다.
+     */
+    fun isReservedFakeRow(e: RideEntry): Boolean {
+        if (!e.auto) return false
+        return ScreenLabels.isReservedLabel(e.origin) || ScreenLabels.isReservedLabel(e.destination) ||
+            ScreenLabels.isGradeLabel(e.origin) || ScreenLabels.isGradeLabel(e.destination)
     }
 
     /**

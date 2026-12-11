@@ -200,6 +200,20 @@ object Prefs {
 
     private const val KEY_MIGRATED_DEDUPE_V22 = "migrated_dedupe_v22"
 
+    /**
+     * v1.0.28 정리(예약콜 목록 가짜 운행·수신 콜 삭제)를 이미 했는가 — 또 다른 판당 한 번짜리 표시다.
+     *
+     * v1.0.22 정리를 마친 기기에도 예약콜 목록을 보며 쌓인 `→ 예약콜 리스트` 줄이 남아 있어서,
+     * 업데이트 뒤 한 번 더 훑어 지워야 매출 합계가 바로잡힌다(사용자 스크린샷 2026-12-12: 52건 · 1,616,208원).
+     */
+    fun dedupeMigrationDoneV28(c: Context): Boolean = sp(c).getBoolean(KEY_MIGRATED_DEDUPE_V28, false)
+
+    fun setDedupeMigrationDoneV28(c: Context, done: Boolean = true) {
+        sp(c).edit().putBoolean(KEY_MIGRATED_DEDUPE_V28, done).apply()
+    }
+
+    private const val KEY_MIGRATED_DEDUPE_V28 = "migrated_dedupe_v28"
+
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
     /**

@@ -1,10 +1,10 @@
 package com.aicallradar.app.parse
 
 import com.aicallradar.app.data.CallApp
-import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.RideMerge
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideRules
+import com.aicallradar.app.data.ScreenLabels
 
 /**
  * 기사 앱의 **배정 완료(수락된) 화면**을 읽어 운행일지 한 건으로 해석한다.
@@ -30,15 +30,19 @@ object RideParser {
         /** 이 화면이 콜 생애주기의 어디인가. */
         val stage: Stage = Stage.ASSIGNED,
         /** 콜 등급 id(CallType) — "normal"·"partner"·"rec"·"vip"·"low"·"home"·"corp"·"tmapcall". */
-        val grade: String = ""
+        val grade: String = "",
+        /**
+         * 등급을 **화면 글자로** 알아냈는가(v1.0.28).
+         *
+         * 카카오T 배정 완료 화면은 등급을 금액 색으로만 보여 주고 글자로는 찍지 않는다(`IMG_8764`).
+         * false 면 운행일지 쪽이 같은 콜의 수신 콜 기록에 남은 등급을 이어받는다.
+         */
+        val gradeFromScreen: Boolean = true
     )
 
     private val AMOUNT = Regex("""(?<![\d,])(\d{1,3}(?:,\d{3})+|\d{4,6})(?![\d,])""")
     private val TIME_UNIT = Regex("""\d+\s*(초|분|시간|km|m)\b""")
     private val PRICE = Regex("""\d[\d,]{3,}\s*(원|P)""")
-
-    /** 제휴 콜 화면에 적히는 070 번호 — 제휴(070) 등급 판정에 쓴다. */
-    private val phone070 = Regex("""(^|[^0-9])0?70[\s\-)]?\d{3,4}[\s\-]?\d{4}""")
 
     /** 배정 완료 화면에만 나오는 표시들 — 하나라도 있으면 '잡은 콜'로 본다. */
     private val ASSIGNED_MARKS = listOf(
@@ -115,13 +119,16 @@ object RideParser {
         "배정", "메뉴", "고객", "운영센터", "상황실", "메모", "길찾기", "위치정보",
         "무료보험", "무료 보험", "카드", "확정", "잔여", "취소", "수락", "거절",
         "정렬", "새로고침", "지도", "설정", "전화", "알림", "결제", "요금", "실제수익",
+        // 화면 아래 탭·버튼 — 배정 화면 주소 줄에 섞여 들어온다(v1.0.28).
+        "콜받기", "예약콜", "내정보", "상세보기",
         // 카카오 T 대리 배정 화면의 버튼 문구 — 주소 바로 다음 줄에 와서 출발지로 읽히던 것(v1.0.18)
         "바로 길안내", "길안내"
     )
 
     private val BARE_LABELS = setOf(
         "출발", "도착", "출발지", "도착지", "실제 수익", "실제수익", "P", "현금", "카드",
-        "확정", "운행", "거리순", "요금순", "추천", "전체", "닫기", "메뉴", "고객"
+        "확정", "운행", "거리순", "요금순", "추천", "전체", "닫기", "메뉴", "고객",
+        "콜받기", "예약콜", "내정보"
     )
 
     /**
@@ -131,6 +138,9 @@ object RideParser {
     fun parse(texts: List<String>, app: String, nowMs: Long): ParsedRide? {
         val lines = normalize(texts)
         if (lines.size < 3) return null
+        // 예약콜 목록·내역 화면은 콜을 잡은 화면이 아니다(v1.0.28) — 목록을 열어 보기만 해도
+        // `프리미엄 → 예약콜 리스트` 같은 가짜 운행이 쌓였다(사용자 제보 2026-12-12).
+        if (ScreenLabels.isReservedCallScreen(lines)) return null
         val joined = lines.joinToString("\n")
         val compact = joined.replace(" ", "").replace("\u00A0", "")
 
@@ -147,8 +157,9 @@ object RideParser {
         // 이미 잡은 콜의 단계(운행 시작·운료)는 [stageOf] 가 따로 읽으므로 시각 기록은 그대로 남는다.
         if (origin.isBlank() || destination.isBlank()) return null
 
-        val badges = badgesOf(lines, compact, app)
-        val grade = gradeOf(lines, compact, app)
+        val badges = badgesOf(compact)
+        val grade = gradeOf(lines, app)
+        val gradeFromScreen = CallGrade.fromScreen(lines, CallApp.fromId(app))
         val fp = fingerprint(app, origin, destination, fare, payment)
         return ParsedRide(
             app = app,
@@ -161,7 +172,8 @@ object RideParser {
             fp = fp,
             raw = joined.take(400),
             stage = stage,
-            grade = grade
+            grade = grade,
+            gradeFromScreen = gradeFromScreen
         )
     }
 
@@ -172,6 +184,11 @@ object RideParser {
     fun stageOf(texts: List<String>): Stage? {
         val lines = normalize(texts)
         if (lines.isEmpty()) return null
+        // 예약콜 목록·내역 화면은 콜 생애주기 화면이 아니다 — 늘어선 예약 콜 카드의 `배정 완료` 표시를
+        // 배정으로 읽어 목록을 볼 때마다 가짜 운행이 생겼다(v1.0.28).
+        if (ScreenLabels.isReservedCallScreen(lines)) return null
+        // 예약콜 목록·내역 화면은 콜 생애주기 화면이 아니다 — 늘어선 예약 콜 카드의 `배정 완료` 표시를
+        // 배정으로 읽어 목록을 볼 때마다 가짜 운행이 생겯다(v1.0.28).
         if (isCompletedScreen(lines)) return Stage.COMPLETED
         val compact = lines.joinToString("\n").replace(" ", "").replace("\u00A0", "")
         if (STARTED_MARKS.any { compact.contains(it.replace(" ", "")) }) return Stage.STARTED
@@ -213,6 +230,8 @@ object RideParser {
     fun isRideLifecycleScreen(texts: List<String>): Boolean {
         val compact = texts.joinToString("\n").replace(" ", "").replace("\u00A0", "")
         if (compact.isEmpty()) return false
+        // 예약콜 목록 화면도 `새 콜`이 아니다 — 수신 콜로 세지 않는다(v1.0.28).
+        if (ScreenLabels.isReservedCallScreen(texts)) return true
         return LIFECYCLE_NOISE.any { compact.contains(it.replace(" ", "")) }
     }
 
@@ -320,6 +339,8 @@ object RideParser {
         val s = raw.trim()
         if (s.length < 2 || s.length > 60) return false
         if (BARE_LABELS.contains(s)) return false
+        // 등급 배지(`프리미엄`·`제휴(070)`)와 화면 이름(`예약콜 리스트`)은 주소가 아니다(v1.0.28).
+        if (ScreenLabels.isGradeLabel(s) || ScreenLabels.isReservedLabel(s)) return false
         // `도착지`·`바로 길안내`·`도착알림` 처럼 라벨·버튼 문구만 있는 칸은 주소가 아니다(v1.0.22).
         if (RideMerge.isNoiseAddress(s)) return false
         // `도착알림`·`출발지 도착` 같은 상태·버튼 문구는 주소가 아니다.
@@ -365,6 +386,7 @@ object RideParser {
         val t = text.trim()
         if (t.length !in 2..60) return false
         if (BARE_LABELS.contains(t) || t in ORIGIN_LABELS || t in DEST_LABELS) return false
+        if (ScreenLabels.isGradeLabel(t) || ScreenLabels.isReservedLabel(t)) return false
         // `도착지 ▼`·`출발지:` 처럼 라벨에 기호만 붙은 칸은 주소가 아니다(v1.0.22 — 예전에
         // `출발지` 다음 줄 `도착지` 를 출발지로 읽어 `도착지 → 도착지 ?` 줄이 생겼다).
         if (RideMerge.isNoiseAddress(t)) return false
@@ -374,35 +396,15 @@ object RideParser {
     }
 
     /**
-     * 화면에 적힌 콜 등급 — 카카오T 여섯 등급과 다른 앱의 등급(제휴·법인·티맵콜)을 모두 가린다.
+     * 화면에 적힌 콜 등급 — 판정은 [CallGrade] 한 곳에서만 한다(v1.0.28).
      *
-     * 카카오T 배정 화면에는 늘 `배정취소` 버튼이 있어서, 그것으로는 제휴를 가리지 않는다(제휴는 070 번호·`제휴` 글자로).
-     * 아무 표시도 없으면 그 앱의 기본 등급(카카오T·로지·콜마너 = 일반, 티맵 = 티맵콜)이다.
+     * 예전에는 이 함수가 `제휴(070)` 를 맨 앞에 보고 `T 전화` 를 제휴로 보지 않아
+     * 수신 콜([CallParser])과 다른 등급을 냈다. 이제 두 파서가 같은 규칙을 쓴다.
      */
-    fun gradeOf(lines: List<String>, compact: String, app: String): String {
-        val joined = compact
-        return when (app) {
-            CallApp.TMAP.id -> when {
-                joined.contains("제휴") || joined.contains("오픈콜") -> CallType.PARTNER.id
-                else -> CallType.TMAPCALL.id
-            }
-            CallApp.COLMA.id, CallApp.LOGI.id -> when {
-                joined.contains("법인") -> CallType.CORP.id
-                joined.contains("추천") -> CallType.REC.id
-                else -> CallType.NORMAL.id
-            }
-            else -> when {
-                phone070.containsMatchIn(joined) || joined.contains("제휴") -> CallType.PARTNER.id
-                joined.contains("추천가") || joined.contains("추천가콜") -> CallType.REC.id
-                joined.contains("귀가지원") -> CallType.HOME.id
-                joined.contains("프리미엄") || joined.contains("VIP") || joined.contains("vip") -> CallType.VIP.id
-                joined.contains("저단가") || joined.contains("칼질") -> CallType.LOW.id
-                else -> CallType.NORMAL.id
-            }
-        }
-    }
+    fun gradeOf(lines: List<String>, app: String): String =
+        CallGrade.of(lines, CallApp.fromId(app)).id
 
-    private fun badgesOf(lines: List<String>, compact: String, app: String): List<String> {
+    private fun badgesOf(compact: String): List<String> {
         val out = ArrayList<String>()
         if (compact.contains("무료보험")) out.add("무료보험")
         if (compact.contains("추천가")) out.add("추천가")

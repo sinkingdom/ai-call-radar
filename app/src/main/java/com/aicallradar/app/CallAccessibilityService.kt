@@ -14,6 +14,7 @@ import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RidePayment
 import com.aicallradar.app.data.RideTracker
+import com.aicallradar.app.data.ScreenLabels
 import com.aicallradar.app.data.ZoneLocator
 import com.aicallradar.app.parse.CallParser
 import com.aicallradar.app.parse.RideParser
@@ -97,6 +98,20 @@ class CallAccessibilityService : AccessibilityService() {
             collect(root, texts, 0)
         } catch (t: Throwable) {
             Log.w(TAG, "screen read failed", t)
+            return
+        }
+
+        // ── 예약콜 목록·내역 화면 ─────────────────────────────────────────
+        // 카카오 T 대리 화면 아래 `예약콜` 탭을 누르면 예약된 콜 목록이 열린다. 그 화면에는 늘어선
+        // 예약 콜 카드의 `배정 완료`·등급 배지·화면 이름(`예약콜 리스트`)이 함께 읽혀서, 보기만 해도
+        // `프리미엄 → 예약콜 리스트` 같은 가짜 운행이 운행일지에 한 줄씩 쌓였다(사용자 제보 2026-12-12).
+        // 예약콜을 **잡았을 때**는 배정 완료 화면이 따로 뜨므로 그 화면은 그대로 읽힌다.
+        // 다만 목록 위로 새 콜 제안(수락/거절)이 뜨면 그 콜은 진짜 콜이므로 아래로 내려가 읽는다.
+        if (!looksLikeOffer(texts) && ScreenLabels.isReservedCallScreen(texts)) {
+            visibleFp = null
+            visibleRecord = null
+            visibleAt = 0L
+            Log.i(TAG, "reserved call list — not a ride, skipped")
             return
         }
 
@@ -236,13 +251,7 @@ class CallAccessibilityService : AccessibilityService() {
     }
 
     /** 수락·거절 버튼이 있는 콜 제안 화면인가. */
-    private fun looksLikeOffer(texts: List<String>): Boolean {
-        for (text in texts) {
-            val t = text.replace(" ", "")
-            if (t == "거절" || t == "수락" || t == "콜받기" || t.contains("자동수락")) return true
-        }
-        return false
-    }
+    private fun looksLikeOffer(texts: List<String>): Boolean = ScreenLabels.looksLikeOffer(texts)
 
     /**
      * 배정 완료·운행 중·운행 완료 화면.
