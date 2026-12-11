@@ -60,7 +60,12 @@ object CallParser {
         "콜받기", "예약콜", "내정보", "상세보기", "취소",
         // 배지 줄이 출발지로 읽히던 것 — `프로 단독배정 적용중`(2026-12-10 IMG_8912).
         // 배지 수집(collectBadges)은 원문을 보므로 그대로 남는다.
-        "프로 단독배정 적용중", "프로 단독배정", "단독배정 적용중", "단독배정"
+        "프로 단독배정 적용중", "프로 단독배정", "단독배정 적용중", "단독배정",
+        // 단독배정·추천가 콜 제안 팝업의 버튼 (v1.0.30 `IMG_8957`) — 주소가 아니다.
+        "넘기기", "새로고침", "건너뛰기", "확인",
+        // 콜 대기 메인 화면 문구 (v1.0.30 `IMG_8956`) — 주소·상태로 읽히면 안 된다.
+        "콜 찾기 종료", "콜찾기종료", "귀가지원콜", "단독배정권", "선호도착지", "콜 수요 지도",
+        "나의 예약", "콜 리스트", "참여가능", "적용 중", "남은시간", "자동수락"
     )
 
     /** `내 반경 500m · 중랑구 묵동` 처럼 화면 머리말이 붙은 주소에서 머리말을 뗀다. */
@@ -125,7 +130,7 @@ object CallParser {
         val joined = lines.joinToString("\n")
 
         val fare = findFare(joined) ?: return null
-        if (!looksLikeCall(joined)) return null
+        if (!looksLikeCall(joined) && !ScreenLabels.looksLikeStrictOffer(lines)) return null
         // 운행종료·정산·도착알림 화면은 이미 잡은 콜이다 — 새 수신 콜로 만들지 않는다(v1.0.20).
         if (isFinishedScreen(joined)) return null
 
@@ -357,7 +362,36 @@ object CallParser {
         return if (t.isEmpty() || t == "—") "" else t
     }
 
+    /** `∨`·`⌄` 같은 화살표 — 콜 카드에서 출발지와 도착지를 나누는 줄. */
+    private val ARROWS = listOf("∨", "⌄", "▼", "▽", "﹀", "ᐯ", "V", "v", "↓")
+
+    /**
+     * 콜 카드의 주소 두 곳 — 출발지·도착지 순서.
+     *
+     * 카드가 `신사동` / `희스토리` / `⌄` / `경기 안산 단원구 성곡동` / `힐스테이트…` 처럼
+     * 화살표로 나뉘어 찍히면, 그 화살표 앞뒤의 **가까운 두 줄씩**을 이어 읽는다(v1.0.30 `IMG_8957`).
+     * 예전처럼 화면 위에서부터 지역 이름이 듬은 줄을 집으면, 지도 위의 현재 위치 머리말
+     * (`서울 강남구 신사동 629-34`)을 출발지로, 카드의 `신사동` 을 도착지로 잘못 읽는다.
+     */
     private fun guessAddresses(lines: List<String>): List<String> {
+        val arrow = lines.indexOfFirst { isArrow(it) }
+        if (arrow >= 0) {
+            val before = ArrayList<String>()
+            for (i in arrow - 1 downTo 0) {
+                val t = cardLine(lines[i]) ?: continue
+                before.add(0, t)
+                if (before.size >= 2) break
+            }
+            val after = ArrayList<String>()
+            for (i in arrow + 1..lines.lastIndex) {
+                val t = cardLine(lines[i]) ?: continue
+                after.add(t)
+                if (after.size >= 2) break
+            }
+            if (before.isNotEmpty() && after.isNotEmpty()) {
+                return listOf(before.joinToString(" "), after.joinToString(" "))
+            }
+        }
         val out = ArrayList<String>()
         for (raw in lines) {
             val l = stripZonePrefix(raw)
@@ -371,6 +405,24 @@ object CallParser {
             if (out.size >= 2) break
         }
         return out
+    }
+
+    /** 화살표 옆에서 주소로 쓸 만한 줄인가 — 아니면 null. */
+    private fun cardLine(raw: String): String? {
+        val t = stripZonePrefix(raw.trim())
+        if (t.length !in 2..48) return null
+        if (isArrow(t)) return null
+        if (isLabel(t) || isLabelLine(t) || isNoiseLine(t)) return null
+        if (ScreenLabels.isGradeLabel(t) || ScreenLabels.isReservedLabel(t)) return null
+        if (t.contains("|") || t.contains("확정") || t.contains("수익")) return null
+        if (DISTANCE_OR_TIME.containsMatchIn(t)) return null
+        if (commaAmount(t) != null) return null
+        return t
+    }
+
+    private fun isArrow(line: String): Boolean {
+        val t = line.trim()
+        return t.isNotEmpty() && ARROWS.any { t == it }
     }
 
     /**

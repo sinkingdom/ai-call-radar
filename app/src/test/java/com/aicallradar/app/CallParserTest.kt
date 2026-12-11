@@ -631,6 +631,94 @@ class CallParserTest {
         assertNull(etaOf("도보 678m(약13분 )"))
     }
 
+    // ------------------------------- v1.0.30: 넘기기·확인 콜 제안 · 콜 대기 화면 (IMG_8957·IMG_8956)
+
+    /**
+     * IMG_8957 (2026-12-12) — 단독배정·추천가 콜 제안 팝업.
+     * `거절 · 수락` 대신 **`넘기기` · `확인`** 버튼이 뜨고, 카드에는 `출발`·`도착` 라벨 없이
+     * `신사동`/`희스토리` → `⌄` → `경기 안산 단원구 성곡동`/`힐스테이트…` 로 찍힌다.
+     * 지도 위 현재 위치 머리말(`서울 강남구 신사동 629-34`)을 출발지로 삼으면 안 된다.
+     */
+    private val kakaoSkipOfferSinsa = listOf(
+        "서울 강남구 신사동 629-34",
+        "새로고침",
+        "넘기기",
+        "확인",
+        "도보 694m / 약 10분",
+        "신사동",
+        "희스토리",
+        "⌄",
+        "경기 안산 단원구 성곡동",
+        "힐스테이트시화호라군인테라스오피스텔",
+        "약 66분 운행",
+        "추천가",
+        "카드 | 확정",
+        "실제수익",
+        "54,400",
+        "P"
+    )
+
+    @Test
+    fun parsesSkipOfferCardWithArrowAndNoLabels() {
+        val parsed = CallParser.parse(kakaoSkipOfferSinsa, CallApp.KAKAO)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals("신사동 희스토리", parsed.origin)
+        assertTrue("도착지: ${parsed.destination}", parsed.destination.contains("경기 안산 단원구 성곡동"))
+        assertTrue("도착지: ${parsed.destination}", parsed.destination.contains("힐스테이트"))
+        assertEquals(54400, parsed.fare)
+        assertEquals("P", parsed.paymentType)
+        assertEquals(CallType.REC, parsed.type)
+        assertEquals(66, parsed.etaMin)
+        assertTrue(parsed.badges.contains("추천가"))
+    }
+
+    /** 넘기기·확인 버튼이 `출발지`·`도착지`로 읽히지 않는다. */
+    @Test
+    fun skipAndConfirmButtonsAreNeverAddresses() {
+        val parsed = CallParser.parse(kakaoSkipOfferSinsa, CallApp.KAKAO)!!
+        assertFalse(parsed.origin.contains("넘기기"))
+        assertFalse(parsed.destination.contains("확인"))
+        assertFalse(parsed.origin.contains("새로고침"))
+        assertFalse(parsed.origin.contains("629-34"))
+    }
+
+    /**
+     * IMG_8956 (2026-12-12) — 콜 대기 메인 화면.
+     * `콜 찾기 종료`·`프로 단독배정 적용중...`·`귀가지원콜`·`강남구 자동수락 중`·`단독배정권`·
+     * `선호도착지`·`콜 수요 지도`·`나의 예약`·`콜 리스트` 가 주소·콜로 읽히면 안 된다.
+     */
+    private val kakaoWaitingScreen = listOf(
+        "콜 찾기 종료", "메뉴",
+        "서울 송파구 방이동 64 GS25 방이중앙점",
+        "프로 단독배정 적용중...",
+        "남은시간 39분 24초",
+        "귀가지원콜", "강남구 자동수락 중",
+        "단독배정권", "적용 중",
+        "선호도착지", "14개", "이벤트", "참여가능",
+        "콜 수요 지도", "나의 예약", "0건",
+        "콜 리스트"
+    )
+
+    @Test
+    fun waitingScreenIsNotACall() {
+        assertNull(CallParser.parse(kakaoWaitingScreen, CallApp.KAKAO))
+    }
+
+    /** 대기 화면의 `강남구 자동수락 중` 은 콜 제안이 아니다 — 배정 화면 추적을 막지 않는다(v1.0.30). */
+    @Test
+    fun waitingScreenIsNotAnOffer() {
+        assertFalse(com.aicallradar.app.data.ScreenLabels.looksLikeOffer(kakaoWaitingScreen))
+        assertFalse(com.aicallradar.app.data.ScreenLabels.looksLikeStrictOffer(kakaoWaitingScreen))
+    }
+
+    /** 넘기기/확인 팝업은 확실한 콜 제안이다 — 뒤에 콜 목록이 비쳐도 그 콜은 잡지 않은 콜이다. */
+    @Test
+    fun skipOfferIsAStrictOffer() {
+        assertTrue(com.aicallradar.app.data.ScreenLabels.looksLikeStrictOffer(kakaoSkipOfferSinsa))
+        assertTrue(com.aicallradar.app.data.ScreenLabels.looksLikeOffer(kakaoSkipOfferSinsa))
+    }
+
     /** 사용자 정정(2026-12-11): `T 전화`로 바뀌어 `무료보험`이 붙어도 여전히 제휴 콜이다. */
     @Test
     fun tcallWithFreeInsuranceIsStillPartner() {

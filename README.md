@@ -495,6 +495,33 @@ v1.0.27 까지 수신 콜과 운행일지가 **서로 다른 규칙**을 들고 
   버튼만 바꾸면 다시 받지 않아도 됩니다. 처음 한 번은 최근 36시간 콜에서 채워 넣습니다(backfill).
 - 기기 수신 콜 기록은 **30일 · 6,000건**으로 늘려 전주 같은 날까지 남깁니다(`CallLogStore`).
 
+## 🔧 넘기기·확인 콜 제안 · 콜 대기 화면 · 제휴 가짜 줄 (v1.0.30)
+
+동생 폰 운행일지가 **24건 · 654,928원**인데 실제로 탄 콜은 14건이라는 제보(2026-12-12 `IMG_8953`)와,
+카카오 T 대리 화면 캡처 두 장(`IMG_8956` 콜 대기, `IMG_8957` 넘기기/확인 콜 제안)으로 잡은 것들입니다.
+
+- **`넘기기 | 👑 확인` 콜 제안을 콜 제안으로 인식** — 단독배정·추천가 콜은 `거절 · 수락` 대신 `넘기기 · 확인`
+  으로 뜹니다. 그 화면에는 `배정 완료` 글자가 없어서, 뒤에 깔린 콜 목록의 `배정 완료` 가 같이 읽히면
+  잡지도 않은 콜이 운행일지에 한 줄 쌓였습니다. `ScreenLabels.looksLikeOffer`·`looksLikeLiveOffer`·
+  `looksLikeStrictOffer` 와 `RideParser.OFFER_MARKS` 에 `넘기기` 를 넣어 막고, 수신 콜로는 그대로 읽습니다.
+- **카드 화살표(`⌄`) 기준 주소 읽기** — `신사동`/`희스토리` ⌄ `경기 안산 단원구 성곡동`/`힐스테이트…` 처럼
+  `출발`·`도착` 라벨 없이 찍히는 카드는 화살표 앞뒤 두 줄씩을 이어 읽습니다. 지도 위 현재 위치 머리말을
+  출발지로 삼지 않습니다.
+- **콜 대기 화면 문구 차단** — `콜 찾기 종료`·`프로 단독배정 적용중`·`귀가지원콜`·`단독배정권`·`선호도착지`·
+  `콜 수요 지도`·`나의 예약`·`콜 리스트`·`참여가능`·`적용 중` 은 주소·상태로 읽지 않습니다.
+  `강남구 자동수락 중` 은 **콜 제안이 아니라고** 따로 판정해(`looksLikeStrictOffer`), 대기 화면이 늘
+  '제안 화면' 이 되어 배정 화면 추적을 막는 일을 없앴습니다.
+- **배정되지 않은 콜 안내** — 사용자 설명: *"넘기기 안 해도 시간 지나가면 그냥 배정이 안 되기도 해."*
+  `배정되지`·`배정 실패`·`미배정`·`다른 기사`·`시간 만료`·`시간 초과`·`유효시간` 이 보이는 화면은
+  `RideParser.parse`·`stageOf` 가 절대 `ASSIGNED` 로 잡지 않고, 새 수신 콜로도 세지 않습니다.
+- **8,000원 미만 금액은 요금이 아니다** — `070-4888-1234` 의 `4888` 이 `4,888원` 짜리 운행으로 남던 것을
+  막았습니다(대리 기본요금 아래).
+- **한 번짜리 정리(v1.0.30)** — 업데이트 뒤 판당 1회, 자동 기록 중 **운행 시작·완료가 없고** 8,000원 미만이거나
+  `제휴(070)` 등급인 줄을 지웁니다(`RideMerge.isOfferFakeRow`). 운행 시간이 있는 줄·이동 거리가 잡힌 줄·
+  손으로 넣은 줄(`auto=false`)·제외 표시한 줄은 건드리지 않습니다.
+- 테스트: `IMG_8957`·`IMG_8956`·배정되지 않음·소액 금액 회귀와 제휴 가짜 줄 정리(`PartnerOfferLogTest`)를 넣어
+  전체 **438건 통과**.
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -532,7 +559,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 31 · versionName 1.0.29)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 32 · versionName 1.0.30)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

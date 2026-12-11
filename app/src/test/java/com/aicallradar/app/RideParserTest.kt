@@ -355,6 +355,92 @@ class RideParserTest {
         assertEquals(RideParser.Stage.COMPLETED, RideParser.stageOf(screen))
     }
 
+    // ------------------------------- v1.0.30: 넘기기 콜 제안 · 콜 대기 · 배정되지 않음 (IMG_8956·IMG_8957)
+
+    /**
+     * IMG_8957 — `넘기기 | 👑 확인` 단독배정·추천가 콜 제안.
+     * 뒤에 깔린 콜 목록의 `배정 완료` 글자가 같이 읽혀도, 아직 잡지 않은 콜이므로 일지에 넣지 않는다.
+     */
+    private val skipOfferScreen = listOf(
+        "서울 강남구 신사동 629-34",
+        "새로고침",
+        "넘기기",
+        "확인",
+        "도보 694m / 약 10분",
+        "신사동",
+        "희스토리",
+        "⌄",
+        "경기 안산 단원구 성곡동",
+        "힐스테이트시화호라군인테라스오피스텔",
+        "약 66분 운행",
+        "추천가",
+        "카드 | 확정",
+        "실제수익",
+        "54,400",
+        "P",
+        "배정 완료"
+    )
+
+    @Test
+    fun skipOfferPopupIsNotLoggedEvenWithAssignmentBehindIt() {
+        assertNull(RideParser.parse(skipOfferScreen, CallApp.KAKAO.id, 0L))
+        // 접근성 서비스는 이 화면을 '콜 제안' 으로 보고 배정 화면 추적을 멈춰야 한다.
+        assertTrue(com.aicallradar.app.data.ScreenLabels.looksLikeOffer(skipOfferScreen))
+    }
+
+    /** IMG_8956 — 콜 대기 메인 화면은 콜 생애주기 화면이 아니다. */
+    @Test
+    fun waitingScreenHasNoStage() {
+        val waiting = listOf(
+            "콜 찾기 종료", "메뉴",
+            "서울 송파구 방이동 64 GS25 방이중앙점",
+            "프로 단독배정 적용중...", "남은시간 39분 24초",
+            "귀가지원콜", "강남구 자동수락 중",
+            "단독배정권", "적용 중", "선호도착지", "14개", "이벤트", "참여가능",
+            "콜 수요 지도", "나의 예약", "0건", "콜 리스트"
+        )
+        assertNull(RideParser.stageOf(waiting))
+        assertNull(RideParser.parse(waiting, CallApp.KAKAO.id, 0L))
+    }
+
+    /**
+     * 사용자 설명(2026-12-12): "넘기기 안 해도 시간 지나가면 그냥 배정이 안 되기도 해."
+     * 제안 팝업이 만료되며 뜨는 `배정되지 않았습니다`·`다른 기사에게 배정`·`시간 초과` 안내는
+     * 배정 완료도, 새 수신 콜도 아니다.
+     */
+    @Test
+    fun unassignedNoticesAreNeverAssigned() {
+        val expired = listOf(
+            "배정되지 않았습니다", "다른 기사에게 배정되었습니다",
+            "출발", "서울 강남구 신사동 629-34",
+            "도착", "경기 안산 단원구 성곡동",
+            "실제수익", "카드 | 확정", "54,400"
+        )
+        assertNull(RideParser.stageOf(expired))
+        assertNull(RideParser.parse(expired, CallApp.KAKAO.id, 0L))
+        assertTrue(RideParser.isRideLifecycleScreen(expired))
+
+        val timedOut = listOf(
+            "시간 초과", "유효시간이 지났습니다", "배정 완료",
+            "출발", "서울 강남구 신사동 629-34",
+            "도착", "경기 안산 단원구 성곡동",
+            "카드 | 확정", "54,400"
+        )
+        assertNull(RideParser.stageOf(timedOut))
+        assertNull(RideParser.parse(timedOut, CallApp.KAKAO.id, 0L))
+    }
+
+    /** 대리 요금이 될 수 없는 8,000원 미만 금액(전화번호 일부)은 배정 화면 요금으로 읽지 않는다. */
+    @Test
+    fun tinyAmountFromAPhoneNumberIsNotAFare() {
+        val screen = listOf(
+            "배정 완료", "제휴(070)", "070-4888-1234",
+            "출발", "서울 강남구 암구정동 100",
+            "도착", "서울 구로구 가리봉동 50"
+        )
+        assertNull(RideParser.parse(screen, CallApp.KAKAO.id, 0L))
+    }
+
     /** `운행종료` 확인 팝업·정산 화면은 이미 잠은 콜 — 접근성 서비스가 새 수신 콜로 세지 않게 한다. */
     @Test
     fun lifecycleScreensAreNotNewIncomingCalls() {

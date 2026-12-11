@@ -212,6 +212,30 @@ object DrivingLogRepository {
     }
 
     /**
+     * 제휴(070) 콜 제안·전화연결 화면이 남긴 가짜 운행을 지운다 (v1.0.30, 판당 한 번).
+     *
+     * 사용자 스크린샷(2026-12-12 `IMG_8953`)의 `제휴(070)` 0분 운행 7건처럼, 잡지도 않은 콜이
+     * 운행일지에 쌓여 하루 24건이 됐다(실제 14건). 자동 기록 중 **운행 시작·완료가 없고**
+     * 8,000원 미만이거나 제휴(070) 등급인 줄만 지운다([RideMerge.isOfferFakeRow]).
+     *
+     * @return 지운 줄 수
+     */
+    fun purgeOfferFakeRows(c: Context): Int {
+        synchronized(lock) {
+            val list = ensure(c)
+            if (list.isEmpty()) return 0
+            val kept = list.filterNot { RideMerge.isOfferFakeRow(it) }
+            val removed = list.size - kept.size
+            if (removed == 0) return 0
+            list.clear()
+            list.addAll(kept)
+            rewrite(c, list)
+            version++
+            return removed
+        }
+    }
+
+    /**
      * 같은 콜 두 줄을 한 줄로 — 요금이 큰 쪽(총액)을 기준으로 삼고, 없는 값만 다른 줄에서 채운다.
      * 처음 잠은 줄의 id·시각은 그대로 둔다(화면이 그 줄을 가리키고, 요약은 배정 시각으로 묶인다).
      */

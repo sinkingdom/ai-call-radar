@@ -214,6 +214,21 @@ object Prefs {
 
     private const val KEY_MIGRATED_DEDUPE_V28 = "migrated_dedupe_v28"
 
+    /**
+     * v1.0.30 정리(제휴(070) 가짜 운행·비정상 소액 줄 삭제)를 이미 했는가 — 판당 한 번짜리 표시.
+     *
+     * v1.0.28 정리를 마친 기기에도 `제휴(070)` 콜 제안·전화연결 화면이 남긴 0분 운행 줄이
+     * 하루 7건씩 남아 실제 운행(14건)보다 많았다(사용자 스크린샷 2026-12-12: 24건).
+     * 업데이트 뒤 한 번 더 훑어 정리한다.
+     */
+    fun dedupeMigrationDoneV30(c: Context): Boolean = sp(c).getBoolean(KEY_MIGRATED_DEDUPE_V30, false)
+
+    fun setDedupeMigrationDoneV30(c: Context, done: Boolean = true) {
+        sp(c).edit().putBoolean(KEY_MIGRATED_DEDUPE_V30, done).apply()
+    }
+
+    private const val KEY_MIGRATED_DEDUPE_V30 = "migrated_dedupe_v30"
+
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
     /**

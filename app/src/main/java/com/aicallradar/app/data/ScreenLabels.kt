@@ -80,7 +80,27 @@ object ScreenLabels {
     }
 
     /**
-     * 아직 잡지 않은 콜 제안 화면(수락/거절)인가.
+     * 콜 제안 팝업의 **넘기기** 버튼인가 (v1.0.30).
+     *
+     * 단독배정·추천가 콜은 `거절 · 수락` 대신 `넘기기 · 확인` 으로 뜬다(2026-12-12 `IMG_8957`:
+     * `서울 강남구 신사동 629-34`, `새로고침`, `넘기기`, `확인`, `도보 694m / 약 10분`,
+     * `신사동 희스토리`, `경기 안산 단원구 성곡동 …`, `약 66분 운행`, `추천가`, `카드 | 확정`, `54,400 P`).
+     * 이 화면을 콜 제안으로 가리지 못하면 뒤에 깔린 콜 목록의 `배정 완료` 글자 때문에
+     * 잡지도 않은 콜이 운행일지에 한 줄씩 쌓인다(제휴(070) 가짜 줄의 원인).
+     */
+    private fun isSkipButton(t: String): Boolean = t == "넘기기" || t == "넘기기>" || t == "건너뛰기"
+
+    /**
+     * `1초 뒤 자동수락` 처럼 **제안 팝업에 붙는 자동수락 문구**인가.
+     *
+     * 콜 대기 화면에는 `강남구 자동수락 중` 이 늘 떠 있다(`IMG_8956`). 그것까지 제안으로 읽으면
+     * 대기 화면이 늘 '콜 제안' 이 되어 배정 완료 화면의 운행 추적까지 막힌다(2026-12-12 제보).
+     */
+    private fun isAutoAcceptCountdown(t: String): Boolean =
+        t.contains("자동수락") && !t.contains("자동수락중")
+
+    /**
+     * 아직 잡지 않은 콜 제안 화면(거절·수락 또는 넘기기·확인)인가.
      *
      * 예약콜 목록 위로 새 콜 제안이 떠도 그 콜은 잡아야 하므로, 예약콜 화면 차단보다 이 판정이 먼저다.
      */
@@ -88,7 +108,8 @@ object ScreenLabels {
         for (raw in lines) {
             val t = raw.replace(" ", "").replace("\u00A0", "")
             if (t == "거절" || t == "수락" || t == "콜받기") return true
-            if (t.contains("자동수락")) return true
+            if (isSkipButton(t)) return true
+            if (isAutoAcceptCountdown(t)) return true
         }
         return false
     }
@@ -98,12 +119,55 @@ object ScreenLabels {
      *
      * 진짜 콜 제안에는 `거절`·`수락` 이 함께 있다. 예약콜 상세 화면의 `콜받기` 는
      * 아직 잡지 않은 콜이지만 지금 뜬 새 콜 제안도 아니므로, 이 판정에서는 제안으로 보지 않는다.
+     * v1.0.30 — `넘기기`·`확인` 으로 뜨는 단독배정·추천가 콜 제안도 여기에 넣는다.
      */
     fun looksLikeLiveOffer(lines: List<String>): Boolean {
         for (raw in lines) {
             val t = raw.replace(" ", "").replace("\u00A0", "")
             if (t == "거절" || t == "수락") return true
-            if (t.contains("자동수락")) return true
+            if (isSkipButton(t)) return true
+            if (isAutoAcceptCountdown(t)) return true
+        }
+        return false
+    }
+
+    /**
+     * **확실한** 콜 제안 팝업인가 — `거절`+`수락` 이 함께 있거나, `넘기기`(+`확인`)이 있는 화면(v1.0.30).
+     *
+     * [looksLikeOffer] 는 `콜받기`·`자동수락` 같은 한 글자만으로도 참이 되어, 콜 대기 화면이나
+     * 예약콜 상세 화면에서 과하게 참이 된다. 운행일지·수신 콜을 가릴 때는 이 판정을 쓴다.
+     */
+    fun looksLikeStrictOffer(lines: List<String>): Boolean {
+        var reject = false
+        var accept = false
+        var skip = false
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t == "거절") reject = true
+            if (t == "수락") accept = true
+            if (isSkipButton(t)) skip = true
+        }
+        return skip || (reject && accept)
+    }
+
+    /**
+     * **배정되지 않은 콜**을 알리는 화면 문구 (v1.0.30).
+     *
+     * 사용자 설명(2026-12-12): "넘기기 안 해도 시간 지나가면 그냥 배정이 안 되기도 해."
+     * 콜 제안 팝업이 시간이 다 돼 사라지며 `배정되지 않았습니다`·`다른 기사에게 배정` 같은 안내를
+     * 띄우는데, 그 화면에 남은 주소·요금을 운행일지(배정 완료)로 읽으면 타지도 않은 콜이 쌓인다.
+     */
+    private val UNASSIGNED_WORDS = listOf(
+        "배정되지", "배정되지않", "배정실패", "배정이안", "배정이 안", "미배정", "다른기사", "다른 기사",
+        "시간이만료", "시간이 만료", "시간만료", "시간 만료", "시간초과", "시간 초과", "유효시간"
+    )
+
+    /** 이 화면이 `배정되지 않음` 안내인가 — 콜을 잡은 화면도, 새로 뜬 콜도 아니다. */
+    fun isUnassignedNotice(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t.isEmpty()) continue
+            if (UNASSIGNED_WORDS.any { t.contains(it.replace(" ", "")) }) return true
         }
         return false
     }

@@ -30,6 +30,14 @@ object RideMerge {
     const val REAL_RIDE_MIN = 5
 
     /**
+     * 대리 운행 한 건의 최소 요금 (v1.0.30).
+     *
+     * 제휴(070) 콜 화면의 전화번호 `070-4888-1234` 에서 `4888` 만 잘려 `4,888원` 짜리 가짜 운행이
+     * 운행일지에 생겼다(사용자 스크린샷 `IMG_8953` #12). 대리 기본요금은 8,000원 아래로 내려가지 않는다.
+     */
+    const val MIN_RIDE_FARE = 8000
+
+    /**
      * 주소 칸에 찍힌 라벨·버튼·상태 문구 — **주소가 아니다**.
      *
      * `도착지`·`출발지` 같은 라벨만 있는 칸, `바로 길안내`·`도착알림`·`도착완료` 같은 버튼 글자가
@@ -107,6 +115,29 @@ object RideMerge {
         if (!e.auto) return false
         return ScreenLabels.isReservedLabel(e.origin) || ScreenLabels.isReservedLabel(e.destination) ||
             ScreenLabels.isGradeLabel(e.origin) || ScreenLabels.isGradeLabel(e.destination)
+    }
+
+    /**
+     * 제휴(070) 콜 제안·전화연결 화면이 남긴 가짜 운행인가 (v1.0.30).
+     *
+     * 사용자 스크린샷(2026-12-12 `IMG_8953`)의 `#9~#15` — `제휴(070)` 7건이 모두 운행 시간도,
+     * 이동 시간도 없이(대기 0~3분) 남아 있었다. 하루 실제 운행 14건인데 일지는 24건이었다.
+     * 카카오 T 대리에서 콜을 잡으면 `콜수락 → 도착알림 → 운행시작 → 운행종료` 화면이 이어지고,
+     * 잡은 콜은 반드시 운행 시작·완료 시각이 남는다. **운행 시작도 완료도 없는 제휴(070) 줄**은
+     * 잡지도 않은 콜(제안·전화연결 화면)을 배정 완료로 오인한 가짜 줄이다.
+     *
+     * 또 `4,888원` 처럼 8,000원 미만의 금액은 대리 요금이 아니라 전화번호·시각의 일부다.
+     *
+     * 안전 조건 — 손으로 넣은 줄(`auto=false`), 제외 표시한 줄, 운행 시간이 있는 줄,
+     * 사용자가 팁·경유비를 고쳐 넣은 줄은 절대 건드리지 않는다.
+     */
+    fun isOfferFakeRow(e: RideEntry): Boolean {
+        if (!e.auto || e.excluded) return false
+        if (e.startedAt > 0L || e.completedAt > 0L) return false
+        if (e.pickupDistM != null || e.rideDistKm != null) return false
+        if (e.tip != 0 || e.stopover != 0 || e.transit != 0 || e.memo.isNotBlank()) return false
+        if (e.fare in 1 until MIN_RIDE_FARE) return true
+        return e.grade == CallType.PARTNER.id
     }
 
     /**
