@@ -107,7 +107,7 @@ class CallAccessibilityService : AccessibilityService() {
         // `프리미엄 → 예약콜 리스트` 같은 가짜 운행이 운행일지에 한 줄씩 쌓였다(사용자 제보 2026-12-12).
         // 예약콜을 **잡았을 때**는 배정 완료 화면이 따로 뜨므로 그 화면은 그대로 읽힌다.
         // 다만 목록 위로 새 콜 제안(수락/거절)이 뜨면 그 콜은 진짜 콜이므로 아래로 내려가 읽는다.
-        if (!looksLikeOffer(texts) && ScreenLabels.isReservedCallScreen(texts)) {
+        if (!ScreenLabels.looksLikeLiveOffer(texts) && ScreenLabels.isReservedCallScreen(texts)) {
             visibleFp = null
             visibleRecord = null
             visibleAt = 0L

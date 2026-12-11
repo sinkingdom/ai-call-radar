@@ -59,7 +59,7 @@ android {
         applicationId = "com.aicallradar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
+        versionCode = 30
         versionName = "1.0.28"
     }
 

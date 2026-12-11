@@ -231,6 +231,14 @@ class CallGradeTest {
         assertEquals(18400, parsed!!.fare)
     }
 
+    /** 예약콜 **상세**(`콜받기` 버튼)는 새 콜 제안도 아니고 운행도 아니다 — 어디에도 넣지 않는다. */
+    @Test
+    fun reservedCallDetailWithAcceptButtonIsNotACall() {
+        val detail = reservedListScreen + listOf("콜받기", "닫기")
+        assertNull(CallParser.parse(detail, CallApp.KAKAO))
+        assertNull(RideParser.parse(detail, CallApp.KAKAO.id, 0L))
+    }
+
     /**
      * 콜 대기 화면에는 `리스트 설정` 글자와 아래 탭 `예약콜` 이 함께 있다 — 이것을 예약콜 목록으로
      * 오인하면 진짜 콜 카드를 놓친다. 예약콜 **목록** 화면 이름이 있을 때만 막는다.

@@ -92,4 +92,19 @@ object ScreenLabels {
         }
         return false
     }
+
+    /**
+     * **지금 화면에 뜬 새 콜 제안**인가 — 예약콜 화면 차단을 풀어 줄지 정할 때 쓴다(v1.0.28).
+     *
+     * 진짜 콜 제안에는 `거절`·`수락` 이 함께 있다. 예약콜 상세 화면의 `콜받기` 는
+     * 아직 잡지 않은 콜이지만 지금 뜬 새 콜 제안도 아니므로, 이 판정에서는 제안으로 보지 않는다.
+     */
+    fun looksLikeLiveOffer(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t == "거절" || t == "수락") return true
+            if (t.contains("자동수락")) return true
+        }
+        return false
+    }
 }

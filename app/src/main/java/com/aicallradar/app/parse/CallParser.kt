@@ -121,7 +121,7 @@ object CallParser {
         if (lines.isEmpty()) return null
         // 예약콜 목록·내역 화면은 새 콜이 아니다 — 예약된 콜 카드를 훑어보기만 해도 수신 콜이 쌓이던 것(v1.0.28).
         // 다만 그 화면 위로 새 콜 제안(수락/거절)이 떠 있으면 그 콜은 진짜 콜이므로 읽는다.
-        if (ScreenLabels.isReservedCallScreen(lines) && !ScreenLabels.looksLikeOffer(lines)) return null
+        if (ScreenLabels.isReservedCallScreen(lines) && !ScreenLabels.looksLikeLiveOffer(lines)) return null
         val joined = lines.joinToString("\n")
 
         val fare = findFare(joined) ?: return null
