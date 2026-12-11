@@ -18,7 +18,7 @@
 | 로컬 기록 | 기기 안 `calls.jsonl` 에 최대 1,200건 저장 (서버 없이도 동작) — 메인 `📥 수신 콜` 탭에서 최신순으로 본다 |
 | 익명 핑 | `기기 ID · 스팟 · 시각 · 콜 종류 · 실수령 · 앱 · 중복확인 지문` + **출발·도착의 구·동 이름**(예: `강남구 대치동`)만 전송. 상세 주소·번지·건물명은 보내지 않음 |
 | 500m 스팟 | 강남 7개 세부 스팟까지의 거리와 최근 30분 수신 콜 수 표시 (GPS 로 최신 좌표를 계속 받아 갱신) |
-| 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 10분 N건`), 드래그 이동, ✕ 로 닫기 |
+| 플로팅 바 | 지도·기사 앱 위에 얇은 바 (`📍 내 구역 · 🔥 500m 최근 10분 N건`), 드래그 이동, ✕ 로 닫기. 첫 화면의 `플로팅 바` 버튼은 위(화면 위 바)·아래(페이지 바)를 함께 켜고 끄고, 각 바의 닫기는 **자기 바만** 닫는다(v1.0.27) |
 | 실시간 레이더 지도 | 앱을 열면 **첫 화면**이 지도다. 공유 서버 페이지(`http://175.45.201.150:8082`)를 WebView 로 열고 내 GPS 좌표를 `?lat=&lng=` 로, 탐색 반경을 `&radius=500|1000` 으로 넘겨 지도가 내 위치·설정 반경으로 열린다 |
 | 근처 콜 알림 | 내 반경(500m/1km) 안에서 다른 기사가 잡은 콜을 7초 간격으로 확인해 **음성 없이** 알림 (PRO) |
 | 운행일지(가계부) | 배정 완료 화면을 읽어 콜을 자동 기록, **오전 08:00 ~ 다음날 오전 07:59 기준 하루**(카카오와 동일)로 묶어 수수료·보험·교통비를 뺀 **진짜 순수익** 계산. 카카오T·티맵 금액은 **P**, 콜마너·로지 금액은 **원**(합계는 원). 콜마다 아래에 **🤖 AI 분석** 2칸(이름표·배지 / 조언 한 줄)이 붙고, 표 맨 아래에 **📊 종합 분석표**(핵심 지표·잘된 구간·공백 원인·총평·다음 전략)가 따라붙음 |
@@ -424,6 +424,16 @@
   지금 위치에서 가장 가까운 거점의 권역이 기본이고, 칩을 누르면 그 자리에서 바뀐다(`ReturnGuide.Result.select/selectRegion`).
 - 옛 저장값 이전: `dst`(동서울터미널) → `jamsil`(잠실역), `dongtan_st`·`dongtan_s` → `dongtan_n`(동탄 북광장).
 
+## 플로팅 바 두 개의 닫기 분리 (v1.0.27)
+
+플로팅 바는 두 겹입니다 — 앱이 띄우는 **위쪽 화면 위 바**(`FloatingBarService`)와 웹 페이지 안의 **아래쪽 바**(`#floatBar`).
+
+- 첫 화면 `플로팅 바` 버튼(`toggleFloatBar()`) — 앱에서는 위·아래를 함께 토글한다. 둘 중 하나라도 떠 있으면 둘 다 내린다.
+- 아래쪽 바의 `닫기`(`closeBottomFloatBar()`) — 아래쪽 바만 닫는다. 앱의 화면 위 바는 그대로 둔다(네이티브 브리지를 부르지 않는다).
+- 위쪽 화면 위 바의 `✕` — 그 서비스만 닫는다. 웹의 아래쪽 바는 건드리지 않는다.
+- v1.0.26까지는 아래쪽 `닫기`가 `toggleFloatBar(false)` → `setFloatingBar(false)` → `stopService` 로 이어져 하나를 끄면 둘 다 꺼졌다(제보: "하나 끄니까 다 꺼지는데?").
+- 테스트: `FloatingBarToggleTest` — 저장소의 실제 `web/index.html`(버튼 onclick 포함)과 `FloatingBarToggle.WIRE_JS` 를 JS 엔진으로 실행해 아래쪽 닫기가 위쪽 바를 건드리지 않음을 확인. `FloatingBarNativeContractTest` — `setFloatingBar(false)` 만이 설정·서비스를 내린다는 브리지 계약 확인.
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -461,7 +471,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 27 · versionName 1.0.26)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 28 · versionName 1.0.27)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
