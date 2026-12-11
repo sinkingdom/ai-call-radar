@@ -514,7 +514,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 29 · versionName 1.0.28)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 30 · versionName 1.0.28)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
