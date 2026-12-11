@@ -417,6 +417,13 @@
 - 공유 서버 주소(`http://175.45.201.150:8082`), 감시할 앱 패키지(카카오T·티맵 대리·로지·콜마너 계열),
   익명 기기 ID 는 **화면에 두지 않는다.** 앱이 기본값과 자동 생성 ID 로만 동작한다.
 
+## 복귀지 38곳 · 7권역 (v1.0.26)
+
+- 카탈로그 `return_spots.json` / `ReturnCatalog.kt` — 서울 13 · 인천 7 · 부천 2 · 경기 남부 7 · 경기 중부 4 · 경기 서부 2 · 경기 북부 3, **권역 안은 가나다 순**.
+- 복귀 교통편 카드: ① 권역 칩 7개 ② 그 권역의 거점 칩(가나다) ③ 고른 거점의 주변 정류장·역·거리·길찾기.
+  지금 위치에서 가장 가까운 거점의 권역이 기본이고, 칩을 누르면 그 자리에서 바뀐다(`ReturnGuide.Result.select/selectRegion`).
+- 옛 저장값 이전: `dst`(동서울터미널) → `jamsil`(잠실역), `dongtan_st`·`dongtan_s` → `dongtan_n`(동탄 북광장).
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -454,7 +461,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 26 · versionName 1.0.25)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 27 · versionName 1.0.26)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
