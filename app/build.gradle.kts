@@ -59,8 +59,8 @@ android {
         applicationId = "com.aicallradar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.0.25"
+        versionCode = 27
+        versionName = "1.0.26"
     }
 
     signingConfigs {
@@ -105,7 +105,9 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.maxHeapSize = "768m"
+            it.maxHeapSize = "900m"
+            // 한 JVM 에 369개를 몰아 돌리면 Robolectric 메모리가 쌓여 OOM 이 난다 — 클래스마다 새 JVM.
+            it.forkEvery = 1
             // 실행 환경에 따라 user.home 이 "?" 로 잡혀 Robolectric 캐시를 못 만드는 문제를 피한다.
             val cacheHome = File(rootProject.projectDir, ".test-home")
             if (!cacheHome.exists()) cacheHome.mkdirs()

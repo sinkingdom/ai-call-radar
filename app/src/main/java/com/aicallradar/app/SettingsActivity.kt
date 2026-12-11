@@ -5,7 +5,10 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -13,6 +16,7 @@ import com.aicallradar.app.data.CallApp
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.ReturnCatalog
 import com.aicallradar.app.data.TrialManager
+import kotlin.math.roundToInt
 
 /**
  * ⚙️ 설정 — 기사님이 실제로 켜고 끄는 것만 둔다.
@@ -297,32 +301,76 @@ class SettingsActivity : Activity() {
 
     private fun setupReturnSpots() {
         findViewById<TextView>(R.id.tvWorkSpot).setOnClickListener {
-            pickReturnSpot("영업 거점") { key -> Prefs.setWorkSpot(this, key) }
+            pickReturnSpot("영업 거점") { key ->
+                Prefs.setWorkSpot(this, key)
+                renderReturnSpots()
+            }
         }
         findViewById<TextView>(R.id.tvHomeSpot).setOnClickListener {
-            pickReturnSpot("퇴근 지역") { key -> Prefs.setHomeSpot(this, key) }
+            pickReturnSpot("퇴근 지역") { key ->
+                Prefs.setHomeSpot(this, key)
+                renderReturnSpots()
+            }
         }
     }
 
     private fun renderReturnSpots() {
-        val work = ReturnCatalog.spot(Prefs.workSpot(this))
-        val home = ReturnCatalog.spot(Prefs.homeSpot(this))
+        val work = ReturnCatalog.spot(ReturnCatalog.migrateKey(Prefs.workSpot(this)))
+        val home = ReturnCatalog.spot(ReturnCatalog.migrateKey(Prefs.homeSpot(this)))
         findViewById<TextView>(R.id.tvWorkSpot).text = work?.name ?: "자동"
         findViewById<TextView>(R.id.tvHomeSpot).text = home?.name ?: "설정 안 함"
     }
 
-    /** 스팟 목록에서 하나 고르기 — '자동/해제'를 맨 위에 둔다. */
+    /**
+     * 거점 고르기 — 일곱 권역 제목 아래에 그 권역 거점을 가나다 순으로 놀어놓는다.
+     * '자동'을 고르면 지금 위치에서 가장 가까운 거점(권역 자동)을 쓴다.
+     */
     private fun pickReturnSpot(title: String, onPick: (String?) -> Unit) {
-        val spots = ReturnCatalog.spots
-        val labels = ArrayList<String>()
-        labels.add("자동 / 설정 안 함")
-        spots.forEach { labels.add((if (it.hub) "서울 · " else "경기·인천 · ") + it.name) }
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setItems(labels.toTypedArray()) { _, which ->
-                onPick(if (which == 0) null else spots[which - 1].key)
-                renderReturnSpots()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(10))
+        }
+        fun row(text: String, size: Float, bold: Boolean, muted: Boolean, onClick: (() -> Unit)?) {
+            val tv = TextView(this).apply {
+                this.text = text
+                textSize = size
+                setTextColor(getColor(if (muted) R.color.muted else R.color.text))
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(if (bold) 10 else 8), 0, dp(if (bold) 2 else 8))
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+                if (onClick != null) {
+                    isClickable = true
+                    background = getDrawable(R.drawable.bg_chip_off)
+                    setOnClickListener { onClick() }
+                }
             }
-            .show()
+            list.addView(tv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = if (bold) 0 else dp(3) })
+        }
+        var dialog: AlertDialog? = null
+        row("자동 / 설정 안 함", 13f, false, true) {
+            onPick(null)
+            dialog?.dismiss()
+        }
+        ReturnCatalog.regions.forEach { region ->
+            val inRegion = ReturnCatalog.spotsIn(region)
+            row(region + "  " + inRegion.size + "곳", 11f, true, true, null)
+            inRegion.forEach { spot ->
+                row(spot.name, 13.5f, false, false) {
+                    onPick(spot.key)
+                    dialog?.dismiss()
+                }
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(list) }
+        dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setNegativeButton("닫기", null)
+            .create()
+        dialog.show()
     }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 }

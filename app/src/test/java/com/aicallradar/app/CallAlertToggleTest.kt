@@ -9,6 +9,7 @@ import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.ReturnGuide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,16 +123,9 @@ class CallAlertToggleTest {
     @Test
     fun offKeepsTheReturnGuideNotification() {
         Prefs.setCallAlertsEnabled(ctx, false)
-        val result = ReturnGuide.Result(
-            lat = 37.5,
-            lng = 127.0,
-            nearest = emptyList(),
-            nearestDistM = 0,
-            targets = emptyList(),
-            stops = emptyList(),
-            stations = emptyList()
-        )
-        Notifier.showReturn(ctx, result, System.currentTimeMillis())
+        val result = ReturnGuide.compute(37.5001, 127.0545, null, null)
+        assertNotNull(result)
+        Notifier.showReturn(ctx, result!!, System.currentTimeMillis())
         assertEquals(1, notificationCount())
     }
 

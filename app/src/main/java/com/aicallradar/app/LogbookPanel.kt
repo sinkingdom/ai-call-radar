@@ -1300,11 +1300,14 @@ class LogbookPanel(private val activity: Activity) {
     private var returnBody: LinearLayout? = null
     private var returnSummary: TextView? = null
     private var returnArrow: TextView? = null
-    private var returnTabs: LinearLayout? = null
+    private var returnRegionChips: FlowLayout? = null
+    private var returnSpotChips: FlowLayout? = null
+    private var returnRegionLabel: TextView? = null
     private var returnDest: TextView? = null
     private var returnList: LinearLayout? = null
     private var returnExpanded = false
-    private var returnTabKey: String? = null
+    /** 화면에서 마지막으로 고른 거점 key — 없으면 지금 위치에서 가장 가까운 거점이 기본. */
+    private var returnPickKey: String? = null
     private var returnResult: ReturnGuide.Result? = null
 
     /** 운행일지 맨 위 복귀 교통편 카드를 만든다(접힌 채로 시작). */
@@ -1356,8 +1359,13 @@ class LogbookPanel(private val activity: Activity) {
             setPadding(0, dp(8), 0, 0)
         }
         returnBody = body
-        returnTabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        body.addView(returnTabs)
+        returnRegionChips = FlowLayout(ctx).apply { rowGap = dp(4) }
+        body.addView(sectionLabel("권역 — 지금 있는 곳에서 가장 가까운 권역부터"))
+        body.addView(returnRegionChips)
+        returnRegionLabel = sectionLabel("거점 — 가나다 순")
+        body.addView(returnRegionLabel)
+        returnSpotChips = FlowLayout(ctx).apply { rowGap = dp(4) }
+        body.addView(returnSpotChips)
         returnDest = labelView("").apply {
             textSize = 12f
             setPadding(0, dp(8), 0, dp(6))
@@ -1376,7 +1384,7 @@ class LogbookPanel(private val activity: Activity) {
         }
         acts.addView(quickChip("네이버 대중교통") { openNaver() })
         acts.addView(quickChip("카카오맵") { openKakao() })
-        acts.addView(quickChip("거점 설정") { openSpotPicker() })
+        acts.addView(quickChip("영업 거점으로") { saveSelectedAsWork() })
         acts.addView(quickChip("새로고침") { renderReturn() })
         body.addView(acts)
         card.addView(body)
@@ -1417,11 +1425,14 @@ class LogbookPanel(private val activity: Activity) {
             sum.text = "위치 확인 중…"
             returnDest?.text = "운행을 마치면 그 자리 기준으로 복귀 안내가 채워집니다."
             returnList?.removeAllViews()
-            returnTabs?.removeAllViews()
+            returnRegionChips?.removeAllViews()
+            returnSpotChips?.removeAllViews()
             returnResult = null
             return
         }
-        val r = ReturnGuide.compute(pos.first, pos.second, Prefs.workSpot(ctx), Prefs.homeSpot(ctx))
+        val work = Prefs.workSpot(ctx)
+        val home = Prefs.homeSpot(ctx)
+        val r = ReturnGuide.compute(pos.first, pos.second, work, home, returnPickKey)
         returnResult = r
         if (r == null) {
             sum.text = "위치 없음"
@@ -1429,23 +1440,43 @@ class LogbookPanel(private val activity: Activity) {
         }
         sum.text = r.headline()
 
-        val targets = r.targets
-        if (returnTabKey == null || targets.none { it.kind == returnTabKey }) {
-            returnTabKey = targets.firstOrNull()?.kind
-        }
-        returnTabs?.removeAllViews()
-        targets.forEach { t ->
-            val on = t.kind == returnTabKey
-            returnTabs?.addView(chip(t.label, on) { returnTabKey = t.kind; renderReturn() })
+        /* ① 권역 칩 — 일곱 권역. 지금 고른 거점이 속한 권역이 켜진다. */
+        returnRegionChips?.removeAllViews()
+        ReturnCatalog.regions.forEach { name ->
+            val on = name == r.selectedRegion
+            returnRegionChips?.addView(chip(name, on) {
+                val picked = r.selectRegion(name)
+                returnPickKey = picked.selected.spot.key
+                renderReturn()
+            })
         }
 
-        val cur = targets.firstOrNull { it.kind == returnTabKey }
-        returnDest?.text = if (cur == null) {
-            "설정에서 영업 거점을 고르면 복귀 목적지가 정해집니다."
-        } else {
-            buildString {
-                append(cur.label).append(" · ").append(cur.spot.name)
-                append("  ").append(ReturnGuide.fmtM(cur.distM)).append(" (도보 ").append(cur.walkMin).append("분)")
+        /* ② 거점 칩 — 그 권역의 거점을 가나다 순으로. 누르면 그 거점 기준으로 바로 바뀜. */
+        val workKey = ReturnCatalog.migrateKey(work)
+        val homeKey = ReturnCatalog.migrateKey(home)
+        val grouped = r.spotsOf(r.selectedRegion)
+        returnRegionLabel?.text = r.selectedRegion + " 거점 " + grouped.size + "곳 — 가나다 순"
+        returnSpotChips?.removeAllViews()
+        grouped.forEach { sd ->
+            val mark = when (sd.spot.key) {
+                workKey -> " ⭐"
+                homeKey -> " 🏠"
+                else -> ""
+            }
+            val on = sd.spot.key == r.selected.spot.key
+            returnSpotChips?.addView(chip(sd.spot.name + mark, on) {
+                returnPickKey = sd.spot.key
+                renderReturn()
+            })
+        }
+
+        val nearestHere = grouped.minByOrNull { it.distM }
+        returnDest?.text = buildString {
+            append(r.selectedRegion).append(" · ").append(r.selected.spot.name)
+            append("  ").append(ReturnGuide.fmtM(r.selected.distM))
+                .append(" (도보 ").append(r.selected.walkMin).append("분)")
+            if (nearestHere != null && nearestHere.spot.key == r.selected.spot.key) {
+                append(" · 지금 자리에서 가장 가까운 거점")
             }
         }
 
@@ -1457,11 +1488,28 @@ class LogbookPanel(private val activity: Activity) {
             returnList?.addView(returnRow("🚏", s.name, s.distM, s.walkMin))
         }
         if ((r.stations.isEmpty()) && (r.stops.isEmpty())) {
-            returnList?.addView(labelView("2km 안에 등록된 정류장·역이 없습니다. 아래 지도 길찾기로 확인해 주세요.").apply {
+            returnList?.addView(labelView("이 거점 2km 안에 등록된 정류장·역이 없습니다. 아래 지도 길찾기로 확인해 주세요.").apply {
                 setTextColor(color(R.color.muted))
                 textSize = 10.5f
             })
         }
+        val here = r.hereStation ?: r.hereStop
+        if (here != null) {
+            returnList?.addView(labelView(
+                "지금 자리 주변 · " + (if (r.hereStation != null) "🚇 " else "🚏 ") + here.name +
+                    " " + ReturnGuide.fmtM(here.distM)
+            ).apply {
+                setTextColor(color(R.color.muted))
+                textSize = 10f
+                setPadding(0, dp(6), 0, 0)
+            })
+        }
+    }
+
+    private fun sectionLabel(text: String): TextView = labelView(text).apply {
+        setTextColor(color(R.color.muted))
+        textSize = 9.5f
+        setPadding(0, dp(6), 0, dp(3))
     }
 
     private fun chip(label: String, on: Boolean, onClick: () -> Unit): TextView =
@@ -1505,53 +1553,36 @@ class LogbookPanel(private val activity: Activity) {
 
     private fun openNaver() {
         val r = returnResult ?: return
-        val t = r.targets.firstOrNull { it.kind == returnTabKey } ?: return
         ReturnGuide.openMaps(
             ctx,
-            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.naverAppUri(r, t)),
-            ReturnGuide.naverUri(r, t)
+            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.naverAppUri(r, r.selected.spot)),
+            ReturnGuide.naverUri(r, r.selected.spot)
         )
     }
 
     private fun openKakao() {
         val r = returnResult ?: return
-        val t = r.targets.firstOrNull { it.kind == returnTabKey } ?: return
         ReturnGuide.openMaps(
             ctx,
-            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.kakaoAppUri(r, t)),
-            ReturnGuide.kakaoUri(t)
+            android.content.Intent(android.content.Intent.ACTION_VIEW, ReturnGuide.kakaoAppUri(r, r.selected.spot)),
+            ReturnGuide.kakaoUri(r.selected.spot)
         )
     }
 
-    /** 영업 거점·퇴근 지역 고르기 — 스팟 목록에서 한 번에 고른다. */
-    private fun openSpotPicker() {
-        val spots = ReturnCatalog.spots
-        val labels = ArrayList<String>()
-        labels.add("자동 (가까운 서울 허브)")
-        spots.forEach { labels.add((if (it.hub) "서울 · " else "경기·인천 · ") + it.name) }
+    /** 지금 보고 있는 거점을 영업 거점 또는 퇴근 지역으로 저장한다. */
+    private fun saveSelectedAsWork() {
+        val spot = returnResult?.selected?.spot ?: return
         AlertDialog.Builder(activity)
-            .setTitle("영업 거점 · 퇴근 지역")
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == 0) {
-                    Prefs.setWorkSpot(ctx, null)
-                    toast("영업 거점을 자동으로 두었습니다")
-                    renderReturn()
-                    return@setItems
+            .setTitle(spot.name)
+            .setItems(arrayOf("영업 거점으로", "퇴근 지역으로")) { _, pick ->
+                if (pick == 0) {
+                    Prefs.setWorkSpot(ctx, spot.key)
+                    toast(spot.name + "을(를) 영업 거점으로 저장했습니다")
+                } else {
+                    Prefs.setHomeSpot(ctx, spot.key)
+                    toast(spot.name + "을(를) 퇴근 지역으로 저장했습니다")
                 }
-                val spot = spots[which - 1]
-                AlertDialog.Builder(activity)
-                    .setTitle(spot.name)
-                    .setItems(arrayOf("영업 거점으로", "퇴근 지역으로")) { _, pick ->
-                        if (pick == 0) {
-                            Prefs.setWorkSpot(ctx, spot.key)
-                            toast(spot.name + "을(를) 영업 거점으로 저장했습니다")
-                        } else {
-                            Prefs.setHomeSpot(ctx, spot.key)
-                            toast(spot.name + "을(를) 퇴근 지역으로 저장했습니다")
-                        }
-                        renderReturn()
-                    }
-                    .show()
+                renderReturn()
             }
             .show()
     }

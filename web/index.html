@@ -260,14 +260,19 @@
   }
   .rank-num { font-size: 24px; font-weight: 800; color: var(--warn); line-height: 1.05; }
   .rank-label { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
-  /* 켜 둔 앱별 AI 분석 순번 — 카 2위 · 티 1위 · 로 4위 · 콜 3위 */
-  .app-rank-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
-  .app-rank-line .arl { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
-    border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--text);
+  /* 켜 둔 앱별 AI 분석 순번 — 앱마다 테두리 박스를 한 칸씩(2개면 2칸, 4개면 4칸).
+     앱이 하나뿐이면 위 큰 순번과 같은 값이라 줄 자체를 숨긴다(render 에서 display:none). */
+  .app-rank-line { display: grid; gap: 6px; margin: 8px 0 0; }
+  .app-rank-line .arl { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; padding: 5px 4px; min-width: 0; border-radius: 10px; line-height: 1.2;
     background: rgba(148, 163, 184, 0.10); border: 1px solid var(--border); }
-  .app-rank-line .arl b { font-weight: 700; color: var(--muted); }
-  .app-rank-line .arl.top { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
-  .app-rank-line .arl.off { color: var(--muted); opacity: .75; }
+  .app-rank-line .arl .arl-n { font-size: 10px; font-weight: 700; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .app-rank-line .arl .arl-r { font-size: 14px; font-weight: 850; color: var(--text); font-variant-numeric: tabular-nums; }
+  .app-rank-line .arl.top { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
+  .app-rank-line .arl.top .arl-r { color: var(--good); }
+  .app-rank-line .arl.off { opacity: .8; }
+  .app-rank-line .arl.off .arl-r { color: var(--muted); }
   .rank-tier { font-size: 10.5px; color: var(--accent); margin-top: 2px; }
   .tier-hint { font-size: 11px; color: var(--warn); margin-top: 6px; line-height: 1.45; }
 
@@ -545,7 +550,16 @@
   .call-subtab { border: 0; background: transparent; color: var(--muted); font-family: inherit; font-size: 12.5px; font-weight: 800; padding: 6px 11px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
   .call-subtab.on { background: rgba(56, 189, 248, 0.15); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4); }
   .call-subtab span { font-size: 10px; font-weight: 800; color: inherit; background: rgba(148, 163, 184, 0.18); border-radius: 999px; padding: 1px 6px; }
-  .call-fit { margin-left: auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 6px 9px; border-radius: 9px; cursor: pointer; }
+  .call-fit { margin-left: auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 8px 11px; border-radius: 9px; cursor: pointer; min-height: 34px; touch-action: manipulation; position: relative; z-index: 1; }
+  .call-fit:active { color: var(--accent); border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
+  /* 지도 위 잠깐 안내 — '지도에 콜 맞추기'를 눌렀을 때 결과를 바로 보여 준다. */
+  .map-toast {
+    position: absolute; left: 8px; right: 8px; top: 8px; z-index: 12; pointer-events: none;
+    background: rgba(11, 15, 23, 0.94); border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 10px;
+    padding: 7px 10px; font-size: 11px; font-weight: 800; color: var(--text);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px);
+  }
+  .map-toast[hidden] { display: none; }
   .call-log-sub { font-size: 10.5px; color: var(--muted); margin: 8px 0 6px; }
   .call-cats { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 3px; margin: 0 0 6px; -webkit-overflow-scrolling: touch; }
   .call-cat { flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 5px 9px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
@@ -971,14 +985,16 @@
   .ret-arrow { font-size: 10px; color: var(--accent); flex-shrink: 0; }
   .ret-body { display: none; padding: 0 10px 11px; }
   .ret-card.open .ret-body { display: block; }
-  .ret-tabs { display: flex; gap: 4px; margin-bottom: 7px; }
-  .ret-tab {
-    flex: 1 1 0; min-width: 0; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
-    border-radius: 9px; padding: 5px 3px; color: var(--muted); font-family: inherit;
-    font-size: 9.5px; font-weight: 800; cursor: pointer; letter-spacing: -0.3px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  .ret-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+  .ret-chip {
+    display: inline-flex; align-items: center; gap: 3px; background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border); border-radius: 9px; padding: 4px 8px; color: var(--muted);
+    font-family: inherit; font-size: 10.5px; font-weight: 800; cursor: pointer; letter-spacing: -0.3px;
+    white-space: nowrap; max-width: 100%;
   }
-  .ret-tab.on { color: var(--accent); border-color: rgba(56, 189, 248, 0.40); background: rgba(56, 189, 248, 0.12); }
+  .ret-chip span { font-size: 9px; opacity: .7; font-variant-numeric: tabular-nums; }
+  .ret-chip.on { color: var(--accent); border-color: rgba(56, 189, 248, 0.40); background: rgba(56, 189, 248, 0.12); }
+  .ret-chip.spot { font-size: 10.5px; padding: 4px 7px; }
   .ret-dest { font-size: 11px; line-height: 1.45; color: var(--text); margin-bottom: 7px; }
   .ret-dest b { color: var(--accent); font-weight: 850; }
   .ret-dest span { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1210,7 +1226,7 @@
         </div>
         <div class="rank-badge">
           <div class="rank-num mono" id="myRankNum">—</div>
-          <div class="rank-label">AI 분석 순번</div>
+          <div class="rank-label">AI 분석 순번 <span id="myRankApp" style="opacity:.85"></span></div>
           <div class="rank-label" id="myRankSample" style="opacity:.75">표본 없음</div>
           <div class="rank-tier" id="myRankTier">일반 기사 기준</div>
         </div>
@@ -1248,6 +1264,7 @@
         <div class="map-radius" id="mapRadiusSeg" role="group" aria-label="레이더 반경">
           <button class="map-radius-btn on" data-r="500" onclick="setRadius(500)" title="반경 500m">500m</button>
           <button class="map-radius-btn" data-r="1000" onclick="setRadius(1000)" title="반경 1km">1km</button>
+          <button class="map-radius-btn" id="mapCircleBtn" onclick="cycleCircleMode()" title="원 표시: 선택 구역 1개 → 5개 전체 → 숨김">⭕ 원</button>
         </div>
         <button class="map-locate" id="mapLocateBtn" onclick="focusMyLocation()" title="내 위치로 복귀">📍 내 위치</button>
         <div class="map-loading" id="mapLoading">🗺️ 카카오맵 불러오는 중…</div>
@@ -1282,6 +1299,7 @@
           <span class="cp-ago" id="cpAgo"></span>
           <button class="cp-close" onclick="closeCallPreview()" aria-label="닫기">×</button>
         </div>
+        <div class="map-toast" id="mapToast" hidden></div>
       </div>
 
       <div class="call-bar">
@@ -1477,7 +1495,10 @@
         <span class="ret-arrow" id="retArrow">▾</span>
       </button>
       <div class="ret-body">
-        <div class="ret-tabs" id="retTabs"></div>
+        <div class="ret-sec">권역</div>
+        <div class="ret-chips" id="retRegions"></div>
+        <div class="ret-sec" id="retSpotsTitle">거점</div>
+        <div class="ret-chips" id="retSpots"></div>
         <div class="ret-dest" id="retDest"></div>
         <div id="retNearby"></div>
         <div class="ret-note" id="retNote"></div>
@@ -1750,19 +1771,43 @@ function renderTierUI() {
   const t = document.getElementById('myRankTier'); if (t) t.textContent = tierLabel();
   const n = document.getElementById('rankNoteTier'); if (n) n.textContent = tierLabel();
 }
-/* 앱별 AI 분석 순번 — 켜 둔 앱만. 예: 카 2위 · 티 1위 · 로 - · 콜 3위 */
-const APP_SHORT = { kakao: '카', tmap: '티', logi: '로', colma: '콜' };
-function appRankLine(z) {
+/* 앱별 AI 분석 순번 — 위 큰 박스는 카카오T 전용, 아래 줄은 **티맵·로지·콜마너**만.
+   카카오는 아래에 넣지 않는다(위 박스와 중복). 켜 둔 앱만 테두리 박스 한 칸씩, 최대 3칸:
+   카카오만 → 0칸(줄 숨김) · 카카오+티맵 → [티맵] · 카카오+티맵+로지 → [티맵][로지] · 4개 → 3칸. */
+const APP_BOX_LABEL = { kakao: '카카오', tmap: '티맵', logi: '로지', colma: '콜마너' };
+/* 아래 줄에 놓는 앱 — 카카오T는 위 큰 박스가 맡는다. */
+const APP_BOX_IDS = ['tmap', 'logi', 'colma'];
+/* 맨 위 큰 AI 분석 순번의 기준 앱 — 카카오T를 켜 두면 언제나 카카오T, 아니면 켜 둔 첫 번째 앱. */
+function primaryAppId() {
+  if (selectedApps.includes('kakao')) return 'kakao';
+  return selectedApps.length ? selectedApps[0] : null;
+}
+function primaryAppRank(z) {
+  const pa = primaryAppId();
+  if (!pa) return null;
   const r = realFor(z);
   const apps = (r && (r.apps || r.apps_15m)) || {};
-  const list = APPS.filter(a => selectedApps.includes(a.id));
+  const row = apps[pa] || null;
+  return row && row.rank ? row.rank : null;
+}
+/* 아래 박스에 놓을 앱 목록 — 카카오T 제외. 카카오T가 꺼져 있어 위 박스가 다른 앱을 보여 주면 그 앱도 뺀다(중복). */
+function secondaryAppIds() {
+  const pa = primaryAppId();
+  return APP_BOX_IDS.filter(id => selectedApps.includes(id) && id !== pa);
+}
+function appRankLine(z) {
+  const list = secondaryAppIds();
   if (!list.length) return '';
-  return list.map(a => {
-    const row = apps[a.id] || null;
+  const r = realFor(z);
+  const apps = (r && (r.apps || r.apps_15m)) || {};
+  return list.map(id => {
+    const a = APPS.find(x => x.id === id) || { id: id, label: APP_BOX_LABEL[id] };
+    const row = apps[id] || null;
     const rk = row && row.rank ? row.rank + '위' : '-';
     const cls = (row && row.rank) ? (row.rank <= 1 ? 'arl top' : 'arl') : 'arl off';
-    return `<span class="${cls}" title="${a.label} 콜 ${row ? (row.calls_10m || 0) : 0}건 · 기기 ${row ? (row.drivers_10m || 0) : 0}대">` +
-      `<b>${APP_SHORT[a.id] || a.label}</b> ${rk}</span>`;
+    const tip = `${a.label} 콜 ${row ? (row.calls_10m || row.calls_15m || 0) : 0}건 · 기기 ${row ? (row.drivers_10m || row.drivers_15m || 0) : 0}대`;
+    return `<div class="${cls}" title="${tip}"><span class="arl-n">${APP_BOX_LABEL[id] || a.label}</span>` +
+      `<span class="arl-r">${rk}</span></div>`;
   }).join('');
 }
 let bestZoneId = 'posco';
@@ -1933,9 +1978,14 @@ function showTab(id, el) {
 
 function moveToZone(id) {
   /* 방향 칩을 누르면 지도만 그 구역으로 옮기고 4방향 배치는 지금 자리에 고정한다(칩·원이 사라지지 않게).
-     내 위치나 다른 곳으로 돌아가면 고정을 풀고 새 중심 기준으로 4방향을 다시 만든다. */
+     내 위치나 다른 곳으로 돌아가면 고정을 풀고 새 중심 기준으로 4방향을 다시 만든다.
+     같은 구역을 다시 누르면 그 원을 끄고, 원이 꺼져 있으면 다시 한 개만 켠다. */
+  const wasCurrent = (id === currentZoneId);
   if (String(id).indexOf('__ring_') === 0) pinRingAnchor(); else unpinRingAnchor();
   currentZoneId = id;
+  if (wasCurrent && circleMode === 'one') circleMode = 'off';
+  else if (circleMode === 'off') circleMode = 'one';
+  try { localStorage.setItem('aicall_circle_mode', circleMode); } catch (e) { }
   zonePickPinned = true;
   followMe = (id === '__me');
   updateLocateBtn();
@@ -2027,12 +2077,23 @@ function render() {
   document.getElementById('myAppRanks').innerHTML = '';
   const rankEl = document.getElementById('myRankNum');
   const rankSampleEl = document.getElementById('myRankSample');
-  rankEl.textContent = cs.rank ? `${cs.rank}번째` : '—';
-  rankEl.style.color = cs.rank === 1 ? 'var(--good)' : (cs.rank && cs.rank <= 2) ? 'var(--accent)' : cs.rank ? 'var(--warn)' : 'var(--muted)';
+  /* 큰 순번은 기준 앱 하나로 고정 — 카카오T가 켜져 있으면 카카오T 값. */
+  const bigRank = primaryAppRank(cur);
+  rankEl.textContent = bigRank ? `${bigRank}번째` : '—';
+  rankEl.style.color = bigRank === 1 ? 'var(--good)' : (bigRank && bigRank <= 2) ? 'var(--accent)' : bigRank ? 'var(--warn)' : 'var(--muted)';
+  const pa = primaryAppId();
+  const rankAppEl = document.getElementById('myRankApp');
+  if (rankAppEl) rankAppEl.textContent = pa ? `· ${APP_BOX_LABEL[pa] || pa}` : '';
   if (rankSampleEl) rankSampleEl.textContent = cs.drivers > 0 ? `표본 ${cs.drivers}대` : '표본 없음';
   renderTierUI();
   const appLineEl = document.getElementById('myAppRankLine');
-  if (appLineEl) appLineEl.innerHTML = appRankLine(cur);
+  const appCells = appRankLine(cur);
+  if (appLineEl) {
+    const n = secondaryAppIds().length;
+    appLineEl.innerHTML = appCells;
+    appLineEl.style.display = n > 0 ? 'grid' : 'none';
+    appLineEl.style.gridTemplateColumns = n > 0 ? `repeat(${n}, minmax(0, 1fr))` : 'none';
+  }
   /* 일반 기사 기준에서 빠진 콜이 있으면 왜 0건인지 알려 준다 — 받을 수 있는 콜이 없는 것이다. */
   const hintEl = document.getElementById('myTierHint');
   if (hintEl) {
@@ -2348,12 +2409,47 @@ function setRadarCenter(lat, lng, opts) {
   pollRecentCalls(moved >= 80);
 }
 
+/* ===== 지도 위 원 표시 모드 (v1.0.26) =====
+   'one' = 지금 고른 구역 하나만(기본) · 'all' = 내 위치 + 동·서·남·북 5개 · 'off' = 숨김
+   지도가 어지럽지 않게 기본은 한 개만 띄우고, 구역 카드를 누르면 그 구역 원으로 바뀐다. */
+let circleMode = (function () {
+  try {
+    const v = localStorage.getItem('aicall_circle_mode');
+    return (v === 'all' || v === 'off') ? v : 'one';
+  } catch (e) { return 'one'; }
+})();
+function circleModeLabel() {
+  return circleMode === 'all' ? '⭕ 5개' : circleMode === 'off' ? '⭕ 끔' : '⭕ 원';
+}
+function renderCircleBtn() {
+  const b = document.getElementById('mapCircleBtn');
+  if (!b) return;
+  b.textContent = circleModeLabel();
+  b.classList.toggle('on', circleMode !== 'off');
+}
+function cycleCircleMode() {
+  circleMode = circleMode === 'one' ? 'all' : circleMode === 'all' ? 'off' : 'one';
+  try { localStorage.setItem('aicall_circle_mode', circleMode); } catch (e) { }
+  applyCircleMode();
+}
+function applyCircleMode() {
+  renderCircleBtn();
+  if (kmap) { ensureMeOverlay(); ensureRingOverlays(); }
+  else { renderSvgMap(); }
+  if (typeof updateRadiusUi === 'function') updateRadiusUi();
+}
+
 function updateRadiusUi() {
   document.querySelectorAll('#mapRadiusSeg .map-radius-btn').forEach(function (b) {
     b.classList.toggle('on', Number(b.dataset.r) === radarRadius);
   });
+  renderCircleBtn();
   const note = document.getElementById('mapRadiusNote');
-  if (note) note.textContent = '원 = 반경 ' + fmtRadius(radarRadius);
+  if (note) {
+    note.textContent = circleMode === 'off' ? '원 숨김'
+      : circleMode === 'all' ? '원 5개 = 반경 ' + fmtRadius(radarRadius)
+        : '원 = 반경 ' + fmtRadius(radarRadius);
+  }
 }
 
 /** 반경 500m ↔ 1km — 원 크기·지도 확대·주변 콜 필터를 함께 바꾼다. */
@@ -2709,11 +2805,13 @@ function ensureMeOverlay() {
       fillColor: '#38bdf8',
       fillOpacity: 0.1
     });
-    kmeCircle.setMap(kmap);
   } else {
     kmeCircle.setPosition(cpos);
     kmeCircle.setRadius(radarRadius);
   }
+  /* 기본은 원 하나 — 'one' 이면 지금 고른 구역이 내 위치일 때만 내 원을 보여 준다. */
+  const wantMe = circleMode === 'all' || (circleMode === 'one' && currentZoneId === '__me');
+  kmeCircle.setMap(wantMe ? kmap : null);
 }
 
 /* ===== 지도 위 주변 바운더리 — 내 반경 원 바깥을 삥 두른 동·서·남·북 4방향 원 =====
@@ -2732,7 +2830,10 @@ function ringCircleStyle(z, st) {
 
 function ensureRingOverlays() {
   if (!kmap) return;
-  const zones = ringAnchorPoint() ? buildRingZones() : [];
+  let zones = ringAnchorPoint() ? buildRingZones() : [];
+  /* 'off' → 원 없음 · 'one' → 지금 고른 구역 하나 · 'all' → 4방향 전부 */
+  if (circleMode === 'off') zones = [];
+  else if (circleMode === 'one') zones = zones.filter(z => z.id === currentZoneId);
   const keep = {};
   zones.forEach(z => {
     keep[z.id] = true;
@@ -2879,11 +2980,53 @@ function showMapFallback() {
   renderSvgMap();
 }
 
+/* 미리보기(SVG) 지도의 원 — 카카오맵과 같은 규칙(선택 구역 1개 / 5개 / 숨김). */
+function svgRadiusCircles() {
+  if (circleMode === 'off') return '';
+  const v = svgViewState();
+  const rpx = radarRadius / v.spanM * SVG_W;
+  const out = [];
+  const c = (typeof radarCenter !== 'undefined' && radarCenter) || (typeof myLoc !== 'undefined' && myLoc) || null;
+  const wantMe = circleMode === 'all' || (circleMode === 'one' && currentZoneId === '__me');
+  if (c && wantMe) {
+    const p = svgProject(c.lat, c.lng);
+    out.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rpx.toFixed(1)}" fill="#38bdf8" fill-opacity="0.07" stroke="#0284c7" stroke-opacity="0.9" stroke-width="2"/>`);
+  }
+  try {
+    if (ringAnchorPoint()) {
+      const zones = buildRingZones();
+      const list = circleMode === 'all' ? zones : zones.filter(z => z.id === currentZoneId);
+      list.forEach(function (z) {
+        if (z.lat == null || z.lng == null) return;
+        const p = svgProject(z.lat, z.lng);
+        const sel = z.id === currentZoneId;
+        out.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rpx.toFixed(1)}" fill="${sel ? '#ec4899' : '#0284c7'}" fill-opacity="${sel ? 0.07 : 0}" stroke="${sel ? '#ec4899' : '#0284c7'}" stroke-opacity="${sel ? 0.95 : 0.4}" stroke-width="${sel ? 2.6 : 1.5}"/>`);
+      });
+    }
+  } catch (e) { }
+  return out.join('');
+}
+
 function renderSvgMap() {
   const svgNodes = document.getElementById('mapNodes');
   if (!svgNodes) return;
-  // 미리보기 지도도 깔끔하게: 구역 이름표 없이 작은 점만 남긴다(목록 카드에서 본다).
-  svgNodes.innerHTML = ZONES.map(z => {
+  /* 실제 좌표가 있는 콜은 진짜 위치에 찍고, 없으면 구역 점만 남긴다(목록 카드에서 본다). */
+  const callDots = (typeof callRows !== 'undefined' && callRows ? callRows : []).map(function (c) {
+    const p = callCoords(c);
+    if (!p) return '';
+    const q = svgProject(p[0], p[1]);
+    if (q.x < -20 || q.x > SVG_W + 20 || q.y < -20 || q.y > SVG_H + 20) return '';
+    const fare = typeof c.fare === 'number' ? c.fare : 0;
+    const color = fare >= 40000 ? '#f43f5e' : fare >= 20000 ? '#f59e0b' : '#10b981';
+    return `<g style="cursor:pointer" onclick="selectCallByIdx(${callRows.indexOf(c)})">` +
+      `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="9" fill="transparent"/>` +
+      `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="4.5" fill="${color}" stroke="#0b0f17" stroke-width="1.5"/></g>`;
+  }).join('');
+  const me = (typeof myLoc !== 'undefined' && myLoc) ? svgProject(myLoc.lat, myLoc.lng) : null;
+  const meDot = me && me.x >= -10 && me.x <= SVG_W + 10 && me.y >= -10 && me.y <= SVG_H + 10
+    ? `<circle cx="${me.x.toFixed(1)}" cy="${me.y.toFixed(1)}" r="4" fill="#38bdf8" stroke="#0b0f17" stroke-width="1.5"/>`
+    : '';
+  const zoneDots = callDots ? '' : ZONES.map(z => {
     const st = zoneStats(z);
     const color = !st.hasData ? '#475569' : st.status === 'hot' ? '#fb7185' : st.status === 'warn' ? '#fbbf24' : '#34d399';
     return `<g style="cursor:pointer" onclick="moveToZone('${z.id}')">
@@ -2891,6 +3034,7 @@ function renderSvgMap() {
         <circle cx="${z.x}" cy="${z.y}" r="4" fill="${color}" fill-opacity="0.75" stroke="#0b0f17" stroke-width="1.5"/>
       </g>`;
   }).join('');
+  svgNodes.innerHTML = svgRadiusCircles() + zoneDots + callDots + meDot;
 }
 
 function renderMap(cur) {
@@ -3354,17 +3498,85 @@ function selectCallByIdx(i) {
 }
 
 function fitCallMarkers() {
-  if (!kmap) return;
-  const pts = callRows.map(callCoords).filter(Boolean);
-  if (!pts.length) return;
+  scrollMapIntoView();
+  const pts = (typeof callRows !== 'undefined' && callRows ? callRows : []).map(callCoords).filter(Boolean);
+  if (!pts.length) {
+    mapToast('지도에 표시할 콜이 없습니다 · 콜이 들어오면 그 자리로 맞춰 줍니다');
+    return;
+  }
+  if (!kmap) {
+    /* 카카오맵을 못 불러온 미리보기 지도 — 같은 좌표 투영으로 중심·배율을 바꿔 다시 그린다. */
+    fitSvgMap(pts);
+    mapToast(pts.length + '건 콜 위치로 맞췄습니다 · 미리보기 지도');
+    return;
+  }
   if (pts.length === 1) {
     kmap.setLevel(4);
     kmap.panTo(new kakao.maps.LatLng(pts[0][0], pts[0][1]));
+    mapToast('콜 1건 위치로 맞췄습니다');
     return;
   }
   const b = new kakao.maps.LatLngBounds();
   pts.forEach(p => b.extend(new kakao.maps.LatLng(p[0], p[1])));
   kmap.setBounds(b, 34, 34, 34, 34);
+  mapToast(pts.length + '건 콜 위치로 맞췄습니다');
+}
+
+/* 지도 카드가 화면 밖이면 부드럽게 끌어올린다 — 버튼을 눌렀을 때 반응이 바로 보이게. */
+function scrollMapIntoView() {
+  const box = document.querySelector('.map-box');
+  if (!box) return;
+  try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  catch (e) { box.scrollIntoView(); }
+}
+
+/* 지도 위에 잠깐 뜨는 안내 — alert 대신. */
+let mapToastTimer = null;
+function mapToast(msg) {
+  const el = document.getElementById('mapToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+  if (mapToastTimer) clearTimeout(mapToastTimer);
+  mapToastTimer = setTimeout(function () { el.hidden = true; }, 2600);
+}
+
+/* ---- 미리보기(SVG) 지도의 좌표 투영 — 진짜 좌표를 420x290 화면으로 옮긴다 ---- */
+let svgView = null;
+const SVG_W = 420, SVG_H = 290;
+function svgViewState() {
+  if (svgView) return svgView;
+  const c = radarCenter || (typeof myLoc !== 'undefined' && myLoc ? myLoc : null) || { lat: 37.5045, lng: 127.0515 };
+  const r = (typeof radarRadius === 'number' ? radarRadius : 500);
+  svgView = { lat: c.lat, lng: c.lng, spanM: Math.max(600, r * 2.6) };
+  return svgView;
+}
+function svgProject(lat, lng) {
+  const v = svgViewState();
+  const mPerDegLat = 111320;
+  const mPerDegLng = 111320 * Math.cos(v.lat * Math.PI / 180);
+  const spanY = v.spanM * SVG_H / SVG_W;
+  return {
+    x: SVG_W / 2 + ((lng - v.lng) * mPerDegLng) / v.spanM * SVG_W,
+    y: SVG_H / 2 - ((lat - v.lat) * mPerDegLat) / spanY * SVG_H
+  };
+}
+function fitSvgMap(pts) {
+  if (pts.length === 1) {
+    const r = (typeof radarRadius === 'number' ? radarRadius : 500);
+    svgView = { lat: pts[0][0], lng: pts[0][1], spanM: Math.max(500, r * 2) };
+  } else {
+    const lats = pts.map(p => p[0]), lngs = pts.map(p => p[1]);
+    const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+    const lng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+    const mPerDegLat = 111320;
+    const mPerDegLng = 111320 * Math.cos(lat * Math.PI / 180);
+    const spanM = Math.max(400,
+      (Math.max(...lngs) - Math.min(...lngs)) * mPerDegLng * 1.25,
+      (Math.max(...lats) - Math.min(...lats)) * mPerDegLat * SVG_W / SVG_H * 1.25);
+    svgView = { lat: lat, lng: lng, spanM: spanM };
+  }
+  renderSvgMap();
 }
 
 /* ===================== 운행일지 — 3단계 추적 · 표 · AI 자동 분석 ===================== */
@@ -4045,30 +4257,40 @@ function fetchDongStats() {
   }).catch(() => { });
 }
 
-/* ======================= 복귀 교통편 (v1.0.15) =======================
-   콜을 마친 자리에서 ① 가까운 복귀 스팟 ② 영업 거점/서울 허브/퇴근 지역 ③ 근처 정류장·역까지
-   거리를 보여 주고, 네이버지도·카카오맵 길찾기를 바로 연다.
-   정류장·역 이름·좌표는 지도 데이터(OpenStreetMap)에서 받아 둔 실측값이고,
+/* ======================= 복귀 교통편 (v1.0.26) =======================
+   콜을 마친 자리에서 ① 지금 있는 권역(가장 가까운 거점의 권역) ② 그 권역의 거점 칩(가나다 순)
+   ③ 고른 거점의 정류장·지하철역·거리·길찾기를 보여 준다. 다른 권역/거점 칩을 누르면 그 자리에서 바뀐다.
+   정류장·역 이름·좌표는 지도 데이터(OpenStreetMap·카카오맵·구글맵)에서 받아 둔 실측값이고,
    실시간 도착·막차는 공공 API 키가 없어 지어내지 않는다(버튼으로 지도에서 확인).            */
-const RETURN_DATA = {"v":"1.0.15","generated":"2026-12-10","source":"OpenStreetMap (Nominatim) 정류장·역 이름·좌표","hubs":["gangnam","sadang","hannam","jamsil","dst","yeongdeungpo","hapjeong","balsan"],"spots":[{"k":"gangnam","n":"강남역","r":"서울","hub":1,"lat":37.498,"lng":127.028,"stops":[{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"강남역","a":37.49756,"o":127.02681},{"n":"강남역7번출구","a":37.49693,"o":127.02781},{"n":"강남역12번출구A","a":37.49864,"o":127.02921},{"n":"강남역11번출구","a":37.49911,"o":127.02733},{"n":"강남역서초현대타워앞","a":37.49666,"o":127.02803},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역12번출구","a":37.49873,"o":127.02959}],"stations":[{"n":"강남역","a":37.49804,"o":127.02798},{"n":"강남역","a":37.49646,"o":127.02827},{"n":"신논현역","a":37.50394,"o":127.02471}]},{"k":"sadang","n":"사당역","r":"서울","hub":1,"lat":37.4765,"lng":126.9816,"stops":[{"n":"남현예술정원(사당역)","a":37.47592,"o":126.98142},{"n":"사당역1번출구","a":37.47623,"o":126.9827},{"n":"사당역","a":37.47658,"o":126.98275},{"n":"사당역13번출구","a":37.47703,"o":126.98264},{"n":"사당역9번출구앞","a":37.47755,"o":126.98152},{"n":"시립남서울미술관","a":37.47646,"o":126.97948},{"n":"사당역11번출구","a":37.47861,"o":126.98193},{"n":"승방길입구","a":37.4739,"o":126.98137}],"stations":[{"n":"사당역","a":37.47658,"o":126.98127},{"n":"사당역","a":37.47724,"o":126.98169},{"n":"이수역","a":37.48545,"o":126.98211}]},{"k":"hannam","n":"한남동","r":"서울","hub":1,"lat":37.5335,"lng":127.007,"stops":[{"n":"한남오거리","a":37.53317,"o":127.00685},{"n":"순천향병원입구","a":37.53269,"o":127.007},{"n":"순천향병원입구","a":37.53263,"o":127.00675},{"n":"한남동","a":37.53375,"o":127.0087},{"n":"순천향병원","a":37.53328,"o":127.00481},{"n":"순천향대학병원.한남오거리","a":37.53512,"o":127.006},{"n":"순천향대학병원","a":37.53564,"o":127.0063},{"n":"한남역.용산노인종합복지관","a":37.53122,"o":127.0068}],"stations":[{"n":"한남역","a":37.52945,"o":127.00924},{"n":"한강진역","a":37.5398,"o":127.00175},{"n":"이태원역","a":37.5345,"o":126.99437}]},{"k":"jamsil","n":"잠실역","r":"서울","hub":1,"lat":37.5133,"lng":127.1,"stops":[{"n":"잠실역.잠실대교남단(중)","a":37.51385,"o":127.09961},{"n":"잠실역7번출구","a":37.51443,"o":127.09964},{"n":"잠실역7번출구(광역)","a":37.51471,"o":127.09939},{"n":"잠실역.롯데월드","a":37.51246,"o":127.09822},{"n":"잠실역.롯데월드","a":37.5129,"o":127.09796},{"n":"잠실역.롯데호텔","a":37.51177,"o":127.10096},{"n":"잠실역","a":37.51275,"o":127.09734},{"n":"잠실역1번.11번출구","a":37.51425,"o":127.10354}],"stations":[{"n":"잠실역","a":37.51322,"o":127.10014},{"n":"잠실나루역","a":37.52069,"o":127.10383},{"n":"석촌역","a":37.5053,"o":127.10711}]},{"k":"dst","n":"동서울터미널","r":"서울","hub":1,"lat":37.5346,"lng":127.0942,"stops":[{"n":"동서울터미널","a":37.53426,"o":127.09348},{"n":"강변역(A)","a":37.53607,"o":127.09361},{"n":"강변역(B)","a":37.53613,"o":127.09373},{"n":"강변역.테크노마트앞","a":37.53622,"o":127.09471},{"n":"동서울호텔앞","a":37.53455,"o":127.09194},{"n":"구의아크로리버앞","a":37.53524,"o":127.09203},{"n":"테크노마트앞.강변역(C)","a":37.5367,"o":127.09396},{"n":"테크노마트앞.강변역(D)","a":37.53677,"o":127.09408}],"stations":[{"n":"강변역","a":37.53511,"o":127.09474},{"n":"구의역","a":37.53717,"o":127.08622},{"n":"광나루역","a":37.5453,"o":127.10353}]},{"k":"yeongdeungpo","n":"영등포역","r":"서울","hub":1,"lat":37.5157,"lng":126.9075,"stops":[{"n":"영등포역(중)","a":37.51657,"o":126.9071},{"n":"영등포역후문","a":37.51466,"o":126.90804},{"n":"영등포역.신세계백화점타임스퀘어","a":37.51753,"o":126.90626},{"n":"경방타임스퀘어.신세계백화점","a":37.51841,"o":126.90549},{"n":"영등포공원.영등포문화원","a":37.51477,"o":126.91183},{"n":"영등포로터리","a":37.51899,"o":126.9102},{"n":"영등포시장","a":37.51955,"o":126.90644},{"n":"영등포동.영등포푸르지오아파트","a":37.51114,"o":126.90547}],"stations":[{"n":"영등포역","a":37.51536,"o":126.90693},{"n":"영등포시장역","a":37.52269,"o":126.90514},{"n":"신길역","a":37.51751,"o":126.91635}]},{"k":"hapjeong","n":"합정역","r":"서울","hub":1,"lat":37.5495,"lng":126.9137,"stops":[{"n":"합정역4번출구","a":37.54987,"o":126.91464},{"n":"홀트아동복지회","a":37.54899,"o":126.91215},{"n":"양화진성지공원입구","a":37.54858,"o":126.91205},{"n":"남경호텔","a":37.54868,"o":126.90985},{"n":"성산초등학교입구","a":37.55314,"o":126.9122},{"n":"한이맨션","a":37.54565,"o":126.91426},{"n":"양화진성","a":37.54575,"o":126.91191},{"n":"우리은행서교동지점","a":37.55219,"o":126.91769}],"stations":[{"n":"합정역","a":37.54936,"o":126.91366},{"n":"망원역","a":37.55603,"o":126.91013},{"n":"상수역","a":37.54776,"o":126.92289}]},{"k":"balsan","n":"발산역","r":"서울","hub":1,"lat":37.5586,"lng":126.8374,"stops":[{"n":"발산역","a":37.55864,"o":126.83739},{"n":"발산역.NC백화점","a":37.55965,"o":126.83906},{"n":"발산역2번출구","a":37.56009,"o":126.8387},{"n":"이대서울병원","a":37.55875,"o":126.83503},{"n":"발산역.우장산힐스테이트","a":37.55607,"o":126.83751},{"n":"강서노인회관","a":37.55455,"o":126.83982},{"n":"서울호서전문학교.등촌주공3단지아파트","a":37.56274,"o":126.83966},{"n":"등명중학교","a":37.55914,"o":126.84312}],"stations":[{"n":"발산역","a":37.5585,"o":126.83747},{"n":"우장산역","a":37.54889,"o":126.83632},{"n":"마곡역","a":37.56025,"o":126.82475}]},{"k":"jeongja","n":"정자역","r":"경기","hub":0,"lat":37.3662,"lng":127.1081,"stops":[{"n":"정자역","a":37.36587,"o":127.10834},{"n":"두산위브제니스","a":37.36948,"o":127.10829},{"n":"분당경찰서","a":37.36298,"o":127.10587},{"n":"상록마을라이프아파트","a":37.3633,"o":127.11131},{"n":"상록마을우성아파트","a":37.36331,"o":127.11303},{"n":"쇳골마을.궁내동톨게이트","a":37.36408,"o":127.10153},{"n":"KFC사거리","a":37.36355,"o":127.11439},{"n":"쇳골마을.궁내동톨게이트","a":37.36327,"o":127.10174}],"stations":[{"n":"정자역","a":37.36623,"o":127.10811},{"n":"정자역","a":37.36665,"o":127.10844}]},{"k":"ingye","n":"인계동","r":"경기","hub":0,"lat":37.2639,"lng":127.0347,"stops":[{"n":"뉴코아아울렛","a":37.2653,"o":127.03344},{"n":"수원시청역10번출구.국민연금공단.경인일보","a":37.26117,"o":127.0344},{"n":"경기문화재단.매탄주공4.5단지","a":37.26601,"o":127.03701},{"n":"동수원우체국.인계래미안노블클래스","a":37.26706,"o":127.03348},{"n":"뉴코아아울렛.중소기업은행","a":37.26698,"o":127.03302},{"n":"경기아트센터.매탄위브하늘채","a":37.26238,"o":127.03903},{"n":"자유총연맹","a":37.26397,"o":127.04003},{"n":"수원시청역2번출구.벽산그랜드코아","a":37.26036,"o":127.03152}],"stations":[{"n":"수원시청역","a":37.26165,"o":127.03186},{"n":"매탄권선역","a":37.25301,"o":127.04038}]},{"k":"yeongtong","n":"영통","r":"경기","hub":0,"lat":37.254,"lng":127.0741,"stops":[{"n":"영통역8번출구.더마레보호텔(공항버스)","a":37.25358,"o":127.07299},{"n":"훼미리타워","a":37.25544,"o":127.07479},{"n":"영통홈플러스","a":37.252,"o":127.07375},{"n":"수원가정법원.동수원등기소","a":37.25703,"o":127.07352},{"n":"우편집중국","a":37.25446,"o":127.07811},{"n":"동수원세무서.영통역2번출구","a":37.25063,"o":127.07274},{"n":"영통역6번출구.영덕고등학교","a":37.25218,"o":127.06977},{"n":"살구골공원.영통역3번출구","a":37.25003,"o":127.07336}],"stations":[{"n":"영통역","a":37.25135,"o":127.07128},{"n":"청명역","a":37.25996,"o":127.07951}]},{"k":"dongtan_st","n":"동탄역","r":"경기","hub":0,"lat":37.2004,"lng":127.0956,"stops":[{"n":"동탄역(서측)","a":37.19965,"o":127.09605},{"n":"동탄역(동측)","a":37.19965,"o":127.09625},{"n":"롯데캐슬.포스코더샵","a":37.19942,"o":127.09854},{"n":"포스코더샵.롯데캐슬","a":37.19969,"o":127.09903},{"n":"예미지시그너스.우남퍼스트빌","a":37.20319,"o":127.09858},{"n":"우남퍼스트빌.예미지시그너스","a":37.20338,"o":127.09902},{"n":"반도유보라.삼정그린코아","a":37.20135,"o":127.09056},{"n":"린스트라우스.한화","a":37.19625,"o":127.0986}],"stations":[{"n":"동탄역","a":37.20036,"o":127.09558}]},{"k":"dongtan_n","n":"동탄 북광장","r":"경기","hub":0,"lat":37.2062,"lng":127.0731,"stops":[{"n":"동탄1동행정복지센터.헌혈의집","a":37.20677,"o":127.07267},{"n":"동탄1동행정복지센터.헌혈의집","a":37.20682,"o":127.07251},{"n":"동탄119안전센터","a":37.2049,"o":127.07278},{"n":"예당마을","a":37.20752,"o":127.0745},{"n":"메타폴리스","a":37.20538,"o":127.07069},{"n":"동탄파라곤","a":37.20403,"o":127.07104},{"n":"동탄보건지소.우체국","a":37.20711,"o":127.07661},{"n":"신일유토빌정문","a":37.20913,"o":127.07508}],"stations":[]},{"k":"dongtan_s","n":"동탄 남광장","r":"경기","hub":0,"lat":37.2008,"lng":127.0728,"stops":[{"n":"롯데캐슬.복합문화센터","a":37.20133,"o":127.07082},{"n":"화성미디어센터","a":37.20265,"o":127.07392},{"n":"솔빛동탄경남아너스빌","a":37.1992,"o":127.07454},{"n":"서해그랑블아파트","a":37.19883,"o":127.07013},{"n":"포스코정문앞","a":37.19891,"o":127.06994},{"n":"동탄홈플러스","a":37.20205,"o":127.06941},{"n":"다은마을","a":37.2,"o":127.06753},{"n":"동탄2동행정복지센터","a":37.19652,"o":127.07281}],"stations":[]},{"k":"pyeongchon","n":"평촌역","r":"경기","hub":0,"lat":37.3943,"lng":126.9646,"stops":[{"n":"평촌역","a":37.39433,"o":126.9646},{"n":"평촌역","a":37.39448,"o":126.96475},{"n":"한림대병원","a":37.39299,"o":126.96308},{"n":"GS파워","a":37.39186,"o":126.96622},{"n":"안양시자원회수시설","a":37.39578,"o":126.96829},{"n":"한림대병원후문","a":37.39111,"o":126.96142},{"n":"안양교육지원청","a":37.39581,"o":126.95954},{"n":"중앙공원","a":37.39082,"o":126.9612}],"stations":[{"n":"평촌역","a":37.39429,"o":126.96388},{"n":"인덕원역","a":37.40163,"o":126.97697}]},{"k":"anyang","n":"안양역","r":"경기","hub":0,"lat":37.4013,"lng":126.9224,"stops":[{"n":"안양역","a":37.40131,"o":126.92237},{"n":"주공뜨란채후문","a":37.40079,"o":126.92491},{"n":"안양1번가.안양고용센터","a":37.39898,"o":126.92131},{"n":"안양시외버스정류장(상행)","a":37.40175,"o":126.91914},{"n":"안양지하차도","a":37.40004,"o":126.92724},{"n":"중앙시장.부림저축은행","a":37.3971,"o":126.92202},{"n":"안양1동행정복지센터.푸르지오더샵","a":37.39979,"o":126.92736},{"n":"안양2동행정복지센터","a":37.40517,"o":126.91886}],"stations":[{"n":"안양역","a":37.40163,"o":126.92288}]},{"k":"geumjeong","n":"금정역","r":"경기","hub":0,"lat":37.3723,"lng":126.9434,"stops":[{"n":"금정역 3번출구","a":37.37135,"o":126.94336},{"n":"금정역","a":37.37345,"o":126.94381},{"n":"LS타워","a":37.37253,"o":126.94781},{"n":"금정가구거리","a":37.36858,"o":126.94441},{"n":"LS어린이집","a":37.37222,"o":126.94899},{"n":"금정가구거리","a":37.36759,"o":126.94515},{"n":"산본래미안아파트","a":37.36964,"o":126.93712},{"n":"금정역호계푸르지오아파트","a":37.37423,"o":126.95044}],"stations":[{"n":"금정역","a":37.37231,"o":126.9434}]},{"k":"sanbon","n":"산본역","r":"경기","hub":0,"lat":37.358,"lng":126.933,"stops":[{"n":"시민체육광장","a":37.3545,"o":126.93526},{"n":"농협오금지점","a":37.35427,"o":126.93072},{"n":"금정중학교","a":37.35784,"o":126.93855},{"n":"3단지.율곡아파트","a":37.35316,"o":126.93264},{"n":"군포경찰서","a":37.36064,"o":126.93827},{"n":"늘푸른노인복지관","a":37.36399,"o":126.93343},{"n":"광정동주민센터","a":37.36226,"o":126.92753},{"n":"흥진고등학교","a":37.35209,"o":126.93101}],"stations":[{"n":"산본역","a":37.35807,"o":126.9331}]},{"k":"osan","n":"오산시청","r":"경기","hub":0,"lat":37.1499,"lng":127.0775,"stops":[{"n":"오산시청옆","a":37.14823,"o":127.07616},{"n":"중앙동주민센터","a":37.15229,"o":127.07364},{"n":"운암주공5단지.운암중학교","a":37.14636,"o":127.0752},{"n":"세명프라자.하나은행","a":37.14893,"o":127.0712},{"n":"성모병원","a":37.14898,"o":127.06929},{"n":"문화의거리","a":37.14634,"o":127.07027},{"n":"희망아파트앞","a":37.15661,"o":127.07466},{"n":"중원사거리","a":37.14955,"o":127.0686}],"stations":[{"n":"오산역","a":37.14556,"o":127.06675}]},{"k":"gojan","n":"고잔역","r":"경기","hub":0,"lat":37.3169,"lng":126.823,"stops":[{"n":"고잔역1번출구건너편","a":37.3175,"o":126.82346},{"n":"고잔역1번출구","a":37.31709,"o":126.82425},{"n":"와스타디움","a":37.31774,"o":126.81849},{"n":"안산문화예술의전당","a":37.32067,"o":126.82077},{"n":"안산문화예술의전당","a":37.32162,"o":126.82113},{"n":"전원주택사거리","a":37.31605,"o":126.81675},{"n":"고잔롯데캐슬파크","a":37.32136,"o":126.82719},{"n":"원당길입구","a":37.31422,"o":126.81517}],"stations":[{"n":"고잔역","a":37.31685,"o":126.8231}]},{"k":"ansan_jungang","n":"중앙역","r":"경기","hub":0,"lat":37.316,"lng":126.8385,"stops":[{"n":"중앙역1번출구","a":37.31635,"o":126.83904},{"n":"중앙역2번출구","a":37.3149,"o":126.83837},{"n":"힐스중앙공원","a":37.31941,"o":126.83688},{"n":"주공4단지","a":37.31992,"o":126.84171},{"n":"센트럴푸르지오","a":37.32071,"o":126.8378},{"n":"힐스테이트중앙아파트","a":37.32081,"o":126.83599},{"n":"성어공원.시외버스터미널","a":37.31763,"o":126.84493},{"n":"시외버스터미널","a":37.31703,"o":126.84536}],"stations":[{"n":"중앙역","a":37.31603,"o":126.83853}]},{"k":"sinjungdong","n":"신중동역","r":"경기","hub":0,"lat":37.503,"lng":126.7762,"stops":[{"n":"원미경찰서","a":37.50174,"o":126.77778},{"n":"신중동역2번출구.원미경찰서.롯데백화점","a":37.50111,"o":126.77687},{"n":"신중동역7번출구.심원고교.삼환아파트.중3동행정복지센터","a":37.50285,"o":126.77919},{"n":"신중동역4번출구.롯데백화점","a":37.50385,"o":126.77179},{"n":"한양아파트","a":37.49934,"o":126.77524},{"n":"꿈마을","a":37.50129,"o":126.78052},{"n":"부천교육지원청.부천세무서","a":37.50683,"o":126.77396},{"n":"위브더스테이트5단지","a":37.49869,"o":126.77757}],"stations":[{"n":"신중동역","a":37.50304,"o":126.77623},{"n":"춘의역","a":37.50373,"o":126.7872},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"k":"sangdong","n":"상동역","r":"경기","hub":0,"lat":37.5058,"lng":126.7532,"stops":[{"n":"상동역2번출구.홈플러스상동점","a":37.50461,"o":126.75303},{"n":"진달래마을써미트빌","a":37.5083,"o":126.75351},{"n":"푸른마을","a":37.50301,"o":126.75482},{"n":"행복한마을.푸른마을.상일중학교","a":37.50175,"o":126.75213},{"n":"부천터미널소풍","a":37.5044,"o":126.7583},{"n":"상2동행정복지센터","a":37.50045,"o":126.75419},{"n":"아인스월드.영상단지후문","a":37.51055,"o":126.74945},{"n":"상일초교","a":37.50084,"o":126.74962}],"stations":[{"n":"상동역","a":37.50584,"o":126.75317},{"n":"삼산체육관역","a":37.5065,"o":126.74235},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"k":"bupyeong","n":"부평역","r":"인천","hub":0,"lat":37.4896,"lng":126.7234,"stops":[{"n":"부평역(북인천우체국)","a":37.49141,"o":126.72139},{"n":"부평역(27번출구)","a":37.49269,"o":126.72292},{"n":"인천성모병원정문","a":37.48554,"o":126.72593},{"n":"동소정사거리","a":37.48807,"o":126.72922},{"n":"농협로타리","a":37.4917,"o":126.72896},{"n":"새마을금고","a":37.48485,"o":126.72111},{"n":"부원중학교","a":37.49119,"o":126.71711},{"n":"부평시장","a":37.49494,"o":126.72292}],"stations":[{"n":"부평역","a":37.48945,"o":126.72456},{"n":"동수역","a":37.48542,"o":126.71854},{"n":"부평시장역","a":37.49837,"o":126.72229}]},{"k":"gyeyang","n":"계양구청","r":"인천","hub":0,"lat":37.5375,"lng":126.7378,"stops":[{"n":"계양구청","a":37.53664,"o":126.73859},{"n":"롯데마트","a":37.53963,"o":126.73685},{"n":"오조산공원","a":37.53986,"o":126.73929},{"n":"계산여자고등학교","a":37.53841,"o":126.74177},{"n":"계산공고앞","a":37.53425,"o":126.73839},{"n":"태평아파트","a":37.53572,"o":126.74149},{"n":"부현동초등학교","a":37.53446,"o":126.74136},{"n":"초정마을","a":37.54022,"o":126.74177}],"stations":[{"n":"임학역","a":37.54513,"o":126.73872},{"n":"계산역","a":37.54334,"o":126.72786}]},{"k":"guwol","n":"구월동 먹자","r":"인천","hub":0,"lat":37.4474,"lng":126.7063,"stops":[{"n":"팬더아파트","a":37.44685,"o":126.70965},{"n":"성리초등학교","a":37.44463,"o":126.70673},{"n":"성리중학교","a":37.44474,"o":126.70852},{"n":"시청광장입구","a":37.45015,"o":126.70324},{"n":"구월아시아드1단지","a":37.44577,"o":126.71125},{"n":"39193","a":37.44318,"o":126.70488},{"n":"예술회관역","a":37.44872,"o":126.70083},{"n":"길병원","a":37.45185,"o":126.70815}],"stations":[{"n":"예술회관역","a":37.44951,"o":126.70098},{"n":"인천터미널역","a":37.44195,"o":126.69972},{"n":"인천시청역","a":37.45681,"o":126.70243}]},{"k":"songdo_ramada","n":"송도 라마다호텔","r":"인천","hub":0,"lat":37.4143,"lng":126.6552,"stops":[{"n":"인천교회","a":37.41277,"o":126.65579},{"n":"송도파크자이아파트","a":37.41249,"o":126.65563},{"n":"송도라마다호텔앞","a":37.41264,"o":126.654},{"n":"송도동일하이빌파크포레아파트","a":37.41194,"o":126.65779},{"n":"송도파크자이아파트정문","a":37.41134,"o":126.65778},{"n":"송도파크자이","a":37.41026,"o":126.65522},{"n":"복지회관","a":37.41282,"o":126.66066},{"n":"송도유원지(도로교통공단)","a":37.41734,"o":126.65047}],"stations":[]},{"k":"songdo_inu","n":"송도 인천대입구역","r":"인천","hub":0,"lat":37.3851,"lng":126.639,"stops":[{"n":"인천대입구역","a":37.3855,"o":126.63876},{"n":"인천대입구역.롯데몰","a":37.38495,"o":126.64079},{"n":"인천송일초등학교","a":37.38448,"o":126.63613},{"n":"송도타임스페이스","a":37.38348,"o":126.64175},{"n":"송도지웰푸르지오시티","a":37.38376,"o":126.64348},{"n":"롯데마트송도점","a":37.38872,"o":126.64284},{"n":"송도더샵마스터뷰22단지(2202동)","a":37.38406,"o":126.63272},{"n":"송도더샵퍼스트파크14단지","a":37.38681,"o":126.6327}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"센트럴파크역","a":37.39351,"o":126.63456},{"n":"지식정보단지역","a":37.37747,"o":126.64592}]},{"k":"songdo_kcg","n":"송도 해양경찰청","r":"인천","hub":0,"lat":37.3937,"lng":126.6494,"stops":[{"n":"송도풍림아이원2단지","a":37.39403,"o":126.65123},{"n":"송도힐스테이트6단지","a":37.39401,"o":126.64699},{"n":"송도더샵퍼스트월드B동.C동","a":37.39277,"o":126.64723},{"n":"송도힐스테이트","a":37.39381,"o":126.64666},{"n":"송도푸르지오월드마크","a":37.39268,"o":126.64641},{"n":"송도더샵퍼스트월드","a":37.39219,"o":126.64669},{"n":"먼우금초등학교","a":37.39288,"o":126.65279},{"n":"풍림2.3차아파트","a":37.39275,"o":126.65295}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"캠퍼스타운역","a":37.38817,"o":126.66189}]},{"k":"lafesta","n":"라페스타","r":"경기","hub":0,"lat":37.6613,"lng":126.7688,"stops":[{"n":"고양세무서","a":37.66084,"o":126.76956},{"n":"라페스타.먹자골목","a":37.66234,"o":126.76826},{"n":"홈플러스","a":37.65962,"o":126.77057},{"n":"일산동부경찰서","a":37.66364,"o":126.77002},{"n":"일산호수공원육교","a":37.65985,"o":126.76591},{"n":"일산호수공원","a":37.65881,"o":126.76724},{"n":"대우.삼성오피스텔","a":37.66134,"o":126.76478},{"n":"일산경찰서","a":37.66426,"o":126.77056}],"stations":[{"n":"정발산역","a":37.65971,"o":126.77327},{"n":"주엽역","a":37.67015,"o":126.76124},{"n":"마두역","a":37.652,"o":126.77776}]},{"k":"yadang","n":"야당역","r":"경기","hub":0,"lat":37.713,"lng":126.7615,"stops":[{"n":"야당역","a":37.71378,"o":126.76164},{"n":"야당역.한빛마을5.9단지","a":37.71322,"o":126.75941},{"n":"야당과선교","a":37.71069,"o":126.75868},{"n":"운정가구공단","a":37.71005,"o":126.76346},{"n":"야당동.빌라모리안","a":37.71241,"o":126.76751},{"n":"운정데이케어센터앞","a":37.71062,"o":126.76682},{"n":"한빛마을4.8단지","a":37.7096,"o":126.75601},{"n":"야당과선교","a":37.70754,"o":126.75892}],"stations":[{"n":"야당역","a":37.71297,"o":126.76152}]},{"k":"suji","n":"수지구청","r":"경기","hub":0,"lat":37.3225,"lng":127.0948,"stops":[{"n":"주공아파트","a":37.32173,"o":127.09309},{"n":"한국.한성아파트","a":37.32436,"o":127.09398},{"n":"현대그린프라자","a":37.32387,"o":127.09727},{"n":"한성아파트.한국아파트.현대1차아파트","a":37.32486,"o":127.09384},{"n":"한국아파트.한성아파트","a":37.32374,"o":127.09185},{"n":"수지구청.진산삼성A","a":37.32116,"o":127.09772},{"n":"현대1차후문","a":37.32535,"o":127.09559},{"n":"신정주공마을1단지.현대프라임","a":37.32266,"o":127.09109}],"stations":[{"n":"수지구청역","a":37.32254,"o":127.09475},{"n":"죽전역","a":37.32457,"o":127.10741}]},{"k":"giheung","n":"기흥구청","r":"경기","hub":0,"lat":37.2805,"lng":127.1147,"stops":[{"n":"기흥구청","a":37.28036,"o":127.11387},{"n":"기흥구청","a":37.27951,"o":127.11469},{"n":"구갈공원","a":37.2816,"o":127.11382},{"n":"기흥구청.드림랜드아파트","a":37.28006,"o":127.11129},{"n":"신안아파트","a":37.28306,"o":127.11202},{"n":"구갈초등학교.신성.한양아파트","a":37.27818,"o":127.11114},{"n":"신갈중학교","a":37.27958,"o":127.10832},{"n":"산양초등학교","a":37.28305,"o":127.1089}],"stations":[{"n":"기흥역","a":37.27551,"o":127.11601},{"n":"기흥역","a":37.27544,"o":127.11675},{"n":"신갈역","a":37.28615,"o":127.11138}]}],"anchors":[{"n":"강남역","lat":37.498,"lng":127.028,"stops":[{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"강남역","a":37.49756,"o":127.02681},{"n":"강남역7번출구","a":37.49693,"o":127.02781},{"n":"강남역12번출구A","a":37.49864,"o":127.02921},{"n":"강남역11번출구","a":37.49911,"o":127.02733},{"n":"강남역서초현대타워앞","a":37.49666,"o":127.02803},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역12번출구","a":37.49873,"o":127.02959}],"stations":[{"n":"강남역","a":37.49804,"o":127.02798},{"n":"강남역","a":37.49646,"o":127.02827},{"n":"신논현역","a":37.50394,"o":127.02471}]},{"n":"사당역","lat":37.4765,"lng":126.9816,"stops":[{"n":"남현예술정원(사당역)","a":37.47592,"o":126.98142},{"n":"사당역1번출구","a":37.47623,"o":126.9827},{"n":"사당역","a":37.47658,"o":126.98275},{"n":"사당역13번출구","a":37.47703,"o":126.98264},{"n":"사당역9번출구앞","a":37.47755,"o":126.98152},{"n":"시립남서울미술관","a":37.47646,"o":126.97948},{"n":"사당역11번출구","a":37.47861,"o":126.98193},{"n":"승방길입구","a":37.4739,"o":126.98137}],"stations":[{"n":"사당역","a":37.47658,"o":126.98127},{"n":"사당역","a":37.47724,"o":126.98169},{"n":"이수역","a":37.48545,"o":126.98211}]},{"n":"한남동","lat":37.5335,"lng":127.007,"stops":[{"n":"한남오거리","a":37.53317,"o":127.00685},{"n":"순천향병원입구","a":37.53269,"o":127.007},{"n":"순천향병원입구","a":37.53263,"o":127.00675},{"n":"한남동","a":37.53375,"o":127.0087},{"n":"순천향병원","a":37.53328,"o":127.00481},{"n":"순천향대학병원.한남오거리","a":37.53512,"o":127.006},{"n":"순천향대학병원","a":37.53564,"o":127.0063},{"n":"한남역.용산노인종합복지관","a":37.53122,"o":127.0068}],"stations":[{"n":"한남역","a":37.52945,"o":127.00924},{"n":"한강진역","a":37.5398,"o":127.00175},{"n":"이태원역","a":37.5345,"o":126.99437}]},{"n":"잠실역","lat":37.5133,"lng":127.1,"stops":[{"n":"잠실역.잠실대교남단(중)","a":37.51385,"o":127.09961},{"n":"잠실역7번출구","a":37.51443,"o":127.09964},{"n":"잠실역7번출구(광역)","a":37.51471,"o":127.09939},{"n":"잠실역.롯데월드","a":37.51246,"o":127.09822},{"n":"잠실역.롯데월드","a":37.5129,"o":127.09796},{"n":"잠실역.롯데호텔","a":37.51177,"o":127.10096},{"n":"잠실역","a":37.51275,"o":127.09734},{"n":"잠실역1번.11번출구","a":37.51425,"o":127.10354}],"stations":[{"n":"잠실역","a":37.51322,"o":127.10014},{"n":"잠실나루역","a":37.52069,"o":127.10383},{"n":"석촌역","a":37.5053,"o":127.10711}]},{"n":"동서울터미널","lat":37.5346,"lng":127.0942,"stops":[{"n":"동서울터미널","a":37.53426,"o":127.09348},{"n":"강변역(A)","a":37.53607,"o":127.09361},{"n":"강변역(B)","a":37.53613,"o":127.09373},{"n":"강변역.테크노마트앞","a":37.53622,"o":127.09471},{"n":"동서울호텔앞","a":37.53455,"o":127.09194},{"n":"구의아크로리버앞","a":37.53524,"o":127.09203},{"n":"테크노마트앞.강변역(C)","a":37.5367,"o":127.09396},{"n":"테크노마트앞.강변역(D)","a":37.53677,"o":127.09408}],"stations":[{"n":"강변역","a":37.53511,"o":127.09474},{"n":"구의역","a":37.53717,"o":127.08622},{"n":"광나루역","a":37.5453,"o":127.10353}]},{"n":"영등포역","lat":37.5157,"lng":126.9075,"stops":[{"n":"영등포역(중)","a":37.51657,"o":126.9071},{"n":"영등포역후문","a":37.51466,"o":126.90804},{"n":"영등포역.신세계백화점타임스퀘어","a":37.51753,"o":126.90626},{"n":"경방타임스퀘어.신세계백화점","a":37.51841,"o":126.90549},{"n":"영등포공원.영등포문화원","a":37.51477,"o":126.91183},{"n":"영등포로터리","a":37.51899,"o":126.9102},{"n":"영등포시장","a":37.51955,"o":126.90644},{"n":"영등포동.영등포푸르지오아파트","a":37.51114,"o":126.90547}],"stations":[{"n":"영등포역","a":37.51536,"o":126.90693},{"n":"영등포시장역","a":37.52269,"o":126.90514},{"n":"신길역","a":37.51751,"o":126.91635}]},{"n":"합정역","lat":37.5495,"lng":126.9137,"stops":[{"n":"합정역4번출구","a":37.54987,"o":126.91464},{"n":"홀트아동복지회","a":37.54899,"o":126.91215},{"n":"양화진성지공원입구","a":37.54858,"o":126.91205},{"n":"남경호텔","a":37.54868,"o":126.90985},{"n":"성산초등학교입구","a":37.55314,"o":126.9122},{"n":"한이맨션","a":37.54565,"o":126.91426},{"n":"양화진성","a":37.54575,"o":126.91191},{"n":"우리은행서교동지점","a":37.55219,"o":126.91769}],"stations":[{"n":"합정역","a":37.54936,"o":126.91366},{"n":"망원역","a":37.55603,"o":126.91013},{"n":"상수역","a":37.54776,"o":126.92289}]},{"n":"발산역","lat":37.5586,"lng":126.8374,"stops":[{"n":"발산역","a":37.55864,"o":126.83739},{"n":"발산역.NC백화점","a":37.55965,"o":126.83906},{"n":"발산역2번출구","a":37.56009,"o":126.8387},{"n":"이대서울병원","a":37.55875,"o":126.83503},{"n":"발산역.우장산힐스테이트","a":37.55607,"o":126.83751},{"n":"강서노인회관","a":37.55455,"o":126.83982},{"n":"서울호서전문학교.등촌주공3단지아파트","a":37.56274,"o":126.83966},{"n":"등명중학교","a":37.55914,"o":126.84312}],"stations":[{"n":"발산역","a":37.5585,"o":126.83747},{"n":"우장산역","a":37.54889,"o":126.83632},{"n":"마곡역","a":37.56025,"o":126.82475}]},{"n":"정자역","lat":37.3662,"lng":127.1081,"stops":[{"n":"정자역","a":37.36587,"o":127.10834},{"n":"두산위브제니스","a":37.36948,"o":127.10829},{"n":"분당경찰서","a":37.36298,"o":127.10587},{"n":"상록마을라이프아파트","a":37.3633,"o":127.11131},{"n":"상록마을우성아파트","a":37.36331,"o":127.11303},{"n":"쇳골마을.궁내동톨게이트","a":37.36408,"o":127.10153},{"n":"KFC사거리","a":37.36355,"o":127.11439},{"n":"쇳골마을.궁내동톨게이트","a":37.36327,"o":127.10174}],"stations":[{"n":"정자역","a":37.36623,"o":127.10811},{"n":"정자역","a":37.36665,"o":127.10844}]},{"n":"인계동","lat":37.2639,"lng":127.0347,"stops":[{"n":"뉴코아아울렛","a":37.2653,"o":127.03344},{"n":"수원시청역10번출구.국민연금공단.경인일보","a":37.26117,"o":127.0344},{"n":"경기문화재단.매탄주공4.5단지","a":37.26601,"o":127.03701},{"n":"동수원우체국.인계래미안노블클래스","a":37.26706,"o":127.03348},{"n":"뉴코아아울렛.중소기업은행","a":37.26698,"o":127.03302},{"n":"경기아트센터.매탄위브하늘채","a":37.26238,"o":127.03903},{"n":"자유총연맹","a":37.26397,"o":127.04003},{"n":"수원시청역2번출구.벽산그랜드코아","a":37.26036,"o":127.03152}],"stations":[{"n":"수원시청역","a":37.26165,"o":127.03186},{"n":"매탄권선역","a":37.25301,"o":127.04038}]},{"n":"영통","lat":37.254,"lng":127.0741,"stops":[{"n":"영통역8번출구.더마레보호텔(공항버스)","a":37.25358,"o":127.07299},{"n":"훼미리타워","a":37.25544,"o":127.07479},{"n":"영통홈플러스","a":37.252,"o":127.07375},{"n":"수원가정법원.동수원등기소","a":37.25703,"o":127.07352},{"n":"우편집중국","a":37.25446,"o":127.07811},{"n":"동수원세무서.영통역2번출구","a":37.25063,"o":127.07274},{"n":"영통역6번출구.영덕고등학교","a":37.25218,"o":127.06977},{"n":"살구골공원.영통역3번출구","a":37.25003,"o":127.07336}],"stations":[{"n":"영통역","a":37.25135,"o":127.07128},{"n":"청명역","a":37.25996,"o":127.07951}]},{"n":"동탄역","lat":37.2004,"lng":127.0956,"stops":[{"n":"동탄역(서측)","a":37.19965,"o":127.09605},{"n":"동탄역(동측)","a":37.19965,"o":127.09625},{"n":"롯데캐슬.포스코더샵","a":37.19942,"o":127.09854},{"n":"포스코더샵.롯데캐슬","a":37.19969,"o":127.09903},{"n":"예미지시그너스.우남퍼스트빌","a":37.20319,"o":127.09858},{"n":"우남퍼스트빌.예미지시그너스","a":37.20338,"o":127.09902},{"n":"반도유보라.삼정그린코아","a":37.20135,"o":127.09056},{"n":"린스트라우스.한화","a":37.19625,"o":127.0986}],"stations":[{"n":"동탄역","a":37.20036,"o":127.09558}]},{"n":"동탄 북광장","lat":37.2062,"lng":127.0731,"stops":[{"n":"동탄1동행정복지센터.헌혈의집","a":37.20677,"o":127.07267},{"n":"동탄1동행정복지센터.헌혈의집","a":37.20682,"o":127.07251},{"n":"동탄119안전센터","a":37.2049,"o":127.07278},{"n":"예당마을","a":37.20752,"o":127.0745},{"n":"메타폴리스","a":37.20538,"o":127.07069},{"n":"동탄파라곤","a":37.20403,"o":127.07104},{"n":"동탄보건지소.우체국","a":37.20711,"o":127.07661},{"n":"신일유토빌정문","a":37.20913,"o":127.07508}],"stations":[]},{"n":"동탄 남광장","lat":37.2008,"lng":127.0728,"stops":[{"n":"롯데캐슬.복합문화센터","a":37.20133,"o":127.07082},{"n":"화성미디어센터","a":37.20265,"o":127.07392},{"n":"솔빛동탄경남아너스빌","a":37.1992,"o":127.07454},{"n":"서해그랑블아파트","a":37.19883,"o":127.07013},{"n":"포스코정문앞","a":37.19891,"o":127.06994},{"n":"동탄홈플러스","a":37.20205,"o":127.06941},{"n":"다은마을","a":37.2,"o":127.06753},{"n":"동탄2동행정복지센터","a":37.19652,"o":127.07281}],"stations":[]},{"n":"평촌역","lat":37.3943,"lng":126.9646,"stops":[{"n":"평촌역","a":37.39433,"o":126.9646},{"n":"평촌역","a":37.39448,"o":126.96475},{"n":"한림대병원","a":37.39299,"o":126.96308},{"n":"GS파워","a":37.39186,"o":126.96622},{"n":"안양시자원회수시설","a":37.39578,"o":126.96829},{"n":"한림대병원후문","a":37.39111,"o":126.96142},{"n":"안양교육지원청","a":37.39581,"o":126.95954},{"n":"중앙공원","a":37.39082,"o":126.9612}],"stations":[{"n":"평촌역","a":37.39429,"o":126.96388},{"n":"인덕원역","a":37.40163,"o":126.97697}]},{"n":"안양역","lat":37.4013,"lng":126.9224,"stops":[{"n":"안양역","a":37.40131,"o":126.92237},{"n":"주공뜨란채후문","a":37.40079,"o":126.92491},{"n":"안양1번가.안양고용센터","a":37.39898,"o":126.92131},{"n":"안양시외버스정류장(상행)","a":37.40175,"o":126.91914},{"n":"안양지하차도","a":37.40004,"o":126.92724},{"n":"중앙시장.부림저축은행","a":37.3971,"o":126.92202},{"n":"안양1동행정복지센터.푸르지오더샵","a":37.39979,"o":126.92736},{"n":"안양2동행정복지센터","a":37.40517,"o":126.91886}],"stations":[{"n":"안양역","a":37.40163,"o":126.92288}]},{"n":"금정역","lat":37.3723,"lng":126.9434,"stops":[{"n":"금정역 3번출구","a":37.37135,"o":126.94336},{"n":"금정역","a":37.37345,"o":126.94381},{"n":"LS타워","a":37.37253,"o":126.94781},{"n":"금정가구거리","a":37.36858,"o":126.94441},{"n":"LS어린이집","a":37.37222,"o":126.94899},{"n":"금정가구거리","a":37.36759,"o":126.94515},{"n":"산본래미안아파트","a":37.36964,"o":126.93712},{"n":"금정역호계푸르지오아파트","a":37.37423,"o":126.95044}],"stations":[{"n":"금정역","a":37.37231,"o":126.9434}]},{"n":"산본역","lat":37.358,"lng":126.933,"stops":[{"n":"시민체육광장","a":37.3545,"o":126.93526},{"n":"농협오금지점","a":37.35427,"o":126.93072},{"n":"금정중학교","a":37.35784,"o":126.93855},{"n":"3단지.율곡아파트","a":37.35316,"o":126.93264},{"n":"군포경찰서","a":37.36064,"o":126.93827},{"n":"늘푸른노인복지관","a":37.36399,"o":126.93343},{"n":"광정동주민센터","a":37.36226,"o":126.92753},{"n":"흥진고등학교","a":37.35209,"o":126.93101}],"stations":[{"n":"산본역","a":37.35807,"o":126.9331}]},{"n":"오산시청","lat":37.1499,"lng":127.0775,"stops":[{"n":"오산시청옆","a":37.14823,"o":127.07616},{"n":"중앙동주민센터","a":37.15229,"o":127.07364},{"n":"운암주공5단지.운암중학교","a":37.14636,"o":127.0752},{"n":"세명프라자.하나은행","a":37.14893,"o":127.0712},{"n":"성모병원","a":37.14898,"o":127.06929},{"n":"문화의거리","a":37.14634,"o":127.07027},{"n":"희망아파트앞","a":37.15661,"o":127.07466},{"n":"중원사거리","a":37.14955,"o":127.0686}],"stations":[{"n":"오산역","a":37.14556,"o":127.06675}]},{"n":"고잔역","lat":37.3169,"lng":126.823,"stops":[{"n":"고잔역1번출구건너편","a":37.3175,"o":126.82346},{"n":"고잔역1번출구","a":37.31709,"o":126.82425},{"n":"와스타디움","a":37.31774,"o":126.81849},{"n":"안산문화예술의전당","a":37.32067,"o":126.82077},{"n":"안산문화예술의전당","a":37.32162,"o":126.82113},{"n":"전원주택사거리","a":37.31605,"o":126.81675},{"n":"고잔롯데캐슬파크","a":37.32136,"o":126.82719},{"n":"원당길입구","a":37.31422,"o":126.81517}],"stations":[{"n":"고잔역","a":37.31685,"o":126.8231}]},{"n":"중앙역","lat":37.316,"lng":126.8385,"stops":[{"n":"중앙역1번출구","a":37.31635,"o":126.83904},{"n":"중앙역2번출구","a":37.3149,"o":126.83837},{"n":"힐스중앙공원","a":37.31941,"o":126.83688},{"n":"주공4단지","a":37.31992,"o":126.84171},{"n":"센트럴푸르지오","a":37.32071,"o":126.8378},{"n":"힐스테이트중앙아파트","a":37.32081,"o":126.83599},{"n":"성어공원.시외버스터미널","a":37.31763,"o":126.84493},{"n":"시외버스터미널","a":37.31703,"o":126.84536}],"stations":[{"n":"중앙역","a":37.31603,"o":126.83853}]},{"n":"신중동역","lat":37.503,"lng":126.7762,"stops":[{"n":"원미경찰서","a":37.50174,"o":126.77778},{"n":"신중동역2번출구.원미경찰서.롯데백화점","a":37.50111,"o":126.77687},{"n":"신중동역7번출구.심원고교.삼환아파트.중3동행정복지센터","a":37.50285,"o":126.77919},{"n":"신중동역4번출구.롯데백화점","a":37.50385,"o":126.77179},{"n":"한양아파트","a":37.49934,"o":126.77524},{"n":"꿈마을","a":37.50129,"o":126.78052},{"n":"부천교육지원청.부천세무서","a":37.50683,"o":126.77396},{"n":"위브더스테이트5단지","a":37.49869,"o":126.77757}],"stations":[{"n":"신중동역","a":37.50304,"o":126.77623},{"n":"춘의역","a":37.50373,"o":126.7872},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"n":"상동역","lat":37.5058,"lng":126.7532,"stops":[{"n":"상동역2번출구.홈플러스상동점","a":37.50461,"o":126.75303},{"n":"진달래마을써미트빌","a":37.5083,"o":126.75351},{"n":"푸른마을","a":37.50301,"o":126.75482},{"n":"행복한마을.푸른마을.상일중학교","a":37.50175,"o":126.75213},{"n":"부천터미널소풍","a":37.5044,"o":126.7583},{"n":"상2동행정복지센터","a":37.50045,"o":126.75419},{"n":"아인스월드.영상단지후문","a":37.51055,"o":126.74945},{"n":"상일초교","a":37.50084,"o":126.74962}],"stations":[{"n":"상동역","a":37.50584,"o":126.75317},{"n":"삼산체육관역","a":37.5065,"o":126.74235},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"n":"부평역","lat":37.4896,"lng":126.7234,"stops":[{"n":"부평역(북인천우체국)","a":37.49141,"o":126.72139},{"n":"부평역(27번출구)","a":37.49269,"o":126.72292},{"n":"인천성모병원정문","a":37.48554,"o":126.72593},{"n":"동소정사거리","a":37.48807,"o":126.72922},{"n":"농협로타리","a":37.4917,"o":126.72896},{"n":"새마을금고","a":37.48485,"o":126.72111},{"n":"부원중학교","a":37.49119,"o":126.71711},{"n":"부평시장","a":37.49494,"o":126.72292}],"stations":[{"n":"부평역","a":37.48945,"o":126.72456},{"n":"동수역","a":37.48542,"o":126.71854},{"n":"부평시장역","a":37.49837,"o":126.72229}]},{"n":"계양구청","lat":37.5375,"lng":126.7378,"stops":[{"n":"계양구청","a":37.53664,"o":126.73859},{"n":"롯데마트","a":37.53963,"o":126.73685},{"n":"오조산공원","a":37.53986,"o":126.73929},{"n":"계산여자고등학교","a":37.53841,"o":126.74177},{"n":"계산공고앞","a":37.53425,"o":126.73839},{"n":"태평아파트","a":37.53572,"o":126.74149},{"n":"부현동초등학교","a":37.53446,"o":126.74136},{"n":"초정마을","a":37.54022,"o":126.74177}],"stations":[{"n":"임학역","a":37.54513,"o":126.73872},{"n":"계산역","a":37.54334,"o":126.72786}]},{"n":"구월동 먹자","lat":37.4474,"lng":126.7063,"stops":[{"n":"팬더아파트","a":37.44685,"o":126.70965},{"n":"성리초등학교","a":37.44463,"o":126.70673},{"n":"성리중학교","a":37.44474,"o":126.70852},{"n":"시청광장입구","a":37.45015,"o":126.70324},{"n":"구월아시아드1단지","a":37.44577,"o":126.71125},{"n":"39193","a":37.44318,"o":126.70488},{"n":"예술회관역","a":37.44872,"o":126.70083},{"n":"길병원","a":37.45185,"o":126.70815}],"stations":[{"n":"예술회관역","a":37.44951,"o":126.70098},{"n":"인천터미널역","a":37.44195,"o":126.69972},{"n":"인천시청역","a":37.45681,"o":126.70243}]},{"n":"송도 라마다호텔","lat":37.4143,"lng":126.6552,"stops":[{"n":"인천교회","a":37.41277,"o":126.65579},{"n":"송도파크자이아파트","a":37.41249,"o":126.65563},{"n":"송도라마다호텔앞","a":37.41264,"o":126.654},{"n":"송도동일하이빌파크포레아파트","a":37.41194,"o":126.65779},{"n":"송도파크자이아파트정문","a":37.41134,"o":126.65778},{"n":"송도파크자이","a":37.41026,"o":126.65522},{"n":"복지회관","a":37.41282,"o":126.66066},{"n":"송도유원지(도로교통공단)","a":37.41734,"o":126.65047}],"stations":[]},{"n":"송도 인천대입구역","lat":37.3851,"lng":126.639,"stops":[{"n":"인천대입구역","a":37.3855,"o":126.63876},{"n":"인천대입구역.롯데몰","a":37.38495,"o":126.64079},{"n":"인천송일초등학교","a":37.38448,"o":126.63613},{"n":"송도타임스페이스","a":37.38348,"o":126.64175},{"n":"송도지웰푸르지오시티","a":37.38376,"o":126.64348},{"n":"롯데마트송도점","a":37.38872,"o":126.64284},{"n":"송도더샵마스터뷰22단지(2202동)","a":37.38406,"o":126.63272},{"n":"송도더샵퍼스트파크14단지","a":37.38681,"o":126.6327}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"센트럴파크역","a":37.39351,"o":126.63456},{"n":"지식정보단지역","a":37.37747,"o":126.64592}]},{"n":"송도 해양경찰청","lat":37.3937,"lng":126.6494,"stops":[{"n":"송도풍림아이원2단지","a":37.39403,"o":126.65123},{"n":"송도힐스테이트6단지","a":37.39401,"o":126.64699},{"n":"송도더샵퍼스트월드B동.C동","a":37.39277,"o":126.64723},{"n":"송도힐스테이트","a":37.39381,"o":126.64666},{"n":"송도푸르지오월드마크","a":37.39268,"o":126.64641},{"n":"송도더샵퍼스트월드","a":37.39219,"o":126.64669},{"n":"먼우금초등학교","a":37.39288,"o":126.65279},{"n":"풍림2.3차아파트","a":37.39275,"o":126.65295}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"캠퍼스타운역","a":37.38817,"o":126.66189}]},{"n":"라페스타","lat":37.6613,"lng":126.7688,"stops":[{"n":"고양세무서","a":37.66084,"o":126.76956},{"n":"라페스타.먹자골목","a":37.66234,"o":126.76826},{"n":"홈플러스","a":37.65962,"o":126.77057},{"n":"일산동부경찰서","a":37.66364,"o":126.77002},{"n":"일산호수공원육교","a":37.65985,"o":126.76591},{"n":"일산호수공원","a":37.65881,"o":126.76724},{"n":"대우.삼성오피스텔","a":37.66134,"o":126.76478},{"n":"일산경찰서","a":37.66426,"o":126.77056}],"stations":[{"n":"정발산역","a":37.65971,"o":126.77327},{"n":"주엽역","a":37.67015,"o":126.76124},{"n":"마두역","a":37.652,"o":126.77776}]},{"n":"야당역","lat":37.713,"lng":126.7615,"stops":[{"n":"야당역","a":37.71378,"o":126.76164},{"n":"야당역.한빛마을5.9단지","a":37.71322,"o":126.75941},{"n":"야당과선교","a":37.71069,"o":126.75868},{"n":"운정가구공단","a":37.71005,"o":126.76346},{"n":"야당동.빌라모리안","a":37.71241,"o":126.76751},{"n":"운정데이케어센터앞","a":37.71062,"o":126.76682},{"n":"한빛마을4.8단지","a":37.7096,"o":126.75601},{"n":"야당과선교","a":37.70754,"o":126.75892}],"stations":[{"n":"야당역","a":37.71297,"o":126.76152}]},{"n":"수지구청","lat":37.3225,"lng":127.0948,"stops":[{"n":"주공아파트","a":37.32173,"o":127.09309},{"n":"한국.한성아파트","a":37.32436,"o":127.09398},{"n":"현대그린프라자","a":37.32387,"o":127.09727},{"n":"한성아파트.한국아파트.현대1차아파트","a":37.32486,"o":127.09384},{"n":"한국아파트.한성아파트","a":37.32374,"o":127.09185},{"n":"수지구청.진산삼성A","a":37.32116,"o":127.09772},{"n":"현대1차후문","a":37.32535,"o":127.09559},{"n":"신정주공마을1단지.현대프라임","a":37.32266,"o":127.09109}],"stations":[{"n":"수지구청역","a":37.32254,"o":127.09475},{"n":"죽전역","a":37.32457,"o":127.10741}]},{"n":"기흥구청","lat":37.2805,"lng":127.1147,"stops":[{"n":"기흥구청","a":37.28036,"o":127.11387},{"n":"기흥구청","a":37.27951,"o":127.11469},{"n":"구갈공원","a":37.2816,"o":127.11382},{"n":"기흥구청.드림랜드아파트","a":37.28006,"o":127.11129},{"n":"신안아파트","a":37.28306,"o":127.11202},{"n":"구갈초등학교.신성.한양아파트","a":37.27818,"o":127.11114},{"n":"신갈중학교","a":37.27958,"o":127.10832},{"n":"산양초등학교","a":37.28305,"o":127.1089}],"stations":[{"n":"기흥역","a":37.27551,"o":127.11601},{"n":"기흥역","a":37.27544,"o":127.11675},{"n":"신갈역","a":37.28615,"o":127.11138}]},{"n":"포스코사거리","lat":37.5059,"lng":127.0552,"stops":[{"n":"포스코사거리교차로","a":37.50699,"o":127.05769},{"n":"한별구립어린이집","a":37.51024,"o":127.05472},{"n":"코엑스도심공항","a":37.5095,"o":127.05926},{"n":"휘문중고등학교","a":37.50407,"o":127.0615},{"n":"선릉역.선정릉","a":37.50624,"o":127.04815},{"n":"도성초교사거리","a":37.5007,"o":127.05175},{"n":"강남더드림병원.도성초등학교","a":37.50091,"o":127.05076},{"n":"도성초등학교","a":37.50012,"o":127.05121}],"stations":[{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"삼성역","a":37.50884,"o":127.06314}]},{"n":"삼성중앙역","lat":37.5134,"lng":127.0527,"stops":[{"n":"삼성중앙역.플래티넘아파트","a":37.51253,"o":127.05169},{"n":"센트럴아이파크.강남구도시관리공단","a":37.51578,"o":127.05205},{"n":"청담역7번출구","a":37.51764,"o":127.05062},{"n":"봉은사.코엑스북문","a":37.51403,"o":127.05876},{"n":"삼성2문화센터","a":37.51097,"o":127.04645},{"n":"진흥아파트.청담역","a":37.51904,"o":127.05228},{"n":"선릉과정릉.라마다서울호텔","a":37.51068,"o":127.04536},{"n":"코엑스도심공항","a":37.5095,"o":127.05926}],"stations":[{"n":"삼성중앙역","a":37.5131,"o":127.05347},{"n":"청담역","a":37.51909,"o":127.05168},{"n":"봉은사역","a":37.51419,"o":127.06024}]},{"n":"삼성역·무역센터","lat":37.5088,"lng":127.0631,"stops":[{"n":"한국무역센터.삼성역","a":37.50823,"o":127.06161},{"n":"삼성역7번출구","a":37.51026,"o":127.06273},{"n":"삼성역","a":37.50726,"o":127.06369},{"n":"삼성역2번출구","a":37.50744,"o":127.06425},{"n":"강남경찰서.강남운전면허시험장","a":37.50985,"o":127.06585},{"n":"강남경찰서.강남운전면허시험장","a":37.50954,"o":127.06601},{"n":"코엑스도심공항","a":37.5095,"o":127.05926},{"n":"강남경찰서.강남운전면허시험장","a":37.50985,"o":127.06715}],"stations":[{"n":"삼성역","a":37.50884,"o":127.06314},{"n":"봉은사역","a":37.51419,"o":127.06024},{"n":"종합운동장역","a":37.51106,"o":127.07372}]},{"n":"선릉역 남단","lat":37.504,"lng":127.0489,"stops":[{"n":"한국자산신탁.센터필드","a":37.50278,"o":127.04425},{"n":"서울상록회관.한국기술센터","a":37.50323,"o":127.04406},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"KT강남지사","a":37.50476,"o":127.04146},{"n":"포스코사거리","a":37.50784,"o":127.05599},{"n":"동영문화센터","a":37.49799,"o":127.0448},{"n":"포스코사거리","a":37.5078,"o":127.05628},{"n":"대치사거리","a":37.50343,"o":127.05821}],"stations":[{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"선정릉역","a":37.51025,"o":127.04386}]},{"n":"선릉 먹자골목","lat":37.5053,"lng":127.0501,"stops":[{"n":"선릉역","a":37.50476,"o":127.05046},{"n":"포스코빌딩","a":37.50604,"o":127.0548},{"n":"포스코건너편","a":37.50668,"o":127.05543},{"n":"도성초교사거리","a":37.5007,"o":127.05175},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"포스코사거리","a":37.50784,"o":127.05599},{"n":"포스코사거리","a":37.5078,"o":127.05628},{"n":"강남농협.풍림아이원아파트","a":37.50254,"o":127.05683}],"stations":[{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선정릉역","a":37.51025,"o":127.04386}]},{"n":"역삼역 사거리","lat":37.5006,"lng":127.0364,"stops":[{"n":"역삼역.포스코타워역삼","a":37.49957,"o":127.03379},{"n":"영동중앙교회","a":37.49772,"o":127.03858},{"n":"역삼1동주민센터","a":37.49656,"o":127.03231},{"n":"총지사","a":37.49619,"o":127.04029},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"영동중앙교회","a":37.49449,"o":127.04008},{"n":"동영문화센터","a":37.4982,"o":127.04502}],"stations":[{"n":"역삼역","a":37.50082,"o":127.03696},{"n":"언주역","a":37.50732,"o":127.03387},{"n":"강남역","a":37.49804,"o":127.02798}]},{"n":"한티역 사거리","lat":37.4963,"lng":127.0527,"stops":[{"n":"한티역7번출구","a":37.49572,"o":127.05194},{"n":"한티역","a":37.49726,"o":127.05227},{"n":"한티역3번출구.서울강남고용노동지청","a":37.49645,"o":127.05414},{"n":"단대부고.대치아이파크아파트","a":37.49467,"o":127.05378},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"도성초교사거리","a":37.50091,"o":127.05178},{"n":"역삼동개나리아파트","a":37.49943,"o":127.04736},{"n":"역삼2동주민센터.대림역삼아파트","a":37.49602,"o":127.04602}],"stations":[{"n":"한티역","a":37.49627,"o":127.05287},{"n":"도곡역","a":37.49091,"o":127.05547},{"n":"도곡역","a":37.49063,"o":127.05547}]}]};
+const RETURN_DATA = {"v":"1.0.26","generated":"2026-12-11","source":"OpenStreetMap (Nominatim) 정류장·역 이름·좌표 · 스팟 좌표는 카카오맵/구글맵 조회값","regions":["서울","인천","부천","경기 남부","경기 중부","경기 서부","경기 북부"],"hubs":["garak","gangnam","guro_digital","balsan","sadang","sinsa","yeongdeungpo","itaewon","jamsil","jonggak","hakdong","hannam","hapjeong"],"spots":[{"k":"garak","n":"가락시장역","r":"서울","hub":1,"lat":37.4931,"lng":127.11826,"stops":[{"n":"가락공영주차장","a":37.49461,"o":127.1195},{"n":"가락시장역.올림픽훼밀리타운","a":37.49112,"o":127.11953},{"n":"가락시장동문","a":37.4952,"o":127.11596},{"n":"가락동","a":37.49128,"o":127.11477},{"n":"경찰병원.서울동부고용노동지청","a":37.49451,"o":127.12223},{"n":"경찰병원.KT가락지사","a":37.49578,"o":127.12235},{"n":"문정2동주민센터.청소년수련관","a":37.49061,"o":127.11261},{"n":"샛별어린이공원입구","a":37.49774,"o":127.12109}],"stations":[{"n":"가락시장역","a":37.49253,"o":127.11864},{"n":"경찰병원역","a":37.4954,"o":127.1239},{"n":"경찰병원역","a":37.49544,"o":127.12415}]},{"k":"gangnam","n":"강남역","r":"서울","hub":1,"lat":37.498,"lng":127.028,"stops":[{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"강남역","a":37.49756,"o":127.02681},{"n":"강남역7번출구","a":37.49693,"o":127.02781},{"n":"강남역12번출구A","a":37.49864,"o":127.02921},{"n":"강남역11번출구","a":37.49911,"o":127.02733},{"n":"강남역서초현대타워앞","a":37.49666,"o":127.02803},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역12번출구","a":37.49873,"o":127.02959}],"stations":[{"n":"강남역","a":37.49804,"o":127.02798},{"n":"강남역","a":37.49646,"o":127.02827},{"n":"신논현역","a":37.50394,"o":127.02471}]},{"k":"guro_digital","n":"구로디지털단지역","r":"서울","hub":1,"lat":37.48526,"lng":126.90147,"stops":[{"n":"구로디지털단지역","a":37.48403,"o":126.90195},{"n":"코오롱싸이언스밸리.베스트웨스턴구로호텔","a":37.48353,"o":126.89912},{"n":"동작쌍떼빌아파트","a":37.48654,"o":126.90448},{"n":"구로3동현대아파트","a":37.4867,"o":126.8981},{"n":"고용노동부관악지청.구로E마트","a":37.48363,"o":126.89812},{"n":"조원힐스테이트뉴포레아파트","a":37.48344,"o":126.9059},{"n":"KEB하나은행","a":37.48448,"o":126.89565},{"n":"중앙시장","a":37.49001,"o":126.90073}],"stations":[{"n":"구로디지털단지역","a":37.48528,"o":126.90159},{"n":"대림역","a":37.49344,"o":126.89493}]},{"k":"balsan","n":"발산역","r":"서울","hub":1,"lat":37.5586,"lng":126.8374,"stops":[{"n":"발산역","a":37.55864,"o":126.83739},{"n":"발산역.NC백화점","a":37.55965,"o":126.83906},{"n":"발산역2번출구","a":37.56009,"o":126.8387},{"n":"이대서울병원","a":37.55875,"o":126.83503},{"n":"발산역.우장산힐스테이트","a":37.55607,"o":126.83751},{"n":"강서노인회관","a":37.55455,"o":126.83982},{"n":"서울호서전문학교.등촌주공3단지아파트","a":37.56274,"o":126.83966},{"n":"등명중학교","a":37.55914,"o":126.84312}],"stations":[{"n":"발산역","a":37.5585,"o":126.83747},{"n":"우장산역","a":37.54889,"o":126.83632},{"n":"마곡역","a":37.56025,"o":126.82475}]},{"k":"sadang","n":"사당역","r":"서울","hub":1,"lat":37.4765,"lng":126.9816,"stops":[{"n":"남현예술정원(사당역)","a":37.47592,"o":126.98142},{"n":"사당역1번출구","a":37.47623,"o":126.9827},{"n":"사당역","a":37.47658,"o":126.98275},{"n":"사당역13번출구","a":37.47703,"o":126.98264},{"n":"사당역9번출구앞","a":37.47755,"o":126.98152},{"n":"시립남서울미술관","a":37.47646,"o":126.97948},{"n":"사당역11번출구","a":37.47861,"o":126.98193},{"n":"승방길입구","a":37.4739,"o":126.98137}],"stations":[{"n":"사당역","a":37.47658,"o":126.98127},{"n":"사당역","a":37.47724,"o":126.98169},{"n":"이수역","a":37.48545,"o":126.98211}]},{"k":"sinsa","n":"신사역","r":"서울","hub":1,"lat":37.516287,"lng":127.020023,"stops":[{"n":"신사역사거리","a":37.5167,"o":127.01912},{"n":"신사역3번출구","a":37.5152,"o":127.0201},{"n":"신사역","a":37.51528,"o":127.01948},{"n":"신사역1번출구","a":37.51677,"o":127.0215},{"n":"신사역4번출구","a":37.51503,"o":127.0196},{"n":"신사사거리.가로수길","a":37.51736,"o":127.02218},{"n":"신사역.푸른저축은행(중)","a":37.51401,"o":127.02006},{"n":"신반포13차아파트","a":37.51714,"o":127.01439}],"stations":[{"n":"신사역","a":37.51617,"o":127.0197},{"n":"신사역","a":37.51589,"o":127.01957},{"n":"논현역","a":37.51113,"o":127.02155}]},{"k":"yeongdeungpo","n":"영등포역","r":"서울","hub":1,"lat":37.5157,"lng":126.9075,"stops":[{"n":"영등포역(중)","a":37.51657,"o":126.9071},{"n":"영등포역후문","a":37.51466,"o":126.90804},{"n":"영등포역.신세계백화점타임스퀘어","a":37.51753,"o":126.90626},{"n":"경방타임스퀘어.신세계백화점","a":37.51841,"o":126.90549},{"n":"영등포공원.영등포문화원","a":37.51477,"o":126.91183},{"n":"영등포로터리","a":37.51899,"o":126.9102},{"n":"영등포시장","a":37.51955,"o":126.90644},{"n":"영등포동.영등포푸르지오아파트","a":37.51114,"o":126.90547}],"stations":[{"n":"영등포역","a":37.51536,"o":126.90693},{"n":"영등포시장역","a":37.52269,"o":126.90514},{"n":"신길역","a":37.51751,"o":126.91635}]},{"k":"itaewon","n":"이태원역","r":"서울","hub":1,"lat":37.534542,"lng":126.994596,"stops":[{"n":"이태원역4번출구.해밀턴호텔","a":37.53437,"o":126.9933},{"n":"이태원역1번출구.해밀턴호텔","a":37.53448,"o":126.99313},{"n":"이태원119안전센터","a":37.53469,"o":126.99664},{"n":"이슬람사원","a":37.53304,"o":126.99782},{"n":"제일기획","a":37.53495,"o":126.99839},{"n":"용산구청.이태원시장","a":37.53433,"o":126.99045},{"n":"외빈차고","a":37.53181,"o":126.99226},{"n":"보광초등학교","a":37.53134,"o":126.99678}],"stations":[{"n":"이태원역","a":37.5345,"o":126.99437},{"n":"녹사평역","a":37.53492,"o":126.98658},{"n":"한강진역","a":37.5398,"o":127.00175}]},{"k":"jamsil","n":"잠실역","r":"서울","hub":1,"lat":37.5133,"lng":127.1,"stops":[{"n":"잠실역.잠실대교남단(중)","a":37.51385,"o":127.09961},{"n":"잠실역7번출구","a":37.51443,"o":127.09964},{"n":"잠실역7번출구(광역)","a":37.51471,"o":127.09939},{"n":"잠실역.롯데월드","a":37.51246,"o":127.09822},{"n":"잠실역.롯데월드","a":37.5129,"o":127.09796},{"n":"잠실역.롯데호텔","a":37.51177,"o":127.10096},{"n":"잠실역","a":37.51275,"o":127.09734},{"n":"잠실역1번.11번출구","a":37.51425,"o":127.10354}],"stations":[{"n":"잠실역","a":37.51322,"o":127.10014},{"n":"잠실나루역","a":37.52069,"o":127.10383},{"n":"석촌역","a":37.5053,"o":127.10711}]},{"k":"jonggak","n":"종각역","r":"서울","hub":1,"lat":37.570176,"lng":126.983197,"stops":[{"n":"종각역YMCA","a":37.5703,"o":126.98495},{"n":"인사동들머리.3.1독립선언터","a":37.57199,"o":126.9832},{"n":"종로2가","a":37.57022,"o":126.98623},{"n":"종로1가.종각역(중)","a":37.57018,"o":126.98006},{"n":"을지로입구역.광교","a":37.56739,"o":126.98243},{"n":"남인사마당","a":37.57128,"o":126.98756},{"n":"종로2가사거리","a":37.56965,"o":126.98775},{"n":"광화문역","a":37.57022,"o":126.97775}],"stations":[{"n":"종각역","a":37.57017,"o":126.98318},{"n":"을지로입구역","a":37.56595,"o":126.98262},{"n":"광화문역","a":37.57162,"o":126.9769}]},{"k":"hakdong","n":"학동사거리","r":"서울","hub":1,"lat":37.523097,"lng":127.039104,"stops":[{"n":"영동119.안전센터","a":37.52264,"o":127.03804},{"n":"영동고교앞","a":37.52151,"o":127.03982},{"n":"영동고등학교현대아파트","a":37.52136,"o":127.03963},{"n":"도산공원사거리","a":37.52197,"o":127.03481},{"n":"ST송은빌딩","a":37.52403,"o":127.04409},{"n":"차움감진센터.더정담","a":37.52367,"o":127.04423},{"n":"도산공원","a":37.52281,"o":127.03353},{"n":"농협앞","a":37.52398,"o":127.0448}],"stations":[{"n":"압구정로데오역","a":37.52781,"o":127.04071},{"n":"강남구청역","a":37.51718,"o":127.04129},{"n":"강남구청역","a":37.51681,"o":127.04142}]},{"k":"hannam","n":"한남동","r":"서울","hub":1,"lat":37.5335,"lng":127.007,"stops":[{"n":"한남오거리","a":37.53317,"o":127.00685},{"n":"순천향병원입구","a":37.53269,"o":127.007},{"n":"순천향병원입구","a":37.53263,"o":127.00675},{"n":"한남동","a":37.53375,"o":127.0087},{"n":"순천향병원","a":37.53328,"o":127.00481},{"n":"순천향대학병원.한남오거리","a":37.53512,"o":127.006},{"n":"순천향대학병원","a":37.53564,"o":127.0063},{"n":"한남역.용산노인종합복지관","a":37.53122,"o":127.0068}],"stations":[{"n":"한남역","a":37.52945,"o":127.00924},{"n":"한강진역","a":37.5398,"o":127.00175},{"n":"이태원역","a":37.5345,"o":126.99437}]},{"k":"hapjeong","n":"합정역","r":"서울","hub":1,"lat":37.5495,"lng":126.9137,"stops":[{"n":"합정역4번출구","a":37.54987,"o":126.91464},{"n":"홀트아동복지회","a":37.54899,"o":126.91215},{"n":"양화진성지공원입구","a":37.54858,"o":126.91205},{"n":"남경호텔","a":37.54868,"o":126.90985},{"n":"성산초등학교입구","a":37.55314,"o":126.9122},{"n":"한이맨션","a":37.54565,"o":126.91426},{"n":"양화진성","a":37.54575,"o":126.91191},{"n":"우리은행서교동지점","a":37.55219,"o":126.91769}],"stations":[{"n":"합정역","a":37.54936,"o":126.91366},{"n":"망원역","a":37.55603,"o":126.91013},{"n":"상수역","a":37.54776,"o":126.92289}]},{"k":"gyeyang","n":"계양구청","r":"인천","hub":0,"lat":37.5375,"lng":126.7378,"stops":[{"n":"계양구청","a":37.53664,"o":126.73859},{"n":"롯데마트","a":37.53963,"o":126.73685},{"n":"오조산공원","a":37.53986,"o":126.73929},{"n":"계산여자고등학교","a":37.53841,"o":126.74177},{"n":"계산공고앞","a":37.53425,"o":126.73839},{"n":"태평아파트","a":37.53572,"o":126.74149},{"n":"부현동초등학교","a":37.53446,"o":126.74136},{"n":"초정마을","a":37.54022,"o":126.74177}],"stations":[{"n":"임학역","a":37.54513,"o":126.73872},{"n":"계산역","a":37.54334,"o":126.72786}]},{"k":"guwol","n":"구월동 먹자","r":"인천","hub":0,"lat":37.4474,"lng":126.7063,"stops":[{"n":"팬더아파트","a":37.44685,"o":126.70965},{"n":"성리초등학교","a":37.44463,"o":126.70673},{"n":"성리중학교","a":37.44474,"o":126.70852},{"n":"시청광장입구","a":37.45015,"o":126.70324},{"n":"구월아시아드1단지","a":37.44577,"o":126.71125},{"n":"39193","a":37.44318,"o":126.70488},{"n":"예술회관역","a":37.44872,"o":126.70083},{"n":"길병원","a":37.45185,"o":126.70815}],"stations":[{"n":"예술회관역","a":37.44951,"o":126.70098},{"n":"인천터미널역","a":37.44195,"o":126.69972},{"n":"인천시청역","a":37.45681,"o":126.70243}]},{"k":"bupyeong","n":"부평역","r":"인천","hub":0,"lat":37.4896,"lng":126.7234,"stops":[{"n":"부평역(북인천우체국)","a":37.49141,"o":126.72139},{"n":"부평역(27번출구)","a":37.49269,"o":126.72292},{"n":"인천성모병원정문","a":37.48554,"o":126.72593},{"n":"동소정사거리","a":37.48807,"o":126.72922},{"n":"농협로타리","a":37.4917,"o":126.72896},{"n":"새마을금고","a":37.48485,"o":126.72111},{"n":"부원중학교","a":37.49119,"o":126.71711},{"n":"부평시장","a":37.49494,"o":126.72292}],"stations":[{"n":"부평역","a":37.48945,"o":126.72456},{"n":"동수역","a":37.48542,"o":126.71854},{"n":"부평시장역","a":37.49837,"o":126.72229}]},{"k":"songdo_ramada","n":"송도 라마다호텔","r":"인천","hub":0,"lat":37.4143,"lng":126.6552,"stops":[{"n":"인천교회","a":37.41277,"o":126.65579},{"n":"송도파크자이아파트","a":37.41249,"o":126.65563},{"n":"송도라마다호텔앞","a":37.41264,"o":126.654},{"n":"송도동일하이빌파크포레아파트","a":37.41194,"o":126.65779},{"n":"송도파크자이아파트정문","a":37.41134,"o":126.65778},{"n":"송도파크자이","a":37.41026,"o":126.65522},{"n":"복지회관","a":37.41282,"o":126.66066},{"n":"송도유원지(도로교통공단)","a":37.41734,"o":126.65047}],"stations":[]},{"k":"songdo_inu","n":"송도 인천대입구역","r":"인천","hub":0,"lat":37.3851,"lng":126.639,"stops":[{"n":"인천대입구역","a":37.3855,"o":126.63876},{"n":"인천대입구역.롯데몰","a":37.38495,"o":126.64079},{"n":"인천송일초등학교","a":37.38448,"o":126.63613},{"n":"송도타임스페이스","a":37.38348,"o":126.64175},{"n":"송도지웰푸르지오시티","a":37.38376,"o":126.64348},{"n":"롯데마트송도점","a":37.38872,"o":126.64284},{"n":"송도더샵마스터뷰22단지(2202동)","a":37.38406,"o":126.63272},{"n":"송도더샵퍼스트파크14단지","a":37.38681,"o":126.6327}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"센트럴파크역","a":37.39351,"o":126.63456},{"n":"지식정보단지역","a":37.37747,"o":126.64592}]},{"k":"songdo_kcg","n":"송도 해양경찰청","r":"인천","hub":0,"lat":37.3937,"lng":126.6494,"stops":[{"n":"송도풍림아이원2단지","a":37.39403,"o":126.65123},{"n":"송도힐스테이트6단지","a":37.39401,"o":126.64699},{"n":"송도더샵퍼스트월드B동.C동","a":37.39277,"o":126.64723},{"n":"송도힐스테이트","a":37.39381,"o":126.64666},{"n":"송도푸르지오월드마크","a":37.39268,"o":126.64641},{"n":"송도더샵퍼스트월드","a":37.39219,"o":126.64669},{"n":"먼우금초등학교","a":37.39288,"o":126.65279},{"n":"풍림2.3차아파트","a":37.39275,"o":126.65295}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"캠퍼스타운역","a":37.38817,"o":126.66189}]},{"k":"toji","n":"토지금고시장","r":"인천","hub":0,"lat":37.451008,"lng":126.638463,"stops":[{"n":"토지금고시장앞","a":37.45183,"o":126.63755},{"n":"토지금고시장","a":37.45201,"o":126.63788},{"n":"금호아파트","a":37.44927,"o":126.64005},{"n":"삼은교회","a":37.45309,"o":126.63582},{"n":"gym80fitness","a":37.45176,"o":126.63482},{"n":"용현중학교","a":37.4478,"o":126.63888},{"n":"금호아파트","a":37.44868,"o":126.63539},{"n":"금호2차아파트","a":37.44822,"o":126.63544}],"stations":[{"n":"숭의역","a":37.46079,"o":126.63823}]},{"k":"sangdong","n":"상동역","r":"부천","hub":0,"lat":37.5058,"lng":126.7532,"stops":[{"n":"상동역2번출구.홈플러스상동점","a":37.50461,"o":126.75303},{"n":"진달래마을써미트빌","a":37.5083,"o":126.75351},{"n":"푸른마을","a":37.50301,"o":126.75482},{"n":"행복한마을.푸른마을.상일중학교","a":37.50175,"o":126.75213},{"n":"부천터미널소풍","a":37.5044,"o":126.7583},{"n":"상2동행정복지센터","a":37.50045,"o":126.75419},{"n":"아인스월드.영상단지후문","a":37.51055,"o":126.74945},{"n":"상일초교","a":37.50084,"o":126.74962}],"stations":[{"n":"상동역","a":37.50584,"o":126.75317},{"n":"삼산체육관역","a":37.5065,"o":126.74235},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"k":"sinjungdong","n":"신중동역","r":"부천","hub":0,"lat":37.503,"lng":126.7762,"stops":[{"n":"원미경찰서","a":37.50174,"o":126.77778},{"n":"신중동역2번출구.원미경찰서.롯데백화점","a":37.50111,"o":126.77687},{"n":"신중동역7번출구.심원고교.삼환아파트.중3동행정복지센터","a":37.50285,"o":126.77919},{"n":"신중동역4번출구.롯데백화점","a":37.50385,"o":126.77179},{"n":"한양아파트","a":37.49934,"o":126.77524},{"n":"꿈마을","a":37.50129,"o":126.78052},{"n":"부천교육지원청.부천세무서","a":37.50683,"o":126.77396},{"n":"위브더스테이트5단지","a":37.49869,"o":126.77757}],"stations":[{"n":"신중동역","a":37.50304,"o":126.77623},{"n":"춘의역","a":37.50373,"o":126.7872},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"k":"giheung","n":"기흥구청","r":"경기 남부","hub":0,"lat":37.2805,"lng":127.1147,"stops":[{"n":"기흥구청","a":37.28036,"o":127.11387},{"n":"기흥구청","a":37.27951,"o":127.11469},{"n":"구갈공원","a":37.2816,"o":127.11382},{"n":"기흥구청.드림랜드아파트","a":37.28006,"o":127.11129},{"n":"신안아파트","a":37.28306,"o":127.11202},{"n":"구갈초등학교.신성.한양아파트","a":37.27818,"o":127.11114},{"n":"신갈중학교","a":37.27958,"o":127.10832},{"n":"산양초등학교","a":37.28305,"o":127.1089}],"stations":[{"n":"기흥역","a":37.27551,"o":127.11601},{"n":"기흥역","a":37.27544,"o":127.11675},{"n":"신갈역","a":37.28615,"o":127.11138}]},{"k":"dongtan_n","n":"동탄 북광장","r":"경기 남부","hub":0,"lat":37.2062,"lng":127.0731,"stops":[{"n":"동탄1동행정복지센터.헌혈의집","a":37.20677,"o":127.07267},{"n":"동탄1동행정복지센터.헌혈의집","a":37.20682,"o":127.07251},{"n":"동탄119안전센터","a":37.2049,"o":127.07278},{"n":"예당마을","a":37.20752,"o":127.0745},{"n":"메타폴리스","a":37.20538,"o":127.07069},{"n":"동탄파라곤","a":37.20403,"o":127.07104},{"n":"동탄보건지소.우체국","a":37.20711,"o":127.07661},{"n":"신일유토빌정문","a":37.20913,"o":127.07508}],"stations":[]},{"k":"suji","n":"수지구청","r":"경기 남부","hub":0,"lat":37.3225,"lng":127.0948,"stops":[{"n":"주공아파트","a":37.32173,"o":127.09309},{"n":"한국.한성아파트","a":37.32436,"o":127.09398},{"n":"현대그린프라자","a":37.32387,"o":127.09727},{"n":"한성아파트.한국아파트.현대1차아파트","a":37.32486,"o":127.09384},{"n":"한국아파트.한성아파트","a":37.32374,"o":127.09185},{"n":"수지구청.진산삼성A","a":37.32116,"o":127.09772},{"n":"현대1차후문","a":37.32535,"o":127.09559},{"n":"신정주공마을1단지.현대프라임","a":37.32266,"o":127.09109}],"stations":[{"n":"수지구청역","a":37.32254,"o":127.09475},{"n":"죽전역","a":37.32457,"o":127.10741}]},{"k":"yeongtong","n":"영통","r":"경기 남부","hub":0,"lat":37.254,"lng":127.0741,"stops":[{"n":"영통역8번출구.더마레보호텔(공항버스)","a":37.25358,"o":127.07299},{"n":"훼미리타워","a":37.25544,"o":127.07479},{"n":"영통홈플러스","a":37.252,"o":127.07375},{"n":"수원가정법원.동수원등기소","a":37.25703,"o":127.07352},{"n":"우편집중국","a":37.25446,"o":127.07811},{"n":"동수원세무서.영통역2번출구","a":37.25063,"o":127.07274},{"n":"영통역6번출구.영덕고등학교","a":37.25218,"o":127.06977},{"n":"살구골공원.영통역3번출구","a":37.25003,"o":127.07336}],"stations":[{"n":"영통역","a":37.25135,"o":127.07128},{"n":"청명역","a":37.25996,"o":127.07951}]},{"k":"osan","n":"오산시청","r":"경기 남부","hub":0,"lat":37.1499,"lng":127.0775,"stops":[{"n":"오산시청옆","a":37.14823,"o":127.07616},{"n":"중앙동주민센터","a":37.15229,"o":127.07364},{"n":"운암주공5단지.운암중학교","a":37.14636,"o":127.0752},{"n":"세명프라자.하나은행","a":37.14893,"o":127.0712},{"n":"성모병원","a":37.14898,"o":127.06929},{"n":"문화의거리","a":37.14634,"o":127.07027},{"n":"희망아파트앞","a":37.15661,"o":127.07466},{"n":"중원사거리","a":37.14955,"o":127.0686}],"stations":[{"n":"오산역","a":37.14556,"o":127.06675}]},{"k":"ingye","n":"인계동","r":"경기 남부","hub":0,"lat":37.2639,"lng":127.0347,"stops":[{"n":"뉴코아아울렛","a":37.2653,"o":127.03344},{"n":"수원시청역10번출구.국민연금공단.경인일보","a":37.26117,"o":127.0344},{"n":"경기문화재단.매탄주공4.5단지","a":37.26601,"o":127.03701},{"n":"동수원우체국.인계래미안노블클래스","a":37.26706,"o":127.03348},{"n":"뉴코아아울렛.중소기업은행","a":37.26698,"o":127.03302},{"n":"경기아트센터.매탄위브하늘채","a":37.26238,"o":127.03903},{"n":"자유총연맹","a":37.26397,"o":127.04003},{"n":"수원시청역2번출구.벽산그랜드코아","a":37.26036,"o":127.03152}],"stations":[{"n":"수원시청역","a":37.26165,"o":127.03186},{"n":"매탄권선역","a":37.25301,"o":127.04038}]},{"k":"jeongja","n":"정자역","r":"경기 남부","hub":0,"lat":37.3662,"lng":127.1081,"stops":[{"n":"정자역","a":37.36587,"o":127.10834},{"n":"두산위브제니스","a":37.36948,"o":127.10829},{"n":"분당경찰서","a":37.36298,"o":127.10587},{"n":"상록마을라이프아파트","a":37.3633,"o":127.11131},{"n":"상록마을우성아파트","a":37.36331,"o":127.11303},{"n":"쇳골마을.궁내동톨게이트","a":37.36408,"o":127.10153},{"n":"KFC사거리","a":37.36355,"o":127.11439},{"n":"쇳골마을.궁내동톨게이트","a":37.36327,"o":127.10174}],"stations":[{"n":"정자역","a":37.36623,"o":127.10811},{"n":"정자역","a":37.36665,"o":127.10844}]},{"k":"geumjeong","n":"금정역","r":"경기 중부","hub":0,"lat":37.3723,"lng":126.9434,"stops":[{"n":"금정역 3번출구","a":37.37135,"o":126.94336},{"n":"금정역","a":37.37345,"o":126.94381},{"n":"LS타워","a":37.37253,"o":126.94781},{"n":"금정가구거리","a":37.36858,"o":126.94441},{"n":"LS어린이집","a":37.37222,"o":126.94899},{"n":"금정가구거리","a":37.36759,"o":126.94515},{"n":"산본래미안아파트","a":37.36964,"o":126.93712},{"n":"금정역호계푸르지오아파트","a":37.37423,"o":126.95044}],"stations":[{"n":"금정역","a":37.37231,"o":126.9434}]},{"k":"sanbon","n":"산본역","r":"경기 중부","hub":0,"lat":37.358,"lng":126.933,"stops":[{"n":"시민체육광장","a":37.3545,"o":126.93526},{"n":"농협오금지점","a":37.35427,"o":126.93072},{"n":"금정중학교","a":37.35784,"o":126.93855},{"n":"3단지.율곡아파트","a":37.35316,"o":126.93264},{"n":"군포경찰서","a":37.36064,"o":126.93827},{"n":"늘푸른노인복지관","a":37.36399,"o":126.93343},{"n":"광정동주민센터","a":37.36226,"o":126.92753},{"n":"흥진고등학교","a":37.35209,"o":126.93101}],"stations":[{"n":"산본역","a":37.35807,"o":126.9331}]},{"k":"anyang","n":"안양역","r":"경기 중부","hub":0,"lat":37.4013,"lng":126.9224,"stops":[{"n":"안양역","a":37.40131,"o":126.92237},{"n":"주공뜨란채후문","a":37.40079,"o":126.92491},{"n":"안양1번가.안양고용센터","a":37.39898,"o":126.92131},{"n":"안양시외버스정류장(상행)","a":37.40175,"o":126.91914},{"n":"안양지하차도","a":37.40004,"o":126.92724},{"n":"중앙시장.부림저축은행","a":37.3971,"o":126.92202},{"n":"안양1동행정복지센터.푸르지오더샵","a":37.39979,"o":126.92736},{"n":"안양2동행정복지센터","a":37.40517,"o":126.91886}],"stations":[{"n":"안양역","a":37.40163,"o":126.92288}]},{"k":"pyeongchon","n":"평촌역","r":"경기 중부","hub":0,"lat":37.3943,"lng":126.9646,"stops":[{"n":"평촌역","a":37.39433,"o":126.9646},{"n":"평촌역","a":37.39448,"o":126.96475},{"n":"한림대병원","a":37.39299,"o":126.96308},{"n":"GS파워","a":37.39186,"o":126.96622},{"n":"안양시자원회수시설","a":37.39578,"o":126.96829},{"n":"한림대병원후문","a":37.39111,"o":126.96142},{"n":"안양교육지원청","a":37.39581,"o":126.95954},{"n":"중앙공원","a":37.39082,"o":126.9612}],"stations":[{"n":"평촌역","a":37.39429,"o":126.96388},{"n":"인덕원역","a":37.40163,"o":126.97697}]},{"k":"gojan","n":"고잔역","r":"경기 서부","hub":0,"lat":37.3169,"lng":126.823,"stops":[{"n":"고잔역1번출구건너편","a":37.3175,"o":126.82346},{"n":"고잔역1번출구","a":37.31709,"o":126.82425},{"n":"와스타디움","a":37.31774,"o":126.81849},{"n":"안산문화예술의전당","a":37.32067,"o":126.82077},{"n":"안산문화예술의전당","a":37.32162,"o":126.82113},{"n":"전원주택사거리","a":37.31605,"o":126.81675},{"n":"고잔롯데캐슬파크","a":37.32136,"o":126.82719},{"n":"원당길입구","a":37.31422,"o":126.81517}],"stations":[{"n":"고잔역","a":37.31685,"o":126.8231}]},{"k":"ansan_jungang","n":"중앙역","r":"경기 서부","hub":0,"lat":37.316,"lng":126.8385,"stops":[{"n":"중앙역1번출구","a":37.31635,"o":126.83904},{"n":"중앙역2번출구","a":37.3149,"o":126.83837},{"n":"힐스중앙공원","a":37.31941,"o":126.83688},{"n":"주공4단지","a":37.31992,"o":126.84171},{"n":"센트럴푸르지오","a":37.32071,"o":126.8378},{"n":"힐스테이트중앙아파트","a":37.32081,"o":126.83599},{"n":"성어공원.시외버스터미널","a":37.31763,"o":126.84493},{"n":"시외버스터미널","a":37.31703,"o":126.84536}],"stations":[{"n":"중앙역","a":37.31603,"o":126.83853}]},{"k":"lafesta","n":"라페스타","r":"경기 북부","hub":0,"lat":37.6613,"lng":126.7688,"stops":[{"n":"고양세무서","a":37.66084,"o":126.76956},{"n":"라페스타.먹자골목","a":37.66234,"o":126.76826},{"n":"홈플러스","a":37.65962,"o":126.77057},{"n":"일산동부경찰서","a":37.66364,"o":126.77002},{"n":"일산호수공원육교","a":37.65985,"o":126.76591},{"n":"일산호수공원","a":37.65881,"o":126.76724},{"n":"대우.삼성오피스텔","a":37.66134,"o":126.76478},{"n":"일산경찰서","a":37.66426,"o":126.77056}],"stations":[{"n":"정발산역","a":37.65971,"o":126.77327},{"n":"주엽역","a":37.67015,"o":126.76124},{"n":"마두역","a":37.652,"o":126.77776}]},{"k":"yadang","n":"야당역","r":"경기 북부","hub":0,"lat":37.713,"lng":126.7615,"stops":[{"n":"야당역","a":37.71378,"o":126.76164},{"n":"야당역.한빛마을5.9단지","a":37.71322,"o":126.75941},{"n":"야당과선교","a":37.71069,"o":126.75868},{"n":"운정가구공단","a":37.71005,"o":126.76346},{"n":"야당동.빌라모리안","a":37.71241,"o":126.76751},{"n":"운정데이케어센터앞","a":37.71062,"o":126.76682},{"n":"한빛마을4.8단지","a":37.7096,"o":126.75601},{"n":"야당과선교","a":37.70754,"o":126.75892}],"stations":[{"n":"야당역","a":37.71297,"o":126.76152}]},{"k":"uijeongbu","n":"의정부역","r":"경기 북부","hub":0,"lat":37.73873,"lng":127.045891,"stops":[{"n":"의정부역.동부광장","a":37.7399,"o":127.04725},{"n":"제일시장입구","a":37.73838,"o":127.04913},{"n":"한화생명입구","a":37.7382,"o":127.04915},{"n":"쌍둥이빌딩.의정부서부역","a":37.73709,"o":127.04317},{"n":"NH농협은행","a":37.73602,"o":127.04247},{"n":"의정부경찰서앞","a":37.74276,"o":127.04658},{"n":"경기도립의료원의정부병원","a":37.74171,"o":127.04222},{"n":"이안더센트로의정부(마을)","a":37.73773,"o":127.05101}],"stations":[{"n":"의정부역","a":37.7377,"o":127.04605},{"n":"경전철의정부역","a":37.73727,"o":127.0433},{"n":"의정부중앙역","a":37.74369,"o":127.04976}]}],"anchors":[{"n":"가락시장역","lat":37.4931,"lng":127.11826,"stops":[{"n":"가락공영주차장","a":37.49461,"o":127.1195},{"n":"가락시장역.올림픽훼밀리타운","a":37.49112,"o":127.11953},{"n":"가락시장동문","a":37.4952,"o":127.11596},{"n":"가락동","a":37.49128,"o":127.11477},{"n":"경찰병원.서울동부고용노동지청","a":37.49451,"o":127.12223},{"n":"경찰병원.KT가락지사","a":37.49578,"o":127.12235},{"n":"문정2동주민센터.청소년수련관","a":37.49061,"o":127.11261},{"n":"샛별어린이공원입구","a":37.49774,"o":127.12109}],"stations":[{"n":"가락시장역","a":37.49253,"o":127.11864},{"n":"경찰병원역","a":37.4954,"o":127.1239},{"n":"경찰병원역","a":37.49544,"o":127.12415}]},{"n":"강남역","lat":37.498,"lng":127.028,"stops":[{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"강남역","a":37.49756,"o":127.02681},{"n":"강남역7번출구","a":37.49693,"o":127.02781},{"n":"강남역12번출구A","a":37.49864,"o":127.02921},{"n":"강남역11번출구","a":37.49911,"o":127.02733},{"n":"강남역서초현대타워앞","a":37.49666,"o":127.02803},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역12번출구","a":37.49873,"o":127.02959}],"stations":[{"n":"강남역","a":37.49804,"o":127.02798},{"n":"강남역","a":37.49646,"o":127.02827},{"n":"신논현역","a":37.50394,"o":127.02471}]},{"n":"구로디지털단지역","lat":37.48526,"lng":126.90147,"stops":[{"n":"구로디지털단지역","a":37.48403,"o":126.90195},{"n":"코오롱싸이언스밸리.베스트웨스턴구로호텔","a":37.48353,"o":126.89912},{"n":"동작쌍떼빌아파트","a":37.48654,"o":126.90448},{"n":"구로3동현대아파트","a":37.4867,"o":126.8981},{"n":"고용노동부관악지청.구로E마트","a":37.48363,"o":126.89812},{"n":"조원힐스테이트뉴포레아파트","a":37.48344,"o":126.9059},{"n":"KEB하나은행","a":37.48448,"o":126.89565},{"n":"중앙시장","a":37.49001,"o":126.90073}],"stations":[{"n":"구로디지털단지역","a":37.48528,"o":126.90159},{"n":"대림역","a":37.49344,"o":126.89493}]},{"n":"발산역","lat":37.5586,"lng":126.8374,"stops":[{"n":"발산역","a":37.55864,"o":126.83739},{"n":"발산역.NC백화점","a":37.55965,"o":126.83906},{"n":"발산역2번출구","a":37.56009,"o":126.8387},{"n":"이대서울병원","a":37.55875,"o":126.83503},{"n":"발산역.우장산힐스테이트","a":37.55607,"o":126.83751},{"n":"강서노인회관","a":37.55455,"o":126.83982},{"n":"서울호서전문학교.등촌주공3단지아파트","a":37.56274,"o":126.83966},{"n":"등명중학교","a":37.55914,"o":126.84312}],"stations":[{"n":"발산역","a":37.5585,"o":126.83747},{"n":"우장산역","a":37.54889,"o":126.83632},{"n":"마곡역","a":37.56025,"o":126.82475}]},{"n":"사당역","lat":37.4765,"lng":126.9816,"stops":[{"n":"남현예술정원(사당역)","a":37.47592,"o":126.98142},{"n":"사당역1번출구","a":37.47623,"o":126.9827},{"n":"사당역","a":37.47658,"o":126.98275},{"n":"사당역13번출구","a":37.47703,"o":126.98264},{"n":"사당역9번출구앞","a":37.47755,"o":126.98152},{"n":"시립남서울미술관","a":37.47646,"o":126.97948},{"n":"사당역11번출구","a":37.47861,"o":126.98193},{"n":"승방길입구","a":37.4739,"o":126.98137}],"stations":[{"n":"사당역","a":37.47658,"o":126.98127},{"n":"사당역","a":37.47724,"o":126.98169},{"n":"이수역","a":37.48545,"o":126.98211}]},{"n":"신사역","lat":37.516287,"lng":127.020023,"stops":[{"n":"신사역사거리","a":37.5167,"o":127.01912},{"n":"신사역3번출구","a":37.5152,"o":127.0201},{"n":"신사역","a":37.51528,"o":127.01948},{"n":"신사역1번출구","a":37.51677,"o":127.0215},{"n":"신사역4번출구","a":37.51503,"o":127.0196},{"n":"신사사거리.가로수길","a":37.51736,"o":127.02218},{"n":"신사역.푸른저축은행(중)","a":37.51401,"o":127.02006},{"n":"신반포13차아파트","a":37.51714,"o":127.01439}],"stations":[{"n":"신사역","a":37.51617,"o":127.0197},{"n":"신사역","a":37.51589,"o":127.01957},{"n":"논현역","a":37.51113,"o":127.02155}]},{"n":"영등포역","lat":37.5157,"lng":126.9075,"stops":[{"n":"영등포역(중)","a":37.51657,"o":126.9071},{"n":"영등포역후문","a":37.51466,"o":126.90804},{"n":"영등포역.신세계백화점타임스퀘어","a":37.51753,"o":126.90626},{"n":"경방타임스퀘어.신세계백화점","a":37.51841,"o":126.90549},{"n":"영등포공원.영등포문화원","a":37.51477,"o":126.91183},{"n":"영등포로터리","a":37.51899,"o":126.9102},{"n":"영등포시장","a":37.51955,"o":126.90644},{"n":"영등포동.영등포푸르지오아파트","a":37.51114,"o":126.90547}],"stations":[{"n":"영등포역","a":37.51536,"o":126.90693},{"n":"영등포시장역","a":37.52269,"o":126.90514},{"n":"신길역","a":37.51751,"o":126.91635}]},{"n":"이태원역","lat":37.534542,"lng":126.994596,"stops":[{"n":"이태원역4번출구.해밀턴호텔","a":37.53437,"o":126.9933},{"n":"이태원역1번출구.해밀턴호텔","a":37.53448,"o":126.99313},{"n":"이태원119안전센터","a":37.53469,"o":126.99664},{"n":"이슬람사원","a":37.53304,"o":126.99782},{"n":"제일기획","a":37.53495,"o":126.99839},{"n":"용산구청.이태원시장","a":37.53433,"o":126.99045},{"n":"외빈차고","a":37.53181,"o":126.99226},{"n":"보광초등학교","a":37.53134,"o":126.99678}],"stations":[{"n":"이태원역","a":37.5345,"o":126.99437},{"n":"녹사평역","a":37.53492,"o":126.98658},{"n":"한강진역","a":37.5398,"o":127.00175}]},{"n":"잠실역","lat":37.5133,"lng":127.1,"stops":[{"n":"잠실역.잠실대교남단(중)","a":37.51385,"o":127.09961},{"n":"잠실역7번출구","a":37.51443,"o":127.09964},{"n":"잠실역7번출구(광역)","a":37.51471,"o":127.09939},{"n":"잠실역.롯데월드","a":37.51246,"o":127.09822},{"n":"잠실역.롯데월드","a":37.5129,"o":127.09796},{"n":"잠실역.롯데호텔","a":37.51177,"o":127.10096},{"n":"잠실역","a":37.51275,"o":127.09734},{"n":"잠실역1번.11번출구","a":37.51425,"o":127.10354}],"stations":[{"n":"잠실역","a":37.51322,"o":127.10014},{"n":"잠실나루역","a":37.52069,"o":127.10383},{"n":"석촌역","a":37.5053,"o":127.10711}]},{"n":"종각역","lat":37.570176,"lng":126.983197,"stops":[{"n":"종각역YMCA","a":37.5703,"o":126.98495},{"n":"인사동들머리.3.1독립선언터","a":37.57199,"o":126.9832},{"n":"종로2가","a":37.57022,"o":126.98623},{"n":"종로1가.종각역(중)","a":37.57018,"o":126.98006},{"n":"을지로입구역.광교","a":37.56739,"o":126.98243},{"n":"남인사마당","a":37.57128,"o":126.98756},{"n":"종로2가사거리","a":37.56965,"o":126.98775},{"n":"광화문역","a":37.57022,"o":126.97775}],"stations":[{"n":"종각역","a":37.57017,"o":126.98318},{"n":"을지로입구역","a":37.56595,"o":126.98262},{"n":"광화문역","a":37.57162,"o":126.9769}]},{"n":"학동사거리","lat":37.523097,"lng":127.039104,"stops":[{"n":"영동119.안전센터","a":37.52264,"o":127.03804},{"n":"영동고교앞","a":37.52151,"o":127.03982},{"n":"영동고등학교현대아파트","a":37.52136,"o":127.03963},{"n":"도산공원사거리","a":37.52197,"o":127.03481},{"n":"ST송은빌딩","a":37.52403,"o":127.04409},{"n":"차움감진센터.더정담","a":37.52367,"o":127.04423},{"n":"도산공원","a":37.52281,"o":127.03353},{"n":"농협앞","a":37.52398,"o":127.0448}],"stations":[{"n":"압구정로데오역","a":37.52781,"o":127.04071},{"n":"강남구청역","a":37.51718,"o":127.04129},{"n":"강남구청역","a":37.51681,"o":127.04142}]},{"n":"한남동","lat":37.5335,"lng":127.007,"stops":[{"n":"한남오거리","a":37.53317,"o":127.00685},{"n":"순천향병원입구","a":37.53269,"o":127.007},{"n":"순천향병원입구","a":37.53263,"o":127.00675},{"n":"한남동","a":37.53375,"o":127.0087},{"n":"순천향병원","a":37.53328,"o":127.00481},{"n":"순천향대학병원.한남오거리","a":37.53512,"o":127.006},{"n":"순천향대학병원","a":37.53564,"o":127.0063},{"n":"한남역.용산노인종합복지관","a":37.53122,"o":127.0068}],"stations":[{"n":"한남역","a":37.52945,"o":127.00924},{"n":"한강진역","a":37.5398,"o":127.00175},{"n":"이태원역","a":37.5345,"o":126.99437}]},{"n":"합정역","lat":37.5495,"lng":126.9137,"stops":[{"n":"합정역4번출구","a":37.54987,"o":126.91464},{"n":"홀트아동복지회","a":37.54899,"o":126.91215},{"n":"양화진성지공원입구","a":37.54858,"o":126.91205},{"n":"남경호텔","a":37.54868,"o":126.90985},{"n":"성산초등학교입구","a":37.55314,"o":126.9122},{"n":"한이맨션","a":37.54565,"o":126.91426},{"n":"양화진성","a":37.54575,"o":126.91191},{"n":"우리은행서교동지점","a":37.55219,"o":126.91769}],"stations":[{"n":"합정역","a":37.54936,"o":126.91366},{"n":"망원역","a":37.55603,"o":126.91013},{"n":"상수역","a":37.54776,"o":126.92289}]},{"n":"계양구청","lat":37.5375,"lng":126.7378,"stops":[{"n":"계양구청","a":37.53664,"o":126.73859},{"n":"롯데마트","a":37.53963,"o":126.73685},{"n":"오조산공원","a":37.53986,"o":126.73929},{"n":"계산여자고등학교","a":37.53841,"o":126.74177},{"n":"계산공고앞","a":37.53425,"o":126.73839},{"n":"태평아파트","a":37.53572,"o":126.74149},{"n":"부현동초등학교","a":37.53446,"o":126.74136},{"n":"초정마을","a":37.54022,"o":126.74177}],"stations":[{"n":"임학역","a":37.54513,"o":126.73872},{"n":"계산역","a":37.54334,"o":126.72786}]},{"n":"구월동 먹자","lat":37.4474,"lng":126.7063,"stops":[{"n":"팬더아파트","a":37.44685,"o":126.70965},{"n":"성리초등학교","a":37.44463,"o":126.70673},{"n":"성리중학교","a":37.44474,"o":126.70852},{"n":"시청광장입구","a":37.45015,"o":126.70324},{"n":"구월아시아드1단지","a":37.44577,"o":126.71125},{"n":"39193","a":37.44318,"o":126.70488},{"n":"예술회관역","a":37.44872,"o":126.70083},{"n":"길병원","a":37.45185,"o":126.70815}],"stations":[{"n":"예술회관역","a":37.44951,"o":126.70098},{"n":"인천터미널역","a":37.44195,"o":126.69972},{"n":"인천시청역","a":37.45681,"o":126.70243}]},{"n":"부평역","lat":37.4896,"lng":126.7234,"stops":[{"n":"부평역(북인천우체국)","a":37.49141,"o":126.72139},{"n":"부평역(27번출구)","a":37.49269,"o":126.72292},{"n":"인천성모병원정문","a":37.48554,"o":126.72593},{"n":"동소정사거리","a":37.48807,"o":126.72922},{"n":"농협로타리","a":37.4917,"o":126.72896},{"n":"새마을금고","a":37.48485,"o":126.72111},{"n":"부원중학교","a":37.49119,"o":126.71711},{"n":"부평시장","a":37.49494,"o":126.72292}],"stations":[{"n":"부평역","a":37.48945,"o":126.72456},{"n":"동수역","a":37.48542,"o":126.71854},{"n":"부평시장역","a":37.49837,"o":126.72229}]},{"n":"송도 라마다호텔","lat":37.4143,"lng":126.6552,"stops":[{"n":"인천교회","a":37.41277,"o":126.65579},{"n":"송도파크자이아파트","a":37.41249,"o":126.65563},{"n":"송도라마다호텔앞","a":37.41264,"o":126.654},{"n":"송도동일하이빌파크포레아파트","a":37.41194,"o":126.65779},{"n":"송도파크자이아파트정문","a":37.41134,"o":126.65778},{"n":"송도파크자이","a":37.41026,"o":126.65522},{"n":"복지회관","a":37.41282,"o":126.66066},{"n":"송도유원지(도로교통공단)","a":37.41734,"o":126.65047}],"stations":[]},{"n":"송도 인천대입구역","lat":37.3851,"lng":126.639,"stops":[{"n":"인천대입구역","a":37.3855,"o":126.63876},{"n":"인천대입구역.롯데몰","a":37.38495,"o":126.64079},{"n":"인천송일초등학교","a":37.38448,"o":126.63613},{"n":"송도타임스페이스","a":37.38348,"o":126.64175},{"n":"송도지웰푸르지오시티","a":37.38376,"o":126.64348},{"n":"롯데마트송도점","a":37.38872,"o":126.64284},{"n":"송도더샵마스터뷰22단지(2202동)","a":37.38406,"o":126.63272},{"n":"송도더샵퍼스트파크14단지","a":37.38681,"o":126.6327}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"센트럴파크역","a":37.39351,"o":126.63456},{"n":"지식정보단지역","a":37.37747,"o":126.64592}]},{"n":"송도 해양경찰청","lat":37.3937,"lng":126.6494,"stops":[{"n":"송도풍림아이원2단지","a":37.39403,"o":126.65123},{"n":"송도힐스테이트6단지","a":37.39401,"o":126.64699},{"n":"송도더샵퍼스트월드B동.C동","a":37.39277,"o":126.64723},{"n":"송도힐스테이트","a":37.39381,"o":126.64666},{"n":"송도푸르지오월드마크","a":37.39268,"o":126.64641},{"n":"송도더샵퍼스트월드","a":37.39219,"o":126.64669},{"n":"먼우금초등학교","a":37.39288,"o":126.65279},{"n":"풍림2.3차아파트","a":37.39275,"o":126.65295}],"stations":[{"n":"인천대입구역","a":37.38612,"o":126.63945},{"n":"캠퍼스타운역","a":37.38817,"o":126.66189}]},{"n":"토지금고시장","lat":37.451008,"lng":126.638463,"stops":[{"n":"토지금고시장앞","a":37.45183,"o":126.63755},{"n":"토지금고시장","a":37.45201,"o":126.63788},{"n":"금호아파트","a":37.44927,"o":126.64005},{"n":"삼은교회","a":37.45309,"o":126.63582},{"n":"gym80fitness","a":37.45176,"o":126.63482},{"n":"용현중학교","a":37.4478,"o":126.63888},{"n":"금호아파트","a":37.44868,"o":126.63539},{"n":"금호2차아파트","a":37.44822,"o":126.63544}],"stations":[{"n":"숭의역","a":37.46079,"o":126.63823}]},{"n":"상동역","lat":37.5058,"lng":126.7532,"stops":[{"n":"상동역2번출구.홈플러스상동점","a":37.50461,"o":126.75303},{"n":"진달래마을써미트빌","a":37.5083,"o":126.75351},{"n":"푸른마을","a":37.50301,"o":126.75482},{"n":"행복한마을.푸른마을.상일중학교","a":37.50175,"o":126.75213},{"n":"부천터미널소풍","a":37.5044,"o":126.7583},{"n":"상2동행정복지센터","a":37.50045,"o":126.75419},{"n":"아인스월드.영상단지후문","a":37.51055,"o":126.74945},{"n":"상일초교","a":37.50084,"o":126.74962}],"stations":[{"n":"상동역","a":37.50584,"o":126.75317},{"n":"삼산체육관역","a":37.5065,"o":126.74235},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"n":"신중동역","lat":37.503,"lng":126.7762,"stops":[{"n":"원미경찰서","a":37.50174,"o":126.77778},{"n":"신중동역2번출구.원미경찰서.롯데백화점","a":37.50111,"o":126.77687},{"n":"신중동역7번출구.심원고교.삼환아파트.중3동행정복지센터","a":37.50285,"o":126.77919},{"n":"신중동역4번출구.롯데백화점","a":37.50385,"o":126.77179},{"n":"한양아파트","a":37.49934,"o":126.77524},{"n":"꿈마을","a":37.50129,"o":126.78052},{"n":"부천교육지원청.부천세무서","a":37.50683,"o":126.77396},{"n":"위브더스테이트5단지","a":37.49869,"o":126.77757}],"stations":[{"n":"신중동역","a":37.50304,"o":126.77623},{"n":"춘의역","a":37.50373,"o":126.7872},{"n":"부천시청역","a":37.50468,"o":126.764}]},{"n":"기흥구청","lat":37.2805,"lng":127.1147,"stops":[{"n":"기흥구청","a":37.28036,"o":127.11387},{"n":"기흥구청","a":37.27951,"o":127.11469},{"n":"구갈공원","a":37.2816,"o":127.11382},{"n":"기흥구청.드림랜드아파트","a":37.28006,"o":127.11129},{"n":"신안아파트","a":37.28306,"o":127.11202},{"n":"구갈초등학교.신성.한양아파트","a":37.27818,"o":127.11114},{"n":"신갈중학교","a":37.27958,"o":127.10832},{"n":"산양초등학교","a":37.28305,"o":127.1089}],"stations":[{"n":"기흥역","a":37.27551,"o":127.11601},{"n":"기흥역","a":37.27544,"o":127.11675},{"n":"신갈역","a":37.28615,"o":127.11138}]},{"n":"동탄 북광장","lat":37.2062,"lng":127.0731,"stops":[{"n":"동탄1동행정복지센터.헌혈의집","a":37.20677,"o":127.07267},{"n":"동탄1동행정복지센터.헌혈의집","a":37.20682,"o":127.07251},{"n":"동탄119안전센터","a":37.2049,"o":127.07278},{"n":"예당마을","a":37.20752,"o":127.0745},{"n":"메타폴리스","a":37.20538,"o":127.07069},{"n":"동탄파라곤","a":37.20403,"o":127.07104},{"n":"동탄보건지소.우체국","a":37.20711,"o":127.07661},{"n":"신일유토빌정문","a":37.20913,"o":127.07508}],"stations":[]},{"n":"수지구청","lat":37.3225,"lng":127.0948,"stops":[{"n":"주공아파트","a":37.32173,"o":127.09309},{"n":"한국.한성아파트","a":37.32436,"o":127.09398},{"n":"현대그린프라자","a":37.32387,"o":127.09727},{"n":"한성아파트.한국아파트.현대1차아파트","a":37.32486,"o":127.09384},{"n":"한국아파트.한성아파트","a":37.32374,"o":127.09185},{"n":"수지구청.진산삼성A","a":37.32116,"o":127.09772},{"n":"현대1차후문","a":37.32535,"o":127.09559},{"n":"신정주공마을1단지.현대프라임","a":37.32266,"o":127.09109}],"stations":[{"n":"수지구청역","a":37.32254,"o":127.09475},{"n":"죽전역","a":37.32457,"o":127.10741}]},{"n":"영통","lat":37.254,"lng":127.0741,"stops":[{"n":"영통역8번출구.더마레보호텔(공항버스)","a":37.25358,"o":127.07299},{"n":"훼미리타워","a":37.25544,"o":127.07479},{"n":"영통홈플러스","a":37.252,"o":127.07375},{"n":"수원가정법원.동수원등기소","a":37.25703,"o":127.07352},{"n":"우편집중국","a":37.25446,"o":127.07811},{"n":"동수원세무서.영통역2번출구","a":37.25063,"o":127.07274},{"n":"영통역6번출구.영덕고등학교","a":37.25218,"o":127.06977},{"n":"살구골공원.영통역3번출구","a":37.25003,"o":127.07336}],"stations":[{"n":"영통역","a":37.25135,"o":127.07128},{"n":"청명역","a":37.25996,"o":127.07951}]},{"n":"오산시청","lat":37.1499,"lng":127.0775,"stops":[{"n":"오산시청옆","a":37.14823,"o":127.07616},{"n":"중앙동주민센터","a":37.15229,"o":127.07364},{"n":"운암주공5단지.운암중학교","a":37.14636,"o":127.0752},{"n":"세명프라자.하나은행","a":37.14893,"o":127.0712},{"n":"성모병원","a":37.14898,"o":127.06929},{"n":"문화의거리","a":37.14634,"o":127.07027},{"n":"희망아파트앞","a":37.15661,"o":127.07466},{"n":"중원사거리","a":37.14955,"o":127.0686}],"stations":[{"n":"오산역","a":37.14556,"o":127.06675}]},{"n":"인계동","lat":37.2639,"lng":127.0347,"stops":[{"n":"뉴코아아울렛","a":37.2653,"o":127.03344},{"n":"수원시청역10번출구.국민연금공단.경인일보","a":37.26117,"o":127.0344},{"n":"경기문화재단.매탄주공4.5단지","a":37.26601,"o":127.03701},{"n":"동수원우체국.인계래미안노블클래스","a":37.26706,"o":127.03348},{"n":"뉴코아아울렛.중소기업은행","a":37.26698,"o":127.03302},{"n":"경기아트센터.매탄위브하늘채","a":37.26238,"o":127.03903},{"n":"자유총연맹","a":37.26397,"o":127.04003},{"n":"수원시청역2번출구.벽산그랜드코아","a":37.26036,"o":127.03152}],"stations":[{"n":"수원시청역","a":37.26165,"o":127.03186},{"n":"매탄권선역","a":37.25301,"o":127.04038}]},{"n":"정자역","lat":37.3662,"lng":127.1081,"stops":[{"n":"정자역","a":37.36587,"o":127.10834},{"n":"두산위브제니스","a":37.36948,"o":127.10829},{"n":"분당경찰서","a":37.36298,"o":127.10587},{"n":"상록마을라이프아파트","a":37.3633,"o":127.11131},{"n":"상록마을우성아파트","a":37.36331,"o":127.11303},{"n":"쇳골마을.궁내동톨게이트","a":37.36408,"o":127.10153},{"n":"KFC사거리","a":37.36355,"o":127.11439},{"n":"쇳골마을.궁내동톨게이트","a":37.36327,"o":127.10174}],"stations":[{"n":"정자역","a":37.36623,"o":127.10811},{"n":"정자역","a":37.36665,"o":127.10844}]},{"n":"금정역","lat":37.3723,"lng":126.9434,"stops":[{"n":"금정역 3번출구","a":37.37135,"o":126.94336},{"n":"금정역","a":37.37345,"o":126.94381},{"n":"LS타워","a":37.37253,"o":126.94781},{"n":"금정가구거리","a":37.36858,"o":126.94441},{"n":"LS어린이집","a":37.37222,"o":126.94899},{"n":"금정가구거리","a":37.36759,"o":126.94515},{"n":"산본래미안아파트","a":37.36964,"o":126.93712},{"n":"금정역호계푸르지오아파트","a":37.37423,"o":126.95044}],"stations":[{"n":"금정역","a":37.37231,"o":126.9434}]},{"n":"산본역","lat":37.358,"lng":126.933,"stops":[{"n":"시민체육광장","a":37.3545,"o":126.93526},{"n":"농협오금지점","a":37.35427,"o":126.93072},{"n":"금정중학교","a":37.35784,"o":126.93855},{"n":"3단지.율곡아파트","a":37.35316,"o":126.93264},{"n":"군포경찰서","a":37.36064,"o":126.93827},{"n":"늘푸른노인복지관","a":37.36399,"o":126.93343},{"n":"광정동주민센터","a":37.36226,"o":126.92753},{"n":"흥진고등학교","a":37.35209,"o":126.93101}],"stations":[{"n":"산본역","a":37.35807,"o":126.9331}]},{"n":"안양역","lat":37.4013,"lng":126.9224,"stops":[{"n":"안양역","a":37.40131,"o":126.92237},{"n":"주공뜨란채후문","a":37.40079,"o":126.92491},{"n":"안양1번가.안양고용센터","a":37.39898,"o":126.92131},{"n":"안양시외버스정류장(상행)","a":37.40175,"o":126.91914},{"n":"안양지하차도","a":37.40004,"o":126.92724},{"n":"중앙시장.부림저축은행","a":37.3971,"o":126.92202},{"n":"안양1동행정복지센터.푸르지오더샵","a":37.39979,"o":126.92736},{"n":"안양2동행정복지센터","a":37.40517,"o":126.91886}],"stations":[{"n":"안양역","a":37.40163,"o":126.92288}]},{"n":"평촌역","lat":37.3943,"lng":126.9646,"stops":[{"n":"평촌역","a":37.39433,"o":126.9646},{"n":"평촌역","a":37.39448,"o":126.96475},{"n":"한림대병원","a":37.39299,"o":126.96308},{"n":"GS파워","a":37.39186,"o":126.96622},{"n":"안양시자원회수시설","a":37.39578,"o":126.96829},{"n":"한림대병원후문","a":37.39111,"o":126.96142},{"n":"안양교육지원청","a":37.39581,"o":126.95954},{"n":"중앙공원","a":37.39082,"o":126.9612}],"stations":[{"n":"평촌역","a":37.39429,"o":126.96388},{"n":"인덕원역","a":37.40163,"o":126.97697}]},{"n":"고잔역","lat":37.3169,"lng":126.823,"stops":[{"n":"고잔역1번출구건너편","a":37.3175,"o":126.82346},{"n":"고잔역1번출구","a":37.31709,"o":126.82425},{"n":"와스타디움","a":37.31774,"o":126.81849},{"n":"안산문화예술의전당","a":37.32067,"o":126.82077},{"n":"안산문화예술의전당","a":37.32162,"o":126.82113},{"n":"전원주택사거리","a":37.31605,"o":126.81675},{"n":"고잔롯데캐슬파크","a":37.32136,"o":126.82719},{"n":"원당길입구","a":37.31422,"o":126.81517}],"stations":[{"n":"고잔역","a":37.31685,"o":126.8231}]},{"n":"중앙역","lat":37.316,"lng":126.8385,"stops":[{"n":"중앙역1번출구","a":37.31635,"o":126.83904},{"n":"중앙역2번출구","a":37.3149,"o":126.83837},{"n":"힐스중앙공원","a":37.31941,"o":126.83688},{"n":"주공4단지","a":37.31992,"o":126.84171},{"n":"센트럴푸르지오","a":37.32071,"o":126.8378},{"n":"힐스테이트중앙아파트","a":37.32081,"o":126.83599},{"n":"성어공원.시외버스터미널","a":37.31763,"o":126.84493},{"n":"시외버스터미널","a":37.31703,"o":126.84536}],"stations":[{"n":"중앙역","a":37.31603,"o":126.83853}]},{"n":"라페스타","lat":37.6613,"lng":126.7688,"stops":[{"n":"고양세무서","a":37.66084,"o":126.76956},{"n":"라페스타.먹자골목","a":37.66234,"o":126.76826},{"n":"홈플러스","a":37.65962,"o":126.77057},{"n":"일산동부경찰서","a":37.66364,"o":126.77002},{"n":"일산호수공원육교","a":37.65985,"o":126.76591},{"n":"일산호수공원","a":37.65881,"o":126.76724},{"n":"대우.삼성오피스텔","a":37.66134,"o":126.76478},{"n":"일산경찰서","a":37.66426,"o":126.77056}],"stations":[{"n":"정발산역","a":37.65971,"o":126.77327},{"n":"주엽역","a":37.67015,"o":126.76124},{"n":"마두역","a":37.652,"o":126.77776}]},{"n":"야당역","lat":37.713,"lng":126.7615,"stops":[{"n":"야당역","a":37.71378,"o":126.76164},{"n":"야당역.한빛마을5.9단지","a":37.71322,"o":126.75941},{"n":"야당과선교","a":37.71069,"o":126.75868},{"n":"운정가구공단","a":37.71005,"o":126.76346},{"n":"야당동.빌라모리안","a":37.71241,"o":126.76751},{"n":"운정데이케어센터앞","a":37.71062,"o":126.76682},{"n":"한빛마을4.8단지","a":37.7096,"o":126.75601},{"n":"야당과선교","a":37.70754,"o":126.75892}],"stations":[{"n":"야당역","a":37.71297,"o":126.76152}]},{"n":"의정부역","lat":37.73873,"lng":127.045891,"stops":[{"n":"의정부역.동부광장","a":37.7399,"o":127.04725},{"n":"제일시장입구","a":37.73838,"o":127.04913},{"n":"한화생명입구","a":37.7382,"o":127.04915},{"n":"쌍둥이빌딩.의정부서부역","a":37.73709,"o":127.04317},{"n":"NH농협은행","a":37.73602,"o":127.04247},{"n":"의정부경찰서앞","a":37.74276,"o":127.04658},{"n":"경기도립의료원의정부병원","a":37.74171,"o":127.04222},{"n":"이안더센트로의정부(마을)","a":37.73773,"o":127.05101}],"stations":[{"n":"의정부역","a":37.7377,"o":127.04605},{"n":"경전철의정부역","a":37.73727,"o":127.0433},{"n":"의정부중앙역","a":37.74369,"o":127.04976}]},{"n":"포스코사거리","lat":37.5059,"lng":127.0552,"stops":[{"n":"포스코사거리교차로","a":37.50699,"o":127.05769},{"n":"한별구립어린이집","a":37.51024,"o":127.05472},{"n":"코엑스도심공항","a":37.5095,"o":127.05926},{"n":"휘문중고등학교","a":37.50407,"o":127.0615},{"n":"선릉역.선정릉","a":37.50624,"o":127.04815},{"n":"도성초교사거리","a":37.5007,"o":127.05175},{"n":"강남더드림병원.도성초등학교","a":37.50091,"o":127.05076},{"n":"도성초등학교","a":37.50012,"o":127.05121}],"stations":[{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"삼성역","a":37.50884,"o":127.06314}]},{"n":"삼성중앙역","lat":37.5134,"lng":127.0527,"stops":[{"n":"삼성중앙역.플래티넘아파트","a":37.51253,"o":127.05169},{"n":"센트럴아이파크.강남구도시관리공단","a":37.51578,"o":127.05205},{"n":"청담역7번출구","a":37.51764,"o":127.05062},{"n":"봉은사.코엑스북문","a":37.51403,"o":127.05876},{"n":"삼성2문화센터","a":37.51097,"o":127.04645},{"n":"진흥아파트.청담역","a":37.51904,"o":127.05228},{"n":"선릉과정릉.라마다서울호텔","a":37.51068,"o":127.04536},{"n":"코엑스도심공항","a":37.5095,"o":127.05926}],"stations":[{"n":"삼성중앙역","a":37.5131,"o":127.05347},{"n":"청담역","a":37.51909,"o":127.05168},{"n":"봉은사역","a":37.51419,"o":127.06024}]},{"n":"삼성역·무역센터","lat":37.5088,"lng":127.0631,"stops":[{"n":"한국무역센터.삼성역","a":37.50823,"o":127.06161},{"n":"삼성역7번출구","a":37.51026,"o":127.06273},{"n":"삼성역","a":37.50726,"o":127.06369},{"n":"삼성역2번출구","a":37.50744,"o":127.06425},{"n":"강남경찰서.강남운전면허시험장","a":37.50985,"o":127.06585},{"n":"강남경찰서.강남운전면허시험장","a":37.50954,"o":127.06601},{"n":"코엑스도심공항","a":37.5095,"o":127.05926},{"n":"강남경찰서.강남운전면허시험장","a":37.50985,"o":127.06715}],"stations":[{"n":"삼성역","a":37.50884,"o":127.06314},{"n":"봉은사역","a":37.51419,"o":127.06024},{"n":"종합운동장역","a":37.51106,"o":127.07372}]},{"n":"선릉역 남단","lat":37.504,"lng":127.0489,"stops":[{"n":"한국자산신탁.센터필드","a":37.50278,"o":127.04425},{"n":"서울상록회관.한국기술센터","a":37.50323,"o":127.04406},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"KT강남지사","a":37.50476,"o":127.04146},{"n":"포스코사거리","a":37.50784,"o":127.05599},{"n":"동영문화센터","a":37.49799,"o":127.0448},{"n":"포스코사거리","a":37.5078,"o":127.05628},{"n":"대치사거리","a":37.50343,"o":127.05821}],"stations":[{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"선정릉역","a":37.51025,"o":127.04386}]},{"n":"선릉 먹자골목","lat":37.5053,"lng":127.0501,"stops":[{"n":"선릉역","a":37.50476,"o":127.05046},{"n":"포스코빌딩","a":37.50604,"o":127.0548},{"n":"포스코건너편","a":37.50668,"o":127.05543},{"n":"도성초교사거리","a":37.5007,"o":127.05175},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"포스코사거리","a":37.50784,"o":127.05599},{"n":"포스코사거리","a":37.5078,"o":127.05628},{"n":"강남농협.풍림아이원아파트","a":37.50254,"o":127.05683}],"stations":[{"n":"선릉역","a":37.50518,"o":127.04871},{"n":"선릉역","a":37.50447,"o":127.04895},{"n":"선정릉역","a":37.51025,"o":127.04386}]},{"n":"역삼역 사거리","lat":37.5006,"lng":127.0364,"stops":[{"n":"역삼역.포스코타워역삼","a":37.49957,"o":127.03379},{"n":"영동중앙교회","a":37.49772,"o":127.03858},{"n":"역삼1동주민센터","a":37.49656,"o":127.03231},{"n":"총지사","a":37.49619,"o":127.04029},{"n":"삼성서초역삼세무서","a":37.49843,"o":127.02973},{"n":"강남역1번출구.역삼세무서","a":37.49826,"o":127.02908},{"n":"영동중앙교회","a":37.49449,"o":127.04008},{"n":"동영문화센터","a":37.4982,"o":127.04502}],"stations":[{"n":"역삼역","a":37.50082,"o":127.03696},{"n":"언주역","a":37.50732,"o":127.03387},{"n":"강남역","a":37.49804,"o":127.02798}]},{"n":"한티역 사거리","lat":37.4963,"lng":127.0527,"stops":[{"n":"한티역7번출구","a":37.49572,"o":127.05194},{"n":"한티역","a":37.49726,"o":127.05227},{"n":"한티역3번출구.서울강남고용노동지청","a":37.49645,"o":127.05414},{"n":"단대부고.대치아이파크아파트","a":37.49467,"o":127.05378},{"n":"도성초등학교","a":37.50012,"o":127.05121},{"n":"도성초교사거리","a":37.50091,"o":127.05178},{"n":"역삼동개나리아파트","a":37.49943,"o":127.04736},{"n":"역삼2동주민센터.대림역삼아파트","a":37.49602,"o":127.04602}],"stations":[{"n":"한티역","a":37.49627,"o":127.05287},{"n":"도곡역","a":37.49091,"o":127.05547},{"n":"도곡역","a":37.49063,"o":127.05547}]}]};
 
 const RET_WORK_KEY = 'aicall_work_spot';
 const RET_HOME_KEY = 'aicall_home_spot';
 let retOpen = false;
-let retTab = 'work';
 let retLast = null;
 let retFetchedAt = 0;
+let retPickKey = '';      /* 사용자가 고른 거점 key — 없으면 가장 가까운 거점 */
+let retRegionPick = '';   /* 사용자가 고른 권역 — 없으면 지금 위치에서 가장 가까운 거점의 권역 */
 
 function retSpotsList() { return (RETURN_DATA && RETURN_DATA.spots) || []; }
+function retRegionsList() { return (RETURN_DATA && RETURN_DATA.regions) || []; }
 function retByKey(k) { return k ? (retSpotsList().find(s => s.k === k) || null) : null; }
+/* v1.0.25 이하가 저장해 둔 key — 동탄역/남광장 → 동탄 북광장, 동서울터미널 → 잠실역 */
+function retMigrateKey(k) {
+  if (!k) return '';
+  if (retByKey(k)) return k;
+  if (k === 'dongtan_st' || k === 'dongtan_s') return 'dongtan_n';
+  if (k === 'dst') return 'jamsil';
+  return '';
+}
 function retDist(a, b, c, d) {
   const R = 6371000, p1 = a * Math.PI / 180, p2 = c * Math.PI / 180;
   const dp = p2 - p1, dl = (d - b) * Math.PI / 180;
   const h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
   return 2 * R * Math.asin(Math.sqrt(Math.min(1, h)));
 }
-function retWorkKey() { const v = localStorage.getItem(RET_WORK_KEY) || ''; return retByKey(v) ? v : ''; }
-function retHomeKey() { const v = localStorage.getItem(RET_HOME_KEY) || ''; return retByKey(v) ? v : ''; }
+function retWorkKey() { return retMigrateKey(localStorage.getItem(RET_WORK_KEY) || ''); }
+function retHomeKey() { return retMigrateKey(localStorage.getItem(RET_HOME_KEY) || ''); }
 function retSaveSpot(kind, val) {
   localStorage.setItem(kind === 'work' ? RET_WORK_KEY : RET_HOME_KEY, val || '');
   retFetchedAt = 0;
@@ -4079,12 +4301,14 @@ function retFillSelects() {
   const home = document.getElementById('retHomeSel');
   if (!work || !home || !retSpotsList().length) return;
   const opt = (v, label, sel) => '<option value="' + v + '"' + (sel ? ' selected' : '') + '>' + esc(label) + '</option>';
-  const groups = [['서울 허브', retSpotsList().filter(s => s.hub)], ['경기·인천', retSpotsList().filter(s => !s.hub)]];
-  const body = (cur) => groups.map(g =>
-    '<optgroup label="' + g[0] + '">' + g[1].map(s => opt(s.k, s.n, s.k === cur)).join('') + '</optgroup>'
-  ).join('');
+  /* 일곱 권역 제목 아래에 그 권역 거점을 가나다 순으로 — 카탈로그 순서가 곧 가나다 순이다. */
+  const body = (cur) => retRegionsList().map(function (r) {
+    const inR = retSpotsList().filter(s => s.r === r);
+    if (!inR.length) return '';
+    return '<optgroup label="' + esc(r) + '">' + inR.map(s => opt(s.k, s.n, s.k === cur)).join('') + '</optgroup>';
+  }).join('');
   const wk = retWorkKey(), hm = retHomeKey();
-  work.innerHTML = opt('', '자동 (가까운 서울 허브)', !wk) + body(wk);
+  work.innerHTML = opt('', '자동 (가까운 거점)', !wk) + body(wk);
   home.innerHTML = opt('', '설정 안 함', !hm) + body(hm);
 }
 function retPos() {
@@ -4098,48 +4322,39 @@ function retPos() {
   } catch (e) { }
   return null;
 }
-function retNearbyOf(lat, lng) {
-  /* 정류장·역은 카탈로그 스팟 + 강남 레이더 존 앵커 전부에서 찾는다(현 위치에서 가까운 순). */
-  const anchors = (RETURN_DATA && RETURN_DATA.anchors) || retSpotsList();
-  const ranked = anchors.map(s => ({ s: s, d: retDist(lat, lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d);
-  const seen = {}; const stops = [], stations = [];
-  ranked.forEach(function (x) {
-    if (x.d > 2500) return;
-    (x.s.stops || []).forEach(function (it) {
-      const key = it.n + it.a + it.o;
-      if (seen[key]) return;
-      seen[key] = 1;
-      const d = retDist(lat, lng, it.a, it.o);
-      if (d > 2000) return;
-      stops.push({ n: it.n, lat: it.a, lng: it.o, dist_m: Math.round(d), walk_min: Math.round(d / 70), near: x.s.n });
-    });
-    (x.s.stations || []).forEach(function (it) {
-      const key = it.n + it.a + it.o;
-      if (seen[key]) return;
-      seen[key] = 1;
-      const d = retDist(lat, lng, it.a, it.o);
-      if (d > 2000) return;
-      stations.push({ n: it.n, lat: it.a, lng: it.o, dist_m: Math.round(d), walk_min: Math.round(d / 70), near: x.s.n });
-    });
-  });
-  const dedupe = (rows) => {
-    rows.sort((a, b) => a.dist_m - b.dist_m);
-    const out = [], seen = {};
-    rows.forEach(x => { if (seen[x.n]) return; seen[x.n] = 1; out.push(x); });
-    return out;
-  };
-  return { ranked: ranked, stops: dedupe(stops).slice(0, 3), stations: dedupe(stations).slice(0, 2) };
+/* 거점 하나에 붙은 정류장·역 — 거점에서의 거리로 잰다(그 거점 주차장·출구 기준). */
+function retPlacesOf(spot, key) {
+  const rows = (spot[key] || []).map(function (it) {
+    const d = retDist(spot.lat, spot.lng, it.a, it.o);
+    return { n: it.n, lat: it.a, lng: it.o, dist_m: Math.round(d), walk_min: Math.round(d / 70), near: spot.n };
+  }).sort((a, b) => a.dist_m - b.dist_m);
+  const seen = {}, out = [];
+  rows.forEach(r => { if (seen[r.n]) return; seen[r.n] = 1; out.push(r); });
+  return out;
+}
+function retRanked(lat, lng) {
+  return retSpotsList().map(s => ({ s: s, d: retDist(lat, lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d);
 }
 function retCompute(lat, lng) {
   if (!retSpotsList().length) return { ok: false, reason: 'catalog_missing' };
-  const nb = retNearbyOf(lat, lng);
-  const spotRank = retSpotsList().map(s => ({ s: s, d: retDist(lat, lng, s.lat, s.lng) })).sort((a, b) => a.d - b.d);
+  const ranked = retRanked(lat, lng);
+  const nearest = ranked[0];
   const brief = (x) => ({ k: x.s.k, n: x.s.n, r: x.s.r, lat: x.s.lat, lng: x.s.lng, hub: !!x.s.hub,
     dist_m: Math.round(x.d), walk_min: Math.round(x.d / 70) });
-  const nearest = spotRank.slice(0, 2).map(brief);
+  /* 사용자가 고른 거점 → 그 거점. 없으면 고른 권역(없으면 가장 가까운 거점의 권역)에서 가장 가까운 거점. */
+  let selected = retByKey(retPickKey) ? ranked.find(x => x.s.k === retPickKey) : null;
+  if (!selected) {
+    const region = retRegionPick || nearest.s.r;
+    selected = ranked.filter(x => x.s.r === region)[0] || nearest;
+  }
+  /* 권역 안 거점은 거리 순이 아니라 카탈로그 순서(가나다 순) — 화면 칩 순서가 그것이다. */
+  const regions = retRegionsList().map(function (r) {
+    return { n: r, spots: retSpotsList().filter(s => s.r === r)
+      .map(s => brief({ s: s, d: retDist(lat, lng, s.lat, s.lng) })) };
+  });
   const work = retByKey(retWorkKey());
   const home = retByKey(retHomeKey());
-  const hubNear = (spotRank.filter(x => x.s.hub)[0] || {}).s || null;
+  const hubNear = (ranked.filter(x => x.s.hub)[0] || {}).s || null;
   const targets = [];
   const workSpot = work || hubNear;
   if (workSpot) {
@@ -4158,8 +4373,12 @@ function retCompute(lat, lng) {
     t.kind = 'hub'; t.label = '가까운 서울 허브';
     targets.push(t);
   }
-  return { ok: true, from: { lat: lat, lng: lng }, nearest_spots: nearest, targets: targets,
-    stops: nb.stops, stations: nb.stations, local: true };
+  return { ok: true, from: { lat: lat, lng: lng }, region: nearest.s.r,
+    selected: brief(selected), regions: regions,
+    nearest_spots: ranked.slice(0, 2).map(brief), targets: targets,
+    stops: retPlacesOf(selected.s, 'stops').slice(0, 4),
+    stations: retPlacesOf(selected.s, 'stations').slice(0, 3),
+    here_stop: brief({ s: nearest.s, d: nearest.d }), local: true };
 }
 function retNaverUrl(lat, lng, t) {
   const f = (v) => v.toFixed(5);
@@ -4179,11 +4398,26 @@ function retToggle() {
   if (arrow) arrow.textContent = retOpen ? '▴' : '▾';
   if (retOpen) retRender(true);
 }
-function retSetTab(k) { retTab = k; retPaint(); }
+function retPickRegion(region) {
+  retRegionPick = region;
+  retPickKey = '';
+  retFetchedAt = 0;
+  retRender(true);
+  retPollServer();
+}
+function retPickSpot(key) {
+  const s = retByKey(key);
+  if (!s) return;
+  retPickKey = key;
+  retRegionPick = s.r;
+  retFetchedAt = 0;
+  retRender(true);
+  retPollServer();
+}
 function retRefresh(force) {
   if (force) retFetchedAt = 0;
   const pos = retPos();
-  if (pos) retRender(true);
+  if (pos) { retRender(true); retPollServer(); }
   else retAskLocation();
 }
 function retAskLocation() {
@@ -4194,9 +4428,26 @@ function retAskLocation() {
     if (typeof setMyLocation === 'function') setMyLocation(p.coords.latitude, p.coords.longitude);
     else myLoc = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
     retRender(true);
+    retPollServer();
   }, function () {
     if (sum) sum.textContent = '위치 권한이 꺼져 있습니다';
   }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+}
+/* 서버가 있으면 서버 계산(카탈로그 최신본)으로 한 번 더 맞춘다 — 앱·웹은 서버, 미니앱은 위 로컬 계산. */
+function retPollServer() {
+  const pos = retPos();
+  if (!pos) return;
+  const stale = Date.now() - retFetchedAt > 60000;
+  if (!stale) return;
+  retFetchedAt = Date.now();
+  const q = '?lat=' + pos.lat.toFixed(6) + '&lng=' + pos.lng.toFixed(6) +
+    '&hub=' + encodeURIComponent(retWorkKey()) + '&home=' + encodeURIComponent(retHomeKey()) +
+    '&pick=' + encodeURIComponent(retPickKey) + '&region=' + encodeURIComponent(retRegionPick);
+  fetch('/api/return-transit' + q, { cache: 'no-store' }).then(r => r.json()).then(function (j) {
+    if (!j || !j.ok) return;
+    retLast = j;
+    retPaint();
+  }).catch(function () { });
 }
 function retRender(force) {
   const card = document.getElementById('retCard');
@@ -4209,61 +4460,54 @@ function retRender(force) {
     const dest = document.getElementById('retDest');
     if (dest) dest.innerHTML = '<button class="ret-btn primary" type="button" onclick="retAskLocation()">📍 내 위치로 복귀 안내 받기</button>';
     const near = document.getElementById('retNearby'); if (near) near.innerHTML = '';
+    const rg = document.getElementById('retRegions'); if (rg) rg.innerHTML = '';
+    const sp = document.getElementById('retSpots'); if (sp) sp.innerHTML = '';
     const note = document.getElementById('retNote'); if (note) note.textContent = '';
     return;
   }
   retLast = retCompute(pos.lat, pos.lng);
   retPaint();
-  /* 서버가 있으면 서버 계산(카탈로그 최신본)으로 한 번 더 맞춘다 — 앱·웹은 서버, 미니앱은 위 로컬 계산. */
-  const stale = force || Date.now() - retFetchedAt > 60000;
-  if (!stale) return;
-  retFetchedAt = Date.now();
-  const q = '?lat=' + pos.lat.toFixed(6) + '&lng=' + pos.lng.toFixed(6) +
-    '&hub=' + encodeURIComponent(retWorkKey()) + '&home=' + encodeURIComponent(retHomeKey());
-  fetch('/api/return-transit' + q, { cache: 'no-store' }).then(r => r.json()).then(function (j) {
-    if (!j || !j.ok) return;
-    retLast = j;
-    retPaint();
-  }).catch(function () { });
+  if (force) retFetchedAt = 0;
+  retPollServer();
 }
 function retPaint() {
   const d = retLast;
   if (!d || !d.ok) return;
   const pos = d.from;
+  const cur = d.selected;
+  if (!cur) return;
   const sum = document.getElementById('retSum');
-  const nearest = (d.nearest_spots || [])[0];
   const st0 = (d.stops || [])[0];
   if (sum) {
-    sum.textContent = nearest
-      ? ('복귀 ' + nearest.n + ' ' + fmtM(nearest.dist_m) + (st0 ? ' · 정류장 ' + fmtM(st0.dist_m) : ''))
-      : '복귀 스팟 없음';
+    sum.textContent = '복귀 ' + cur.n + ' ' + fmtM(cur.dist_m) + (st0 ? ' · 정류장 ' + fmtM(st0.dist_m) : '');
   }
-  /* 목적지 탭 — 영업 거점 / 서울 허브 / 퇴근 지역 */
-  const byKind = {};
-  (d.targets || []).forEach(t => { byKind[t.kind] = t; });
-  const work = byKind.work || byKind.hub_auto || null;
-  const hub = byKind.hub || byKind.hub_auto || null;
-  const home = byKind.home || null;
-  const tabs = [];
-  if (work) tabs.push({ k: 'work', label: work.kind === 'work' ? '영업 거점' : '서울 허브', t: work });
-  if (hub && (!work || hub.k !== work.k)) tabs.push({ k: 'hub', label: '서울 허브', t: hub });
-  if (home) tabs.push({ k: 'home', label: '퇴근지', t: home });
-  const tabBox = document.getElementById('retTabs');
-  if (tabBox) {
-    tabBox.innerHTML = tabs.map(x =>
-      '<button class="ret-tab ' + (retTab === x.k ? 'on' : '') + '" type="button" onclick="retSetTab(\'' + x.k + '\')">' +
-      esc(x.label) + '</button>').join('');
-    tabBox.style.display = tabs.length ? 'flex' : 'none';
+  /* ① 권역 칩 7개 — 지금 고른 거점의 권역이 켜진다. */
+  const rg = document.getElementById('retRegions');
+  if (rg) {
+    rg.innerHTML = (d.regions || []).map(function (g) {
+      if (!g.spots.length) return '';
+      return '<button class="ret-chip ' + (g.n === cur.r ? 'on' : '') + '" type="button" onclick="retPickRegion(\'' + esc(g.n) + '\')">' +
+        esc(g.n) + '<span>' + g.spots.length + '</span></button>';
+    }).join('');
   }
-  let cur = tabs.find(x => x.k === retTab) || tabs[0] || null;
-  if (cur) retTab = cur.k;
+  /* ② 그 권역의 거점 칩 — 가나다 순, 누르면 그 거점 기준으로 바로 바뀐다. */
+  const sp = document.getElementById('retSpots');
+  const group = (d.regions || []).find(g => g.n === cur.r);
+  const wk = retWorkKey(), hm = retHomeKey();
+  if (sp) {
+    sp.innerHTML = group ? group.spots.map(function (x) {
+      const mark = x.k === wk ? ' ⭐' : (x.k === hm ? ' 🏠' : '');
+      return '<button class="ret-chip spot ' + (x.k === cur.k ? 'on' : '') + '" type="button" onclick="retPickSpot(\'' + x.k + '\')" ' +
+        'title="' + esc(x.n + ' ' + fmtM(x.dist_m)) + '">' + esc(x.n + mark) + '</button>';
+    }).join('') : '';
+  }
+  const nearHere = group ? group.spots.slice().sort((a, b) => a.dist_m - b.dist_m)[0] : null;
   const dest = document.getElementById('retDest');
   if (dest) {
-    dest.innerHTML = cur
-      ? '<b>' + esc(cur.t.n) + '</b> <span>· ' + fmtM(cur.t.dist_m) + ' · 도보 약 ' + cur.t.walk_min + '분</span>'
-      : '목적지를 정하지 못했습니다. 설정에서 영업 거점을 골라 주세요.';
+    dest.innerHTML = '<b>' + esc(cur.n) + '</b> <span>· ' + fmtM(cur.dist_m) + ' · 도보 약 ' + cur.walk_min + '분' +
+      (nearHere && nearHere.k === cur.k ? ' · 지금 자리에서 가장 가까운 거점' : '') + '</span>';
   }
-  /* 근처 정류장·역 */
+  /* ③ 고른 거점의 역·정류장 */
   const near = document.getElementById('retNearby');
   if (near) {
     const rowBus = (x) => '<div class="ret-row"><span class="rt-ico">🚏</span><span class="rt-n">' + esc(x.n) +
@@ -4271,9 +4515,9 @@ function retPaint() {
     const rowSub = (x) => '<div class="ret-row"><span class="rt-ico">🚇</span><span class="rt-n">' + esc(x.n) +
       '</span><span class="rt-w">도보 ' + x.walk_min + '분</span><span class="rt-d">' + fmtM(x.dist_m) + '</span></div>';
     let h = '';
-    if ((d.stations || []).length) h += '<div class="ret-sec">가까운 역</div><div class="ret-list">' + d.stations.map(rowSub).join('') + '</div>';
-    if ((d.stops || []).length) h += '<div class="ret-sec">가까운 버스정류장</div><div class="ret-list">' + d.stops.map(rowBus).join('') + '</div>';
-    if (!h) h = '<div class="ret-note">2km 안에 등록된 정류장·역이 없습니다. 아래 지도 길찾기로 확인해 주세요.</div>';
+    if ((d.stations || []).length) h += '<div class="ret-sec">' + esc(cur.n) + ' 주변 역</div><div class="ret-list">' + d.stations.map(rowSub).join('') + '</div>';
+    if ((d.stops || []).length) h += '<div class="ret-sec">' + esc(cur.n) + ' 주변 버스정류장</div><div class="ret-list">' + d.stops.map(rowBus).join('') + '</div>';
+    if (!h) h = '<div class="ret-note">이 거점 2km 안에 등록된 정류장·역이 없습니다. 아래 지도 길찾기로 확인해 주세요.</div>';
     near.innerHTML = h;
   }
   const note = document.getElementById('retNote');
@@ -4282,14 +4526,15 @@ function retPaint() {
   }
   const naver = document.getElementById('retLinkNaver');
   const kakao = document.getElementById('retLinkKakao');
-  if (cur && naver) naver.href = retNaverUrl(pos.lat, pos.lng, cur.t);
-  if (cur && kakao) kakao.href = retKakaoUrl(cur.t);
+  if (naver) naver.href = retNaverUrl(pos.lat, pos.lng, cur);
+  if (kakao) kakao.href = retKakaoUrl(cur);
 }
 function retOnLocation() {   /* 위치가 새로 잡히면 카드만 조용히 다시 그린다. */
   const card = document.getElementById('retCard');
   if (!card) return;
   if (!card.classList.contains('open') && retLast) return;
-  retRender(true);
+  retRender(false);
+  retPollServer();
 }
 
 /* ============================ 화면 ============================ */

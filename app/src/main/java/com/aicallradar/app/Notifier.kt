@@ -143,16 +143,17 @@ object Notifier {
     }
 
     /**
-     * 운행 완료 복귀 안내 — 가장 가까운 복귀 스팟과 근처 정류장/역.
+     * 운행 완료 복귀 안내 — 가까운 복귀 거점과 그 거점 주변 정류장/역.
      * 누르면 앱의 운행일지 '복귀 교통편' 카드가 펼쳐진다.
      */
     fun showReturn(c: Context, r: ReturnGuide.Result, nowMs: Long) {
         ensureChannels(c)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val spot = r.nearest.firstOrNull()
-        val title = if (spot == null) "🚌 복귀 안내" else "🚌 복귀 " + spot.name + " " + ReturnGuide.fmtM(r.nearestDistM)
+        val spot = r.selected.spot
+        val title = "🚌 복귀 " + spot.name + " " + ReturnGuide.fmtM(r.selected.distM)
         val lines = ArrayList<String>()
-        spot?.let { lines.add("가까운 복귀 스팟 · " + it.name + " " + ReturnGuide.fmtM(r.nearestDistM) + " (도보 " + Math.round(r.nearestDistM / 70.0) + "분)") }
+        lines.add(r.selectedRegion + " 거점 · " + spot.name + " " + ReturnGuide.fmtM(r.selected.distM) +
+            " (도보 " + r.selected.walkMin + "분)")
         r.nearestStation?.let { lines.add("🚇 " + it.name + " " + ReturnGuide.fmtM(it.distM)) }
         r.nearestStop?.let { lines.add("🚏 " + it.name + " " + ReturnGuide.fmtM(it.distM)) }
         val work = r.targets.firstOrNull()
