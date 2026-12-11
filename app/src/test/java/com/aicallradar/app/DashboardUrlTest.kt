@@ -64,6 +64,23 @@ class DashboardUrlTest {
         )
     }
 
+    // ------------------------------------------------------ 📊 구역 분석 (4번째 탭)
+
+    @Test
+    fun analysisUrlOpensTheZoneViewWithMyFix() {
+        assertEquals(
+            "http://175.45.201.150:8082/?view=analysis&lat=37.504012&lng=127.048901",
+            DashboardUrl.buildAnalysis("http://175.45.201.150:8082", 37.5040123, 127.0489012)
+        )
+    }
+
+    @Test
+    fun analysisUrlWorksWithoutFix() {
+        assertEquals("http://h:1/?view=analysis", DashboardUrl.buildAnalysis("http://h:1/", null, null))
+        assertEquals("http://h:1/?view=analysis", DashboardUrl.buildAnalysis("http://h:1", 200.0, 400.0))
+        assertEquals("", DashboardUrl.buildAnalysis("  ", 37.5, 127.0))
+    }
+
     @Test
     fun appsJsonKeepsTheDriverAppOrder() {
         assertEquals("[\"kakao\",\"tmap\",\"logi\"]", DashboardUrl.appsJson(setOf("logi", "kakao", "tmap")))

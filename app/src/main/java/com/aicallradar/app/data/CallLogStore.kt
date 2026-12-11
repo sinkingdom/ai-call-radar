@@ -7,7 +7,16 @@ import java.io.File
 /** 콜 수신 기록을 기기에 JSON Lines 로 쌓는다. 최신이 앞. */
 object CallLogStore {
     private const val FILE_NAME = "calls.jsonl"
-    private const val MAX_KEEP = 1200
+
+    /**
+     * 기기 보관 한도 — v1.0.29 부터 **30일 · 6,000건**.
+     *
+     * 구역·시간대 분석에서 '지난주 같은 날'(-7일)까지 보려면 적어도 14일은 남아야 해서
+     * 1,200건(짧으면 닷새치)을 30일로 늘렸다. 기기 안에만 쌓이고 서버로 보내지 않는다.
+     */
+    private const val MAX_KEEP = 6000
+    private const val KEEP_DAYS = 30
+    private const val KEEP_MS = KEEP_DAYS * 24L * 60L * 60L * 1000L
 
     private val lock = Any()
     private var cache: MutableList<CallRecord>? = null
@@ -80,6 +89,14 @@ object CallLogStore {
                 while (list.size > MAX_KEEP) list.removeAt(list.size - 1)
                 rewrite(c, list)
             }
+            // 보관 기간(30일)이 지난 줄은 파일에서도 지운다 — 분석은 전주 같은 날까지 보기 때문이다.
+            val cutoff = maxOf(record.receivedAt, System.currentTimeMillis()) - KEEP_MS
+            var dropped = false
+            while (list.isNotEmpty() && list.last().receivedAt < cutoff) {
+                list.removeAt(list.size - 1)
+                dropped = true
+            }
+            if (dropped) rewrite(c, list)
         }
     }
 

@@ -706,6 +706,67 @@
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
+
+        <!-- PAGE: 구역 분석 (📊 구역별 콜 분석 — 지도 위 구역 원 + 시간대별 표, 8082 웹 뷰) -->
+        <FrameLayout
+            android:id="@+id/pageAnalysis"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <WebView
+                android:id="@+id/analysisWeb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/bg" />
+
+            <TextView
+                android:id="@+id/tvAnalysisLoading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="구역별 콜 분석을 불러오는 중…"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/analysisError"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/bg"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingLeft="28dp"
+                android:paddingRight="28dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="구역 분석을 불러오지 못했어요"
+                    android:textColor="@color/text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvAnalysisError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="2dp"
+                    android:text="네트워크 연결을 확인하고 다시 시도해 주세요"
+                    android:textColor="@color/muted"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/btnAnalysisRetry"
+                    style="@style/Chip"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_btn_ghost"
+                    android:text="다시 시도" />
+            </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 
     <!-- ==================== 하단 전환 바 ==================== -->
@@ -756,6 +817,19 @@
             android:paddingTop="11dp"
             android:paddingBottom="11dp"
             android:text="📒 운행일지"
+            android:textColor="@color/muted"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tabAnalysis"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp"
+            android:text="📊 분석"
             android:textColor="@color/muted"
             android:textSize="11sp"
             android:textStyle="bold" />

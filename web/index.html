@@ -128,7 +128,7 @@
 
   .tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     background: var(--surface);
     padding: 4px;
@@ -1237,6 +1237,74 @@
   .ns-map-pin.cold { border-color: #60a5fa; color: #dbeafe; }
   .ns-map-pin.heat { border-color: var(--warn); color: #fff7db; }
   .ns-map-pin.sel { background: var(--accent); color: #06131f; }
+  /* ===== 📊 구역별 콜 분석 (v1.0.29) — 지도 위 구역 원 + 아래 시간대별 표 ===== */
+  .z-card { padding: 12px 12px 10px; margin-bottom: 10px; }
+  .z-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .z-title { font-size: 14px; font-weight: 800; letter-spacing: -0.2px; }
+  .z-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+  .z-total { text-align: right; white-space: nowrap; }
+  .z-total b { font-size: 20px; font-weight: 900; color: var(--accent); line-height: 1.1; }
+  .z-total span { font-size: 10px; color: var(--muted); margin-left: 2px; }
+  .z-dates { display: flex; gap: 5px; margin: 9px 0 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .z-dates::-webkit-scrollbar { display: none; }
+  .z-date { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    border-radius: 999px; padding: 5px 10px; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .z-date.on { border-color: var(--accent); color: #06131f; background: var(--accent); }
+  .z-cal { position: relative; display: inline-flex; align-items: center; gap: 3px; overflow: hidden; }
+  .z-cal input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; }
+  .z-map-box { position: relative; height: 300px; border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--border); background: radial-gradient(circle at 50% 45%, #162235 0%, #0b1019 100%); }
+  #zoneMap { width: 100%; height: 100%; }
+  .z-fallback { position: absolute; inset: 0; }
+  .z-fallback[hidden] { display: none; }
+  .z-fallback svg { display: block; width: 100%; height: 100%; }
+  .z-map-empty { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 5px; padding: 18px; text-align: center; font-size: 11.5px; color: var(--muted);
+    line-height: 1.6; background: radial-gradient(circle at 50% 45%, rgba(22,34,53,0.96) 0%, rgba(11,16,25,0.98) 100%); }
+  .z-map-empty[hidden] { display: none; }
+  .z-map-empty b { color: var(--text); font-size: 13px; }
+  .z-map-note { position: absolute; left: 8px; bottom: 8px; z-index: 5; font-size: 10px; color: #cbd5e1;
+    background: rgba(11, 15, 23, 0.82); border: 1px solid var(--border); border-radius: 7px; padding: 3px 7px; }
+  .z-label { transform: translate(-50%, -100%); white-space: nowrap; padding: 2px 7px; border-radius: 8px;
+    background: rgba(11, 15, 23, 0.9); border: 1px solid var(--accent); color: #e0f2fe; font-size: 10.5px;
+    font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45); }
+  .z-label.on { background: var(--accent); color: #06131f; border-color: #fff; }
+  .z-label em { font-style: normal; opacity: 0.85; margin-left: 2px; }
+  .z-chips { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 8px 1px 2px; }
+  .z-chips::-webkit-scrollbar { display: none; }
+  .z-chip { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 999px; padding: 5px 10px; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .z-chip em { font-style: normal; color: var(--muted); font-weight: 800; margin-left: 3px; }
+  .z-chip.on { border-color: var(--accent); background: var(--accent-glow); color: #e0f2fe; }
+  .z-sel { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .z-sel-name { font-size: 15px; font-weight: 800; letter-spacing: -0.2px; }
+  .z-sel-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .z-peak { margin-top: 5px; font-size: 11.5px; font-weight: 800; color: var(--accent); line-height: 1.5; }
+  .z-bands { margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+  .z-bucket { display: flex; align-items: center; gap: 5px; margin: 10px 0 7px; }
+  .z-b { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 8px;
+    padding: 5px 11px; font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+  .z-b.on { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #e0f2fe; }
+  .z-bucket-note { margin-left: auto; font-size: 10px; color: var(--muted); }
+  table.z-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+  table.z-t th { font-size: 9.5px; font-weight: 800; color: var(--muted); padding: 5px 1px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.28); text-align: center; }
+  table.z-t th:first-child { text-align: left; padding-left: 4px; }
+  table.z-t td { padding: 5px 1px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); text-align: center;
+    color: var(--muted); font-variant-numeric: tabular-nums; }
+  table.z-t td:first-child { text-align: left; padding-left: 4px; color: var(--text); font-size: 10px;
+    font-family: "JetBrains Mono", ui-monospace, monospace; white-space: nowrap; }
+  table.z-t tr.alt td { background: rgba(148, 163, 184, 0.04); }
+  table.z-t tr.total td { border-top: 1px solid rgba(148, 163, 184, 0.3); border-bottom: 0; font-weight: 800;
+    color: var(--text); background: rgba(56, 189, 248, 0.06); }
+  table.z-t td.n { font-weight: 800; color: var(--text); }
+  table.z-t td.dom { color: var(--text); font-weight: 700; font-size: 10px; }
+  .z-bbang { color: #34d399; } .z-short { color: #38bdf8; } .z-mid { color: #fbbf24; }
+  .z-long { color: #fb7185; } .z-unknown { color: #94a3b8; }
+  .z-empty { padding: 18px 6px 14px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+  .z-empty b { color: var(--text); }
+  .z-foot { margin-top: 8px; font-size: 10px; color: var(--muted); line-height: 1.5; }
+
 </style>
 </head>
 <body>
@@ -1262,9 +1330,10 @@
   </header>
 
   <div class="tabs">
-    <button class="tab active" onclick="showTab('radar', this)">500m 레이더</button>
-    <button class="tab" onclick="showTab('log', this)">운행일지</button>
-    <button class="tab" onclick="showTab('push', this)">앱 푸시 설정</button>
+    <button class="tab active" data-tab="radar" onclick="showTab('radar', this)">500m 레이더</button>
+    <button class="tab" data-tab="log" onclick="showTab('log', this)">운행일지</button>
+    <button class="tab" data-tab="push" onclick="showTab('push', this)">앱 푸시 설정</button>
+    <button class="tab" data-tab="zones" onclick="showTab('zones', this)">📊 구역 분석</button>
   </div>
 
   <div class="app-bar">
@@ -1697,6 +1766,53 @@
       <div class="setting-desc">운행일지는 이 브라우저(아이폰) 안에만 저장되고 서버로 보내지 않습니다. 안드로이드 앱은 기사 앱 화면을 읽어 배정·운행 시작·완료까지 자동으로 남깁니다.</div>
     </div>
   </section>
+
+  <!-- TAB 4: 📊 구역별 콜 분석 — 지도 위 구역 원 + 아래 시간대별 표 -->
+  <section id="tab-zones" class="panel">
+    <div class="card z-card">
+      <div class="z-head">
+        <div style="min-width:0;">
+          <div class="z-title">📊 구역별 콜 분석</div>
+          <div class="z-sub" id="zRange">불러오는 중…</div>
+        </div>
+        <div class="z-total"><b id="zTotal">0</b><span>건</span></div>
+      </div>
+
+      <div class="z-dates" id="zDates">
+        <button class="z-date on" type="button" data-d="today" onclick="setZoneDate('today')">오늘</button>
+        <button class="z-date" type="button" data-d="yesterday" onclick="setZoneDate('yesterday')">어제</button>
+        <button class="z-date" type="button" data-d="lastweek" onclick="setZoneDate('lastweek')">지난주</button>
+        <button class="z-date" type="button" data-d="week" onclick="setZoneDate('week')">최근 7일</button>
+        <label class="z-date z-cal" title="달력에서 근무일 고르기">📅<span id="zCalText">달력</span>
+          <input type="date" id="zDateInput" onchange="setZoneDateInput(this.value)" aria-label="근무일 선택">
+        </label>
+      </div>
+
+      <div class="z-map-box">
+        <div id="zoneMap" role="region" aria-label="구역별 콜 지도"></div>
+        <div class="z-fallback" id="zFallback" hidden></div>
+        <div class="z-map-empty" id="zMapEmpty" hidden></div>
+        <div class="z-map-note">원 = 구역 · 원을 누르면 아래 표가 그 구역으로 바뀝니다</div>
+      </div>
+      <div class="z-chips" id="zChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="z-sel">
+        <div class="z-sel-name" id="zSelName">전체</div>
+        <div class="z-sel-meta" id="zSelMeta">0건</div>
+      </div>
+      <div class="z-peak" id="zPeak">콜 기록을 불러오는 중…</div>
+      <div class="z-bands" id="zBands"></div>
+      <div class="z-bucket">
+        <button class="z-b on" type="button" data-b="30" onclick="setZoneBucket(30)">30분</button>
+        <button class="z-b" type="button" data-b="20" onclick="setZoneBucket(20)">20분</button>
+        <span class="z-bucket-note">콜이 뜬 시간대만</span>
+      </div>
+      <div id="zTable"></div>
+      <div class="z-foot" id="zFoot">삥 = 운행 10분 이하 · 단거리 11~20분 · 중거리 21~39분 · 장거리 40분 이상. 구·동 단위 집계만 보관합니다(상세 주소·기기 식별자 없음).</div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -2043,10 +2159,15 @@ function appRankText(z) {
 function showTab(id, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
-  document.getElementById('tab-' + id).classList.add('active');
+  var btn = el || document.querySelector('.tab[data-tab="' + id + '"]');
+  if (btn) btn.classList.add('active');
+  var panel = document.getElementById('tab-' + id);
+  if (panel) panel.classList.add('active');
   if (id === 'log') { renderLog(); retRender(true); }
+  if (id === 'zones') { ensureZoneMap(); loadZoneAnalysis(true); }
 }
+
+function openTab(id) { showTab(id, null); }
 
 function moveToZone(id) {
   /* 방향 칩을 누르면 지도만 그 구역으로 옮기고 4방향 배치는 지금 자리에 고정한다(칩·원이 사라지지 않게).
@@ -5226,6 +5347,483 @@ function logClearAll() {
   viewShift = null;
   renderLog();
 }
+
+/* ======================= 📊 구역별 콜 분석 (v1.0.29) =======================
+   지도 위에 콜이 뜬 구역(동)을 원으로 묶고, 원을 누르면 아래 표가 그 구역의
+   30분/20분 시간대별 콜 수·유형으로 바뀐다. 계산은 모두 서버(8082)가 한다 —
+   구·동 단위 집계만 30일 보관하고 상세 주소·기기 식별자는 남기지 않는다. */
+const ZB_NAME = { bbang: '삥', short: '단거리', mid: '중거리', long: '장거리', unknown: '미분류' };
+const ZB_COLOR = { bbang: '#34d399', short: '#38bdf8', mid: '#fbbf24', long: '#fb7185', unknown: '#94a3b8' };
+const ZB_KEYS = ['bbang', 'short', 'mid', 'long'];
+
+let zoneData = null;       // /api/zone-analysis 응답
+let zoneSel = '';          // '' = 전체
+let zoneShowAll = false;   // 적은 구역(3건 미만)까지 다 보기
+let zoneBucket = 30;       // 30 | 20
+let zoneMode = 'today';    // today | yesterday | lastweek | week | date
+let zonePickDate = '';     // 달력에서 고른 근무일
+let zoneLoading = false;
+let zoneFetchedAt = 0;
+let zoneKMap = null;
+let zoneKLayers = [];      // 카카오 원·라벨
+let zoneMapReady = false;
+let zoneMapFailed = false;
+let zoneFitted = false;
+
+function kstShiftDate(offset) {
+  /* 기기 시간대와 상관없이 한국 시간 08:00 기준 근무일 — 서버와 같은 기준. */
+  const d = new Date(Date.now() + 9 * 3600 * 1000);
+  if (d.getUTCHours() < 8) d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCDate(d.getUTCDate() + (offset || 0));
+  return d.toISOString().slice(0, 10);
+}
+function zoneToday() { return (zoneData && zoneData.today) || kstShiftDate(0); }
+function zoneDateMinus(n) {
+  const d = new Date(zoneToday() + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+function zoneMd(dateStr) { return String(dateStr || '').slice(5).replace('-', '/'); }
+
+function zoneQueryString() {
+  const q = new URLSearchParams();
+  if (zoneMode === 'week') q.set('days', '7');
+  else if (zoneMode === 'today') q.set('date', zoneToday());
+  else if (zoneMode === 'yesterday') q.set('date', zoneDateMinus(1));
+  else if (zoneMode === 'lastweek') q.set('date', zoneDateMinus(7));
+  else if (zoneMode === 'date' && zonePickDate) q.set('date', zonePickDate);
+  q.set('bucket', String(zoneBucket));
+  return q.toString();
+}
+
+async function loadZoneAnalysis(force) {
+  if (zoneLoading) return;
+  if (!force && Date.now() - zoneFetchedAt < 60000) return;
+  zoneLoading = true;
+  try {
+    const r = await fetch('/api/zone-analysis?' + zoneQueryString(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    if (!d || !d.ok) throw new Error('bad payload');
+    zoneData = d;
+    zoneFetchedAt = Date.now();
+    renderZoneView(true);
+  } catch (e) {
+    zoneFetchFailed();
+  } finally {
+    zoneLoading = false;
+  }
+}
+
+function zoneFetchFailed() {
+  const box = document.getElementById('zMapEmpty');
+  if (!box) return;
+  box.innerHTML = '<b>구역 분석을 불러오지 못했습니다</b><span>서버 연결을 확인하고 잠시 뒤에 다시 열어 주세요.</span>';
+  box.hidden = false;
+  const peak = document.getElementById('zPeak');
+  if (peak) peak.textContent = '서버 연결 실패 — 다시 시도 중';
+}
+
+function zoneBlock() {
+  if (!zoneData) return null;
+  if (!zoneSel) return zoneData.all;
+  return (zoneData.zones || []).find(z => z.name === zoneSel) || zoneData.all;
+}
+function zoneDomKeyOfBands(bands) {
+  const b = bands || {};
+  let best = 'unknown', n = 0;
+  ZB_KEYS.forEach(k => { if ((b[k] || 0) > n) { n = b[k] || 0; best = k; } });
+  return n > 0 ? best : 'unknown';
+}
+function zoneDomKey(z) { return z ? zoneDomKeyOfBands(z.bands) : 'unknown'; }
+
+function renderZoneView(resetMap) {
+  const d = zoneData;
+  if (!d) return;
+  const total = d.total || 0;
+  const totalEl = document.getElementById('zTotal');
+  if (totalEl) totalEl.textContent = Number(total).toLocaleString('ko-KR');
+  const range = document.getElementById('zRange');
+  if (range) {
+    range.textContent = (d.label || '') +
+      (d.days > 1 ? ' · ' + (d.zones || []).length + '개 구역' : '') +
+      ((d.note || '') ? ' · ' + d.note : '');
+  }
+  const inp = document.getElementById('zDateInput');
+  if (inp) {
+    if (d.oldest) inp.min = d.oldest;
+    if (d.today) inp.max = d.today;
+    if (zoneMode === 'date' && (d.date || zonePickDate)) inp.value = d.date || zonePickDate;
+  }
+  const calText = document.getElementById('zCalText');
+  if (calText) {
+    calText.textContent = (zoneMode === 'date' && (d.date || zonePickDate))
+      ? zoneMd(d.date || zonePickDate) : '달력';
+  }
+  document.querySelectorAll('.z-date[data-d]').forEach(b =>
+    b.classList.toggle('on', b.getAttribute('data-d') === zoneMode));
+  document.querySelectorAll('.z-b[data-b]').forEach(b =>
+    b.classList.toggle('on', Number(b.getAttribute('data-b')) === zoneBucket));
+  if (zoneSel && !(d.zones || []).some(z => z.name === zoneSel)) zoneSel = '';
+  renderZoneChips();
+  renderZoneTable();
+  renderZoneEmpty();
+  drawZoneMap(resetMap);
+  zoneVerifyRender();
+}
+
+function renderZoneEmpty() {
+  const box = document.getElementById('zMapEmpty');
+  if (!box) return;
+  if (zoneData && (zoneData.total || 0) > 0) { box.hidden = true; return; }
+  box.innerHTML = '<b>이 날짜에는 콜 기록이 없습니다</b>' +
+    '<span>오늘 08:00 부터 쌓입니다 · <b>지난주</b>를 누르거나 📅 달력에서 다른 근무일을 골라 보세요.</span>';
+  box.hidden = false;
+}
+
+function zoneListed() {
+  /* 지도·칩에 올릴 구역 — 기본은 콜 3건 이상(많은 순 20곳), '더 보기'를 누르면 전부.
+     1~2건짜리 동네가 수백 개라 다 올리면 원·칩이 덩어리로 뭉친다. 고른 구역은 항상 포함. */
+  const all = (zoneData && zoneData.zones) || [];
+  if (zoneShowAll) return all;
+  let out = all.filter(z => z.count >= 3);
+  if (out.length > 20) out = out.slice(0, 20);
+  if (zoneSel) {
+    const sel = all.find(z => z.name === zoneSel);
+    if (sel && !out.some(z => z.name === zoneSel)) out = out.concat([sel]);
+  }
+  return out;
+}
+function zoneHiddenCount() {
+  const all = (zoneData && zoneData.zones) || [];
+  return Math.max(0, all.length - zoneListed().length);
+}
+
+function renderZoneChips() {
+  const el = document.getElementById('zChips');
+  if (!el) return;
+  const d = zoneData;
+  if (!d) { el.innerHTML = ''; return; }
+  const all = d.all || { count: 0 };
+  let html = '<button type="button" class="z-chip' + (zoneSel === '' ? ' on' : '') +
+    '" onclick="selectZone(\'\')">전체<em>' + (all.count || 0) + '</em></button>';
+  zoneListed().forEach(z => {
+    html += '<button type="button" class="z-chip' + (zoneSel === z.name ? ' on' : '') + '" onclick="selectZone(\'' +
+      String(z.name).replace(/'/g, '') + '\')">' + escHtml(z.name) + '<em>' + z.count + '</em></button>';
+  });
+  const hidden = zoneHiddenCount();
+  if (hidden) {
+    html += '<button type="button" class="z-chip" onclick="toggleZoneAll()">더 보기<em>+' + hidden + '</em></button>';
+  } else if (zoneShowAll && (d.zones || []).length > 0) {
+    html += '<button type="button" class="z-chip" onclick="toggleZoneAll()">접기</button>';
+  }
+  el.innerHTML = html;
+}
+
+function toggleZoneAll() {
+  zoneShowAll = !zoneShowAll;
+  renderZoneChips();
+  drawZoneMap(false);
+}
+
+function renderZoneTable() {
+  const blk = zoneBlock();
+  const nameEl = document.getElementById('zSelName');
+  const metaEl = document.getElementById('zSelMeta');
+  const peakEl = document.getElementById('zPeak');
+  const bandsEl = document.getElementById('zBands');
+  const tableEl = document.getElementById('zTable');
+  if (!tableEl) return;
+  if (!blk) {
+    tableEl.innerHTML = '<div class="z-empty">불러오는 중…</div>';
+    return;
+  }
+  if (nameEl) nameEl.textContent = zoneSel || '전체';
+  if (metaEl) metaEl.textContent = (blk.count || 0) + '건 · ' + (zoneSel ? '이 구역' : '모든 구역');
+
+  const buckets = blk['buckets' + zoneBucket] || [];
+  const peak = blk['peak' + zoneBucket] || null;
+  if (peakEl) {
+    peakEl.textContent = peak
+      ? '🔥 피크 ' + peak.start + '~' + peak.end + ' · ' + peak.count + '건' +
+        (peak.dominant && peak.dominant !== '—' ? ' · ' + peak.dominant + ' 우세' : '')
+      : '이 근무일에는 콜 기록이 없습니다';
+  }
+  const bands = blk.bands || {};
+  if (bandsEl) {
+    const parts = ZB_KEYS.map(k => ZB_NAME[k] + ' ' + (bands[k] || 0)).join(' · ');
+    const unk = bands.unknown || 0;
+    bandsEl.innerHTML = parts + (unk ? ' · <span class="z-unknown">' + ZB_NAME.unknown + ' ' + unk + '</span>' : '');
+  }
+
+  if (!buckets.length) {
+    tableEl.innerHTML = '<div class="z-empty"><b>이 구역에는 이 날 콜이 없습니다.</b><br>' +
+      '다른 구역을 누르거나 <b>지난주</b>·📅 달력에서 다른 근무일을 골라 보세요.</div>';
+    return;
+  }
+
+  let html = '<table class="z-t"><colgroup><col style="width:62px"><col style="width:28px">' +
+    '<col style="width:24px"><col style="width:24px"><col style="width:24px"><col style="width:24px">' +
+    '<col></colgroup><thead><tr><th>시간</th><th>콜</th>' +
+    '<th title="삥 — 운행 10분 이하">⚡</th><th title="단거리 — 운행 11~20분">🏃</th>' +
+    '<th title="중거리 — 운행 21~39분">🚗</th><th title="장거리 — 운행 40분 이상">🛣</th>' +
+    '<th>우세</th></tr></thead><tbody>';
+  buckets.forEach((b, i) => {
+    const bd = b.bands || {};
+    html += '<tr' + (i % 2 ? ' class="z-alt"' : '') + '><td>' + b.start + '~' + b.end + '</td>' +
+      '<td class="n">' + b.count + '</td>';
+    ZB_KEYS.forEach(k => {
+      const v = bd[k] || 0;
+      html += '<td class="z-' + k + '">' + (v ? v : '·') + '</td>';
+    });
+    html += '<td class="dom z-' + zoneDomKeyOfBands(bd) + '">' + b.dominant + '</td></tr>';
+  });
+  html += '<tr class="total"><td>합계</td><td>' + (blk.count || 0) + '</td>';
+  ZB_KEYS.forEach(k => { html += '<td>' + (bands[k] || 0) + '</td>'; });
+  html += '<td class="dom z-' + zoneDomKey(blk) + '">' + (blk.dominant || '—') + '</td></tr>';
+  html += '</tbody></table>';
+  tableEl.innerHTML = html;
+}
+
+function selectZone(name) {
+  const next = name || '';
+  if (next === zoneSel) return;
+  zoneSel = next;
+  renderZoneChips();
+  renderZoneTable();
+  drawZoneMap(false);
+  if (zoneKMap && next) {
+    const z = (zoneData.zones || []).find(x => x.name === next);
+    if (z && z.lat != null) zoneKMap.panTo(new kakao.maps.LatLng(z.lat, z.lng));
+  }
+}
+
+function setZoneBucket(b) {
+  const v = Number(b) === 20 ? 20 : 30;
+  if (v === zoneBucket) return;
+  zoneBucket = v;
+  document.querySelectorAll('.z-b[data-b]').forEach(x =>
+    x.classList.toggle('on', Number(x.getAttribute('data-b')) === v));
+  renderZoneTable();
+}
+
+function setZoneDate(mode) {
+  const m = ['today', 'yesterday', 'lastweek', 'week', 'date'].includes(mode) ? mode : 'today';
+  if (m === 'date' && !zonePickDate) return;
+  zoneMode = m;
+  zoneFitted = false;
+  loadZoneAnalysis(true);
+}
+function setZoneDateInput(v) {
+  if (!v) return;
+  zonePickDate = v;
+  zoneMode = 'date';
+  zoneFitted = false;
+  loadZoneAnalysis(true);
+}
+
+function zoneRadiusFor(count) {
+  return Math.max(120, Math.min(520, 120 + Math.sqrt(Math.max(1, count || 1)) * 42));
+}
+
+function ensureZoneMap() {
+  if (zoneKMap || zoneMapFailed) return;
+  const el = document.getElementById('zoneMap');
+  if (!el) return;
+  if (!window.kakao || !kakao.maps || typeof kakao.maps.load !== 'function') {
+    zoneMapFailed = true;
+    drawZoneFallback();
+    return;
+  }
+  try {
+    kakao.maps.load(function () {
+      try {
+        zoneKMap = new kakao.maps.Map(el, {
+          center: (typeof myLoc !== 'undefined' && myLoc)
+            ? new kakao.maps.LatLng(myLoc.lat, myLoc.lng)
+            : new kakao.maps.LatLng(37.5045, 127.0515),
+          level: 7
+        });
+        zoneKMap.setZoomable(true);
+        zoneKMap.setDraggable(true);
+        kakao.maps.event.addListener(zoneKMap, 'click', function (ev) { zoneMapClick(ev); });
+        zoneMapReady = true;
+        drawZoneMap(true);
+      } catch (e) {
+        zoneMapFailed = true;
+        drawZoneFallback();
+      }
+    });
+  } catch (e) {
+    zoneMapFailed = true;
+    drawZoneFallback();
+  }
+}
+
+function zoneMapClick(ev) {
+  if (!zoneData || !ev || !ev.latLng) return;
+  const lat = ev.latLng.getLat(), lng = ev.latLng.getLng();
+  let best = '', bestD = Infinity;
+  (zoneData.zones || []).forEach(z => {
+    if (z.lat == null || z.lng == null) return;
+    const d = distMeters(lat, lng, z.lat, z.lng);
+    const r = Math.max(zoneRadiusFor(z.count), 300);
+    if (d <= r && d < bestD) { bestD = d; best = z.name; }
+  });
+  if (best) selectZone(best);
+}
+
+function clearZoneLayers() {
+  zoneKLayers.forEach(l => { try { l.setMap(null); } catch (e) {} });
+  zoneKLayers = [];
+}
+
+function drawZoneMap(reset) {
+  const empty = document.getElementById('zMapEmpty');
+  if (!zoneData) return;
+  if (!zoneMapReady || !zoneKMap) {
+    if (zoneMapFailed) drawZoneFallback();
+    return;
+  }
+  const fb = document.getElementById('zFallback');
+  if (fb) fb.hidden = true;
+  clearZoneLayers();
+  const allListed = zoneListed().filter(z => z.lat != null && z.lng != null);
+  const zones = allListed;
+  /* 라벨은 콜 많은 상위 10개(+고른 구역)만 — 서울 안에서 원이 겹치는 동네까지 라벨을 다 붙이면 읽기 어렵다.
+     라벨이 없는 원도 지도를 누르면 가장 가까운 구역으로 골라진다. */
+  const labelNames = {};
+  allListed.slice().sort((a, b) => b.count - a.count).slice(0, 10)
+    .forEach(z => { labelNames[z.name] = true; });
+  if (zoneSel) labelNames[zoneSel] = true;
+  zones.forEach(z => {
+    const on = zoneSel === z.name;
+    const color = ZB_COLOR[zoneDomKey(z)] || ZB_COLOR.unknown;
+    const circle = new kakao.maps.Circle({
+      center: new kakao.maps.LatLng(z.lat, z.lng),
+      radius: zoneRadiusFor(z.count),
+      strokeWeight: on ? 3 : 2,
+      strokeColor: color,
+      strokeOpacity: on ? 1 : 0.85,
+      fillColor: color,
+      fillOpacity: on ? 0.3 : 0.16,
+      zIndex: on ? 6 : 3
+    });
+    circle.setMap(zoneKMap);
+    if (!labelNames[z.name]) { zoneKLayers.push(circle); return; }
+    /* 라벨도 문자열로 넘긴다 — 카카오맵 CustomOverlay 는 문자열 content 를 확실히 붙인다. */
+    const labelHtml = '<div class="z-label' + (on ? ' on' : '') + '" style="border-color:' + color + '" ' +
+      'onclick="selectZone(\'' + String(z.name).replace(/'/g, '') + '\')">' +
+      escHtml(z.name) + '<em>' + z.count + '</em></div>';
+    const overlay = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(z.lat, z.lng),
+      content: labelHtml,
+      yAnchor: 1.0,
+      zIndex: 7
+    });
+    overlay.setMap(zoneKMap);
+    zoneKLayers.push(circle, overlay);
+  });
+  if (zones.length && (reset || !zoneFitted)) {
+    /* 콜이 많은 상위 8개 구역이 한 화면에 들어오게 맞춤다 — 전국을 한 번에 담으면 원이 점이 되고,
+       내 위치만 확대하면 주요 구역이 화면 밖으로 나가 라벨을 못 본다(카카오맵은 화면 밖 라벨을 안 그린다). */
+    const top = zones.slice().sort((a, b) => b.count - a.count).slice(0, 6);
+    if (top.length === 1) {
+      zoneKMap.setLevel(6);
+      zoneKMap.panTo(new kakao.maps.LatLng(top[0].lat, top[0].lng));
+    } else {
+      const bounds = new kakao.maps.LatLngBounds();
+      top.forEach(z => bounds.extend(new kakao.maps.LatLng(z.lat, z.lng)));
+      zoneKMap.setBounds(bounds, 36, 36, 44, 44);
+    }
+    zoneFitted = true;
+  }
+  if (empty) empty.hidden = zones.length > 0 || (zoneData.total || 0) > 0;
+}
+
+/* 카카오맵을 못 불러오면 같은 데이터를 좌표 비율로 찍은 SVG 지도로 보여 준다(원을 누르면 같은 동작). */
+function drawZoneFallback() {
+  const box = document.getElementById('zFallback');
+  const mapEl = document.getElementById('zoneMap');
+  if (!box) return;
+  const zones = zoneListed().filter(z => z.lat != null && z.lng != null);
+  if (!zones.length) { box.hidden = true; return; }
+  if (mapEl) mapEl.style.opacity = '0';
+  const W = 360, H = 300, PAD = 46;
+  const lats = zones.map(z => z.lat), lngs = zones.map(z => z.lng);
+  const minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+  const minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+  const spanLat = Math.max(0.0008, maxLat - minLat), spanLng = Math.max(0.0008, maxLng - minLng);
+  const scale = Math.min((W - PAD * 2) / spanLng, (H - PAD * 2) / spanLat);
+  const offX = (W - spanLng * scale) / 2, offY = (H - spanLat * scale) / 2;
+  const px = z => offX + (z.lng - minLng) * scale;
+  const py = z => H - (offY + (z.lat - minLat) * scale);
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="구역별 콜 지도">';
+  svg += '<g stroke="rgba(148,163,184,0.10)" stroke-width="1">';
+  for (let i = 1; i < 5; i++) {
+    svg += '<line x1="' + (i * W / 5) + '" y1="0" x2="' + (i * W / 5) + '" y2="' + H + '"/>';
+    svg += '<line x1="0" y1="' + (i * H / 5) + '" x2="' + W + '" y2="' + (i * H / 5) + '"/>';
+  }
+  svg += '</g>';
+  zones.forEach(z => {
+    const on = zoneSel === z.name;
+    const color = ZB_COLOR[zoneDomKey(z)] || ZB_COLOR.unknown;
+    const r = Math.max(16, Math.min(36, 14 + Math.sqrt(z.count) * 5));
+    const x = px(z), y = py(z);
+    svg += '<g style="cursor:pointer" onclick="selectZone(\'' + String(z.name).replace(/'/g, '') + '\')">';
+    svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + color +
+      '" fill-opacity="' + (on ? 0.42 : 0.24) + '" stroke="' + color + '" stroke-width="' + (on ? 3 : 2) + '"/>';
+    svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle">' + escHtml(z.name) + '</text>';
+    svg += '<text x="' + x.toFixed(1) + '" y="' + (y - r - 5).toFixed(1) + '" fill="#e2e8f0" font-size="10" font-weight="800" text-anchor="middle">' +
+      z.count + '건</text>';
+    svg += '</g>';
+  });
+  svg += '</svg>';
+  box.innerHTML = svg;
+  box.hidden = false;
+}
+
+let zoneVerifyAt = 0;
+function zoneVerifyRender() {
+  /* 카카오맵이 타일도 라벨도 못 붙이는 상태(키·네트워크 문제)면 SVG 지도로 넘긴다.
+     단, 지도가 느리게 뜨는 기기에서 진짜 지도를 가리지 않도록 신호를 두 가지 다 본다 —
+     타일(img)도 없고 구역 라벨도 없을 때만 대체 지도. */
+  const now = Date.now();
+  if (now - zoneVerifyAt < 2000) return;
+  zoneVerifyAt = now;
+  setTimeout(function () {
+    if (zoneMapFailed) return;
+    const box = document.getElementById('zoneMap');
+    if (!box || !zoneData || !(zoneData.zones || []).length) return;
+    const imgs = Array.prototype.slice.call(box.querySelectorAll('img'));
+    const loaded = imgs.filter(function (i) { return i.complete && i.naturalWidth > 0; }).length;
+    /* 타일이 하나도 안 뜨고(이미지 깨짐·차단) 구역 라벨도 없으면 지도가 못 뜨는 상태 */
+    const brokenTiles = imgs.length > 0 && imgs.every(function (i) { return i.complete && i.naturalWidth === 0; });
+    const labels = document.querySelectorAll('.z-label').length;
+    if (!labels && (!imgs.length || (brokenTiles && loaded === 0))) {
+      zoneMapFailed = true;
+      drawZoneFallback();
+    }
+  }, 2600);
+}
+
+/* 열어 둔 동안 1분마다 새 콜을 반영한다(탭이 보일 때만). */
+setInterval(function () {
+  const panel = document.getElementById('tab-zones');
+  if (panel && panel.classList.contains('active')) loadZoneAnalysis(false);
+}, 60000);
+
+/* 앱(WebView)이 `?view=analysis` 로 열면 4번째 탭을 바로 띄운다 — 네이티브 탭이 따로 있다. */
+(function zoneBootFromQuery() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const v = (q.get('view') || '').toLowerCase();
+    if (v === 'analysis' || v === 'zones') {
+      document.documentElement.classList.add('app-mode');
+      openTab('zones');
+    }
+  } catch (e) {}
+})();
 
 updateRadiusUi();
 locateMe(false);

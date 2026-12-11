@@ -28,7 +28,7 @@ import java.util.Locale
  * 📥 내 수신 콜 — 내 폰이 포착한 콜을 최신순으로 보여 준다.
  *
  * 운행일지([LogbookPanel])는 **배정이 완료된 운행**만 다루고, 여기에는 콜 카드가 떴던 모든 콜이 남는다
- * (기기 안 `calls.jsonl`, 최대 1,200건). 시각 · 등급 색 배지 · 출발→도착 · 요금을 한 줄씩 보여 주고,
+ * (기기 안 `calls.jsonl`, 최근 30일 · 최대 6,000건). 시각 · 등급 색 배지 · 출발→도착 · 요금을 한 줄씩 보여 주고,
  * 한 건을 누르면 상세(결제·실수령·배지·스팟)를 띄운다.
  *
  * 맨 위는 제목 · 건수 요약 · 시간 필터(5분/10분/30분/전체, 기본 전체) 세 줄뿐이다. 고른 구간은
@@ -345,7 +345,7 @@ class CallsPanel(private val activity: Activity) {
         (value * activity.resources.displayMetrics.density).toInt()
 
     companion object {
-        /** 기기에 남는 기록(1,200건) 중 화면에는 최근 300건까지 보여 준다. */
+        /** 기기에 남는 기록(30일 · 6,000건) 중 화면에는 최근 300건까지 보여 준다. */
         private const val MAX_ROWS = 300
     }
 }

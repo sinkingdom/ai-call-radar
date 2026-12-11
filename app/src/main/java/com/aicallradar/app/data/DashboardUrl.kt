@@ -31,6 +31,21 @@ object DashboardUrl {
     }
 
     /**
+     * 📊 구역 분석(4번째 탭) 주소 — 8082 의 분석 화면을 앱 안에서 연다.
+     *
+     * `?view=analysis` 는 웹이 헤더·탭을 접고 구역 분석 화면만 띄우게 하는 표시다.
+     * 좌표가 있으면 `&lat=&lng=` 로 넘겨 지도가 내 위치 근처에서 열리게 한다.
+     */
+    fun buildAnalysis(base: String, lat: Double?, lng: Double?): String {
+        val clean = base.trim().trimEnd('/')
+        if (clean.isEmpty()) return ""
+        val head = clean + "/?view=analysis"
+        if (lat == null || lng == null || lat.isNaN() || lng.isNaN()) return head
+        if (lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) return head
+        return head + "&lat=" + fmt(lat) + "&lng=" + fmt(lng)
+    }
+
+    /**
      * 지도 페이지에 넘길 감시 앱 목록 — `localStorage.aicall_apps` 에 넣는 JSON 배열.
      * 순서는 앱 화면과 같은 카카오T · 티맵 · 콜마너 · 로지로 고정해, 같은 설정이면 같은 문자열이 된다.
      */

@@ -53,20 +53,25 @@ class MainActivity : Activity() {
     private lateinit var pageRadar: View
     private lateinit var pageCalls: View
     private lateinit var pageLog: View
+    private lateinit var pageAnalysis: View
     private lateinit var tabRadar: TextView
     private lateinit var tabCalls: TextView
     private lateinit var tabLog: TextView
+    private lateinit var tabAnalysis: TextView
 
     private lateinit var web: WebView
     private lateinit var tvMapLoading: TextView
     private lateinit var mapError: View
     private lateinit var tvMapError: TextView
+    private lateinit var tvAnalysisLoading: TextView
+    private lateinit var analysisError: View
+    private lateinit var tvAnalysisError: TextView
 
     private lateinit var logbook: LogbookPanel
     private lateinit var callsPanel: CallsPanel
 
-    /** 메인 화면 탭 — 500m 레이더(지도) · 수신 콜 · 운행일지. */
-    private enum class Tab { RADAR, CALLS, LOG }
+    /** 메인 화면 탭 — 500m 레이더(지도) · 수신 콜 · 운행일지 · 구역 분석. */
+    private enum class Tab { RADAR, CALLS, LOG, ANALYSIS }
 
     private var currentTab = Tab.RADAR
 
@@ -92,6 +97,7 @@ class MainActivity : Activity() {
             when (currentTab) {
                 Tab.LOG -> logbook.refreshAll()
                 Tab.CALLS -> callsPanel.refreshAll()
+                Tab.ANALYSIS -> { /* 구역 분석은 웹(8082)이 1분마다 스스로 새로 고친다 */ }
                 Tab.RADAR -> {
                     renderHeader()
                     updatePermissionBanner()
@@ -237,15 +243,25 @@ class MainActivity : Activity() {
         pageRadar = findViewById(R.id.pageRadar)
         pageCalls = findViewById(R.id.pageCalls)
         pageLog = findViewById(R.id.pageLog)
+        pageAnalysis = findViewById(R.id.pageAnalysis)
         tabRadar = findViewById(R.id.tabRadar)
         tabCalls = findViewById(R.id.tabCalls)
         tabLog = findViewById(R.id.tabLog)
+        tabAnalysis = findViewById(R.id.tabAnalysis)
 
         web = findViewById(R.id.webView)
         tvMapLoading = findViewById(R.id.tvMapLoading)
         mapError = findViewById(R.id.mapError)
         tvMapError = findViewById(R.id.tvMapError)
         findViewById<TextView>(R.id.btnMapRetry).setOnClickListener { loadMap() }
+
+        tvAnalysisLoading = findViewById(R.id.tvAnalysisLoading)
+        analysisError = findViewById(R.id.analysisError)
+        tvAnalysisError = findViewById(R.id.tvAnalysisError)
+        findViewById<TextView>(R.id.btnAnalysisRetry).setOnClickListener {
+            analysisLoaded = false
+            loadAnalysisMap()
+        }
     }
 
     private fun setupHeader() {
@@ -268,6 +284,7 @@ class MainActivity : Activity() {
         tabRadar.setOnClickListener { selectTab(Tab.RADAR) }
         tabCalls.setOnClickListener { selectTab(Tab.CALLS) }
         tabLog.setOnClickListener { selectTab(Tab.LOG) }
+        tabAnalysis.setOnClickListener { selectTab(Tab.ANALYSIS) }
         selectTab(Tab.RADAR)
     }
 
@@ -276,12 +293,15 @@ class MainActivity : Activity() {
         pageRadar.visibility = if (tab == Tab.RADAR) View.VISIBLE else View.GONE
         pageCalls.visibility = if (tab == Tab.CALLS) View.VISIBLE else View.GONE
         pageLog.visibility = if (tab == Tab.LOG) View.VISIBLE else View.GONE
+        pageAnalysis.visibility = if (tab == Tab.ANALYSIS) View.VISIBLE else View.GONE
         styleTab(tabRadar, tab == Tab.RADAR)
         styleTab(tabCalls, tab == Tab.CALLS)
         styleTab(tabLog, tab == Tab.LOG)
+        styleTab(tabAnalysis, tab == Tab.ANALYSIS)
         when (tab) {
             Tab.LOG -> logbook.refreshAll(force = true)
             Tab.CALLS -> callsPanel.refreshAll(force = true)
+            Tab.ANALYSIS -> loadAnalysisMap()
             Tab.RADAR -> {
                 updatePermissionBanner()
                 pushLocation(force = true)
@@ -680,6 +700,115 @@ class MainActivity : Activity() {
         tvMapLoading.visibility = View.GONE
         tvMapError.text = message
         mapError.visibility = View.VISIBLE
+    }
+
+    // ------------------------------------------------- 구역 분석 (4번째 탭)
+
+    private var analysisWeb: WebView? = null
+    private var analysisLoaded = false
+    private var analysisPageReady = false
+    private var analysisPushedLat = Double.NaN
+    private var analysisPushedLng = Double.NaN
+
+    /**
+     * 📊 구역 분석 — 8082 의 `?view=analysis` 화면을 앱 안에서 연다.
+     *
+     * 지도 위 구역 원·시간대별 표·날짜 고르기는 모두 웹이 그린다(웹·미니앱과 같은 화면).
+     * 앱은 내 좌표만 넘겨 주고, 처음 열 때 한 번 불러온 뒤에는 탭을 다시 눌러도 그대로 둔다.
+     */
+    private fun loadAnalysisMap() {
+        val w = analysisWeb ?: setupAnalysisWeb()
+        if (analysisLoaded) {
+            pushAnalysisLocation(force = true)
+            return
+        }
+        val base = Prefs.serverUrl(this).trim().trimEnd('/')
+        if (base.isEmpty()) {
+            showAnalysisError("구역 분석 서버 주소가 설정되지 않았습니다")
+            return
+        }
+        analysisLoaded = true
+        analysisPageReady = false
+        analysisError.visibility = View.GONE
+        tvAnalysisLoading.visibility = View.VISIBLE
+        val loc = ZoneLocator.lastLocation(this)
+        w.loadUrl(DashboardUrl.buildAnalysis(base, loc?.first, loc?.second))
+    }
+
+    private fun setupAnalysisWeb(): WebView {
+        val w = findViewById<WebView>(R.id.analysisWeb)
+        analysisWeb = w
+        w.setBackgroundColor(0xFF0B0F17.toInt())
+        val s = w.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.cacheMode = WebSettings.LOAD_DEFAULT
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        s.setGeolocationEnabled(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            s.safeBrowsingEnabled = true
+        }
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: GeolocationPermissions.Callback?
+            ) {
+                callback?.invoke(origin, true, false)
+            }
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                analysisPageReady = true
+                tvAnalysisLoading.visibility = View.GONE
+                analysisError.visibility = View.GONE
+                pushAnalysisLocation(force = true)
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request == null || request.isForMainFrame) {
+                    showAnalysisError("네트워크 연결을 확인하고 다시 시도해 주세요")
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                if (request == null || request.isForMainFrame) {
+                    showAnalysisError("구역 분석 서버가 응답하지 않아요 (HTTP " + (errorResponse?.statusCode ?: 0) + ")")
+                }
+            }
+        }
+        return w
+    }
+
+    private fun showAnalysisError(message: String) {
+        analysisPageReady = false
+        tvAnalysisLoading.visibility = View.GONE
+        tvAnalysisError.text = message
+        analysisError.visibility = View.VISIBLE
+    }
+
+    private fun pushAnalysisLocation(force: Boolean) {
+        if (!analysisPageReady) return
+        val loc = ZoneLocator.lastLocation(this) ?: return
+        if (!force && !analysisPushedLat.isNaN() && !analysisPushedLng.isNaN()) {
+            val moved = Math.abs(loc.first - analysisPushedLat) + Math.abs(loc.second - analysisPushedLng)
+            if (moved < 0.00005) return
+        }
+        analysisPushedLat = loc.first
+        analysisPushedLng = loc.second
+        val js = "window.aicallSetMyLocation&&window.aicallSetMyLocation(" + loc.first + "," + loc.second + ");"
+        try {
+            analysisWeb?.evaluateJavascript(js, null)
+        } catch (_: Exception) {
+        }
     }
 
     /**
