@@ -5324,7 +5324,7 @@ function renderNear() {
   const m = NEAR.meta || {};
   if (sub) {
     const where = (typeof myLoc !== 'undefined' && myLoc && myLoc.lat) ? '내 위치' : '지도 중심';
-    const cov = NEAR.tab === 'shelter' ? ' · 서울시 공개 목록' : '';
+    const cov = NEAR.tab === 'shelter' ? ' · 서울·경기 공개 목록' : '';
     sub.textContent = NEAR.busy ? '불러오는 중…'
       : (where + ' 기준 · ' + nearDist(m.radius_m || 0) + ' 안 ' + (m.total_near || NEAR.items.length) + '곳' + cov + ' · 가까운 순');
   }
@@ -5336,9 +5336,9 @@ function renderNear() {
     const isShelter = NEAR.tab === 'shelter';
     const workerOnly = isShelter && NEAR.kind === 'worker';
     list.innerHTML = workerOnly
-      ? '<div class="ns-empty"><b>이동노동자 쉼터 목록은 아직 없습니다.</b><br>전국 공개 목록을 확보하지 못해 이번 판에는 넣지 않았습니다.<br>무더위·한파 쉼터는 ❄️ 한파·☀️ 무더위 탭에서 볼 수 있습니다.</div>'
+      ? '<div class="ns-empty"><b>이 근처에는 등록된 이동노동자 쉼터가 없습니다.</b><br>지금은 <b>경기도 공개 목록</b>만 들어 있습니다(수원·성남·고양 등).<br>무더위·한파 쉼터는 ☀️·❄️ 탭에서 볼 수 있습니다.</div>'
       : isShelter
-      ? '<div class="ns-empty"><b>이 근처에는 공개된 쉼터가 없습니다.</b><br>무더위·한파 쉼터 목록은 지금 <b>서울시 공개 데이터</b> 기준입니다.<br>가까운 화장실은 이 창의 🚻 화장실 탭에서 볼 수 있습니다.</div>'
+      ? '<div class="ns-empty"><b>이 근처에는 공개된 쉼터가 없습니다.</b><br>무더위·한파 쉼터는 <b>서울시</b>, 이동노동자 쉼터는 <b>경기도</b> 공개 데이터 기준입니다.<br>가까운 화장실은 이 창의 🚻 화장실 탭에서 볼 수 있습니다.</div>'
       : '<div class="ns-empty"><b>반경 6km 안에 등록된 화장실이 없습니다.</b><br>지도를 옮긴 뒤 다시 열거나, 24시간 필터를 해제해 보세요.</div>';
     return;
   }
