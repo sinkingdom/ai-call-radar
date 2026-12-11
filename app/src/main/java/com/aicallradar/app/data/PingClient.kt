@@ -84,6 +84,7 @@ object PingClient {
                     .put("fare", record.fare)
                     .put("payment_type", if (record.isCash) "현금" else "P")
                     .put("event_type", eventType)
+                    .apply { record.etaMin?.let { put("eta", it) } }
                 if (lat != null && lng != null) {
                     body.put("lat", lat).put("lng", lng)
                 }

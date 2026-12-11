@@ -81,6 +81,9 @@ object CallParser {
         "상세배차정보", "상세 배차정보"
     )
 
+    /** `약 32분 운행` · `약 87분 운행` 의 운행 시간(분). `도보 678m(약13분)` 같은 도보·픽업 시간은 읽지 않는다. */
+    private val etaRun = Regex("""(?:(\d{1,2})\s*시간\s*)?(\d{1,3})\s*분\s*운행""")
+
     data class Parsed(
         val origin: String,
         val destination: String,
@@ -95,7 +98,9 @@ object CallParser {
         /** 서버·알림에 쓰는 짧은 한글 라벨: 제휴·저단가·일반·추천가·프리미엄·귀가지원·티맵콜·법인 */
         val callTypeLabel: String,
         /** 이 화면을 낸 기사 앱 — 패키지로 알 수 없으면 화면 글자로 가린다. */
-        val app: CallApp = CallApp.KAKAO
+        val app: CallApp = CallApp.KAKAO,
+        /** 콜 카드의 `약 32분 운행` — 화면에 없으면 null. */
+        val etaMin: Int? = null
     )
 
     /**
@@ -141,8 +146,25 @@ object CallParser {
             fp = fp,
             paymentType = paymentType,
             callTypeLabel = type.short,
-            app = callApp
+            app = callApp,
+            etaMin = etaOf(joined)
         )
+    }
+
+    /**
+     * 화면 글자에서 `약 32분 운행` · `T 전화 | 약 87분 운행` 같은 **운행 시간**만 꺼낸다.
+     *
+     * `운행` 앞의 분(分)만 운행 시간이다 — `도보 678m(약13분 )` 같은 도보·픽업 시간,
+     * `약 18분` 대기 시간은 뒤에 `운행`이 없어 읽지 않는다. `1시간 27분 운행`도 87분으로 환산한다.
+     */
+    fun etaOf(text: String): Int? {
+        for (m in etaRun.findAll(text)) {
+            val h = m.groupValues[1].toIntOrNull() ?: 0
+            val min = m.groupValues[2].toIntOrNull() ?: continue
+            val total = h * 60 + min
+            if (total in 1..600) return total
+        }
+        return null
     }
 
     /** 원 → K → P → 쉼표 금액 순서로 읽는다. `원` 표기가 있으면 그걸 먼저 믿는다. */
@@ -341,6 +363,15 @@ object CallParser {
         return out
     }
 
+    /**
+     * `T 전화` 로 바뀌어 올라온 제휴 콜 — 사용자 정정(2026-12-11): "티전화도 제휴콜이다."
+     *
+     * 제휴 콜이 안 잡혀 T전화로 바뀌어 올라오면 `무료보험` 배지가 붙지만, 여전히 제휴 콜이라
+     * 제휴 차단(기본 ON)에 함께 걸러져야 한다.
+     */
+    private fun isTcall(joined: String): Boolean =
+        joined.replace(" ", "").replace("\u00A0", "").contains("T전화")
+
     private fun classify(lines: List<String>, joined: String, app: CallApp): CallType = when (app) {
         // 티맵 대리 — 제휴(오픈콜)와 보통 티맵 콜 둘로만 나눈다.
         CallApp.TMAP -> if (joined.contains("제휴") || joined.contains("오픈콜") || joined.contains("오픈 콜")) {
@@ -360,7 +391,8 @@ object CallParser {
             joined.contains("추천가") || joined.contains("추천 가") -> CallType.REC
             hasNormalBadge(lines) -> CallType.NORMAL
             joined.contains("저단가") || joined.contains("칼질") -> CallType.LOW
-            phone070.containsMatchIn(joined) || joined.contains("제휴") -> CallType.PARTNER
+            // T전화로 바뀌어 올라와 무료보험이 붙어도 여전히 제휴 콜이다(사용자 정정).
+            phone070.containsMatchIn(joined) || joined.contains("제휴") || isTcall(joined) -> CallType.PARTNER
             else -> CallType.NORMAL
         }
     }
@@ -394,7 +426,7 @@ object CallParser {
                 if (joined.contains("오픈콜") || joined.contains("오픈 콜")) out.add("오픈콜")
             }
             CallApp.LOGI, CallApp.COLMA -> if (joined.contains("법인")) out.add("법인")
-            CallApp.KAKAO -> if (phone070.containsMatchIn(joined) || joined.contains("제휴")) {
+            CallApp.KAKAO -> if (phone070.containsMatchIn(joined) || joined.contains("제휴") || isTcall(joined)) {
                 out.add("제휴(070)")
             }
         }

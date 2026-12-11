@@ -215,6 +215,20 @@
                         android:layout_marginTop="8dp"
                         android:orientation="horizontal" />
 
+                    <!-- 운행 시간 구간 — 전체 · 삥(10분↓) · 단거리(11~20분) · 중거리(21~39분) · 장거리(40분+) -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/callsEtaFilter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+
                     <TextView
                         android:id="@+id/tvCallsEmpty"
                         android:layout_width="match_parent"

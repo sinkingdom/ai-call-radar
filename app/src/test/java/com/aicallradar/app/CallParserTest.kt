@@ -603,4 +603,50 @@ class CallParserTest {
         )
         assertNull(CallParser.parse(screen, CallApp.KAKAO))
     }
+
+    // ------------------------------------ v1.0.24: 콜 카드 운행 시간(etaMin)
+
+    /**
+     * 카카오T 콜 카드의 `약 32분 운행` — 10분 이하 삥 · 11~20분 단거리 · 21~39분 중거리 · 40분 이상 장거리.
+     * `도보 678m(약13분 )` 같은 도보·픽업 시간은 `운행`이 없어 읽지 않는다.
+     */
+    @Test
+    fun readsRunMinutesOnlyFromTheWordRun() {
+        fun etaOf(vararg lines: String) = CallParser.parse(
+            listOf(
+                "카카오 T 대리", "콜 도착",
+                "출발", "서울 강남구 역삼동",
+                "도착", "서울 송파구 잠실동",
+                "22,000원"
+            ) + lines
+        )!!.etaMin
+
+        assertEquals(32, etaOf("약 32분 운행"))
+        assertEquals(28, etaOf("약 28분 운행"))
+        assertEquals(9, etaOf("약 9분 운행"))
+        assertEquals(70, etaOf("약 1시간 10분 운행"))
+        // IMG_8927 — 도보 시간이 함께 떠도 `운행`이 붙은 87분만 읽는다.
+        assertEquals(87, etaOf("도보 678m(약13분 )", "T 전화 | 약 87분 운행", "무료보험"))
+        // 운행 시간 표기가 없으면 null — 도보 시간만으로 채우지 않는다.
+        assertNull(etaOf("도보 678m(약13분 )"))
+    }
+
+    /** 사용자 정정(2026-12-11): `T 전화`로 바뀌어 `무료보험`이 붙어도 여전히 제휴 콜이다. */
+    @Test
+    fun tcallWithFreeInsuranceIsStillPartner() {
+        val screen = listOf(
+            "카카오 T 대리", "콜 도착",
+            "출발", "서울 강남구 역삼동",
+            "도착", "서울 송파구 잠실동",
+            "T 전화 | 약 87분 운행",
+            "무료보험",
+            "카드 | 확정 | 68,000"
+        )
+        val parsed = CallParser.parse(screen)
+        assertNotNull(parsed)
+        parsed!!
+        assertEquals(CallType.PARTNER, parsed.type)
+        assertEquals(87, parsed.etaMin)
+        assertTrue(parsed.badges.contains("제휴(070)"))
+    }
 }

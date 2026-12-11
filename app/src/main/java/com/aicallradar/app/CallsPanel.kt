@@ -18,6 +18,7 @@ import com.aicallradar.app.data.CallType
 import com.aicallradar.app.data.CallTypeStyle
 import com.aicallradar.app.data.CallWindow
 import com.aicallradar.app.data.Money
+import com.aicallradar.app.data.RideBand
 import com.aicallradar.app.data.ShiftClock
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -37,11 +38,15 @@ class CallsPanel(private val activity: Activity) {
 
     private lateinit var tvSummary: TextView
     private lateinit var filterRow: LinearLayout
+    private lateinit var etaFilter: LinearLayout
     private lateinit var list: LinearLayout
     private lateinit var tvEmpty: TextView
 
     /** 지금 고른 시간 구간 — 기본은 '전체'. */
     private var window: CallWindow = CallWindow.DEFAULT
+
+    /** 지금 고른 운행 시간 구간 — null 이면 전체. */
+    private var etaBand: RideBand? = null
 
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.KOREA)
     private val dayFmt = SimpleDateFormat("MM/dd", Locale.KOREA)
@@ -54,9 +59,11 @@ class CallsPanel(private val activity: Activity) {
     fun setup() {
         tvSummary = activity.findViewById(R.id.tvCallsSummary)
         filterRow = activity.findViewById(R.id.callsFilter)
+        etaFilter = activity.findViewById(R.id.callsEtaFilter)
         list = activity.findViewById(R.id.callsList)
         tvEmpty = activity.findViewById(R.id.tvCallsEmpty)
         buildFilter()
+        buildEtaFilter()
         refreshAll(force = true)
     }
 
@@ -93,16 +100,58 @@ class CallsPanel(private val activity: Activity) {
         refreshAll(force = true)
     }
 
+    /** 운행 시간 칩 — 전체 · ⚡삥(10분↓) · 🏃단거리(11~20분) · 🚗중거리(21~39분) · 🛣장거리(40분+). */
+    private fun etaOptions(): List<Pair<RideBand?, String>> = listOf(
+        null to "전체",
+        RideBand.BBANG to "⚡삥 10분↓",
+        RideBand.SHORT to "🏃단거리 11~20",
+        RideBand.MID to "🚗중거리 21~39",
+        RideBand.LONG to "🛣장거리 40+"
+    )
+
+    private fun buildEtaFilter() {
+        etaFilter.removeAllViews()
+        for ((band, label) in etaOptions()) {
+            val on = band == etaBand
+            etaFilter.addView(TextView(ctx).apply {
+                text = label
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(if (on) R.color.accent else R.color.muted))
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+                background = activity.getDrawable(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
+                isClickable = true
+                contentDescription = "수신 콜 운행 시간 " + (band?.label ?: "전체") + " 필터"
+                setOnClickListener { selectEta(band) }
+                val p = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                p.marginEnd = dp(6)
+                layoutParams = p
+            })
+        }
+    }
+
+    private fun selectEta(band: RideBand?) {
+        if (band == etaBand) return
+        etaBand = band
+        buildEtaFilter()
+        refreshAll(force = true)
+    }
+
     fun refreshAll(force: Boolean = false) {
         if (!::list.isInitialized) return
         val all = CallLogStore.recent(ctx, MAX_ROWS)
         val now = System.currentTimeMillis()
         val key = all.size.toString() + "|" + (all.firstOrNull()?.id ?: "") + "|" +
-            (now / 60_000L) + "|" + window.id
+            (now / 60_000L) + "|" + window.id + "|" + (etaBand?.name ?: "all")
         if (!force && key == lastKey) return
         lastKey = key
 
-        val shown = window.within(all, now)
+        val inWindow = window.within(all, now)
+        // 운행 시간 칩 — 전체면 시간 없는 콜도 그대로, 구간을 고르면 그 구간 콜만.
+        val shown = if (etaBand == null) inWindow else inWindow.filter { RideBand.ofMinutes(it.etaMin) == etaBand }
         val shift = ShiftClock.shiftDate(now)
         val today = all.count { ShiftClock.shiftDate(it.receivedAt) == shift }
         tvSummary.text = CallSummary.line(all.size, shown.size, window, today)
@@ -213,6 +262,18 @@ class CallsPanel(private val activity: Activity) {
             setPadding(0, dp(3), 0, 0)
         })
 
+        val eta = record.etaMin
+        val etaOf = RideBand.ofMinutes(eta)
+        if (eta != null && etaOf != null) {
+            row.addView(TextView(ctx).apply {
+                text = "⏱ 약 " + eta + "분 운행 · " + etaOf.label
+                textSize = 10.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(color(R.color.accent))
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+
         val meta = StringBuilder("실수령 " + money(record, record.netFare))
         if (record.isCash) meta.append(" (수수료 20% 반영)")
         if (record.badges.isNotEmpty()) meta.append(" · " + record.badges.joinToString(" · "))
@@ -236,6 +297,12 @@ class CallsPanel(private val activity: Activity) {
         body.append("표시 요금  ").append(money(record, record.fare)).append("\n")
         body.append("결제  ").append(if (record.isCash) "현금" else "P(선결제)").append("\n")
         body.append("실수령  ").append(money(record, record.netFare)).append("\n")
+        record.etaMin?.let { eta ->
+            val b = RideBand.ofMinutes(eta)
+            body.append("예상 운행  약 ").append(eta).append("분")
+            if (b != null) body.append(" (").append(b.label).append(")")
+            body.append("\n")
+        }
         if (record.zoneId.isNotBlank() && record.zoneId != "unknown") {
             body.append("스팟  ").append(record.zoneId).append("\n")
         }

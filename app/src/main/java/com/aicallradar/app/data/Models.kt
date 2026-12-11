@@ -90,7 +90,9 @@ data class CallRecord(
     val badges: List<String>,
     val fp: String,
     val zoneId: String,
-    val raw: String
+    val raw: String,
+    /** 콜 카드에 찍힌 `약 32분 운행` 의 분(分) — 없으면 null. */
+    val etaMin: Int? = null
 ) {
     fun typeLabel(): String = CallType.fromId(type).labelFor(app)
 
@@ -112,6 +114,7 @@ data class CallRecord(
         o.put("fp", fp)
         o.put("zone", zoneId)
         o.put("raw", raw)
+        etaMin?.let { o.put("eta", it) }
         val arr = JSONArray()
         for (b in badges) arr.put(b)
         o.put("badges", arr)
@@ -143,7 +146,8 @@ data class CallRecord(
                 badges = badges,
                 fp = o.optString("fp", ""),
                 zoneId = o.optString("zone", "unknown"),
-                raw = o.optString("raw", "")
+                raw = o.optString("raw", ""),
+                etaMin = if (o.has("eta") && !o.isNull("eta")) o.optInt("eta").takeIf { it > 0 } else null
             )
         }
     }

@@ -547,6 +547,10 @@
   .call-subtab span { font-size: 10px; font-weight: 800; color: inherit; background: rgba(148, 163, 184, 0.18); border-radius: 999px; padding: 1px 6px; }
   .call-fit { margin-left: auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 6px 9px; border-radius: 9px; cursor: pointer; }
   .call-log-sub { font-size: 10.5px; color: var(--muted); margin: 8px 0 6px; }
+  .call-cats { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 3px; margin: 0 0 6px; -webkit-overflow-scrolling: touch; }
+  .call-cat { flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 5px 9px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+  .call-cat.on { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35); }
+  .rc-eta { font-weight: 800; color: var(--accent); }
   .call-list { display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow: auto; }
   .call-row { border: 1px solid transparent; border-left: 3px solid var(--tc, #334155); background: var(--surface-2); border-radius: 10px; padding: 7px 10px; text-align: left; color: var(--text); font-family: inherit; cursor: pointer; width: 100%; }
   .call-row.sel { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25); }
@@ -1310,6 +1314,7 @@
         <button class="call-fit" onclick="fitCallMarkers()">지도에 콜 맞추기</button>
       </div>
       <div class="call-log-sub" id="callLogSub">최근 5분 · 전체 · 0건</div>
+      <div class="call-cats" id="callCats"></div>
       <div class="call-list" id="callList">
         <div class="rc-empty">앱이 콜을 잡으면 여기에 쌓입니다 · 실수신 0건</div>
       </div>
@@ -3053,6 +3058,35 @@ const CALL_FRESH_MS = 5 * 60 * 1000;
 let callWin = 10;        // 실시간 콜 기본 시간 창 — 요약 카드와 같은 최근 10분(2026-12-10 5분 → 10분)
 let callTab = 'live';
 let callRows = [];
+let callCat = '';        // 운행 시간 칩 — '' = 전체
+const CALL_CATS = [
+  { id: '',      label: '전체' },
+  { id: 'bbang', label: '⚡삥 10분↓' },
+  { id: 'short', label: '🏃단거리 11~20' },
+  { id: 'mid',   label: '🚗중거리 21~39' },
+  { id: 'long',  label: '🛣장거리 40+' }
+];
+/** 콜 카드의 `약 32분 운행` → 운행 시간 구간. 없으면 null. */
+function callEtaBand(eta) {
+  const m = Number(eta);
+  if (!(m > 0)) return null;
+  if (m <= 10) return 'bbang';
+  if (m <= 20) return 'short';
+  if (m < 40) return 'mid';
+  return 'long';
+}
+function setCallCat(id) {
+  if (!CALL_CATS.some(c => c.id === id)) return;
+  callCat = id;
+  renderCallUi();
+}
+function renderCallCats() {
+  const el = document.getElementById('callCats');
+  if (!el) return;
+  el.innerHTML = CALL_CATS.map(c =>
+    `<button type="button" class="call-cat${callCat === c.id ? ' on' : ''}" onclick="setCallCat('${c.id}')">${c.label}</button>`
+  ).join('');
+}
 let callCounts = null;
 let callSince = 0;
 let callSelKey = '';
@@ -3202,7 +3236,8 @@ function callRowHtml(c, i, now) {
   const meta = [
     CALL_APPS[c.app] || '',
     callDistText(c.distance_m),
-    c.payment_type === 'P' ? '선결제' : (c.payment_type === '현금' ? '현금' : '')
+    c.payment_type === 'P' ? '선결제' : (c.payment_type === '현금' ? '현금' : ''),
+    callEtaBand(c.eta) ? ('약 ' + c.eta + '분 운행 · ' + BAND_NAME[callEtaBand(c.eta)]) : ''
   ].filter(Boolean).join(' · ');
   const route = escHtml(c.origin || '출발지 미상') + ' <span style="color:var(--muted)">→</span> ' + escHtml(c.destination || '도착지 미상');
   return `<button class="call-row${sel}" style="--tc:${g.color}" onclick="selectCallByIdx(${i})">
@@ -3232,19 +3267,24 @@ function renderCallUi() {
   if (todayEl) todayEl.textContent = String(buckets.today || 0);
 
   const sub = document.getElementById('callLogSub');
-  if (sub) sub.textContent = callRangeLabel() + ' · 반경 ' + fmtRadius(radarRadius) + ' · 전체 · ' + callRows.length + '건';
+  renderCallCats();
+  const shownRows = callCat ? callRows.filter(c => callEtaBand(c.eta) === callCat) : callRows;
+  const catLabel = (CALL_CATS.find(c => c.id === callCat) || CALL_CATS[0]).label;
+  if (sub) sub.textContent = callRangeLabel() + ' · 반경 ' + fmtRadius(radarRadius) + ' · ' + catLabel + ' · ' + shownRows.length + '건';
 
   const list = document.getElementById('callList');
   if (!list) return;
-  if (!callRows.length) {
-    const emptyText = callTab === 'live'
-      ? `최근 ${callWin}분 동안 콜이 없습니다`
-      : `오늘은 아직 콜이 없습니다`;
+  if (!shownRows.length) {
+    const emptyText = callCat
+      ? `${catLabel} 운행 시간대 콜이 없습니다`
+      : (callTab === 'live'
+        ? `최근 ${callWin}분 동안 콜이 없습니다`
+        : `오늘은 아직 콜이 없습니다`);
     list.innerHTML = `<div class="rc-empty">${emptyText} · 앱이 콜을 잡으면 여기에 쌓입니다${callError ? '<br>서버 연결 재시도 중' : ''}</div>`;
     return;
   }
   const now = Date.now();
-  list.innerHTML = callRows.map((c, i) => callRowHtml(c, i, now)).join('');
+  list.innerHTML = shownRows.map((c, i) => callRowHtml(c, callRows.indexOf(c), now)).join('');
 }
 
 function markerHtml(c, i, fresh, big, opacity) {

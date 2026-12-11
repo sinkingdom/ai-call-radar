@@ -96,6 +96,22 @@ class LogbookAnalysisTest {
         assertNull("시간 없는 콜은 금액·거리로 분류하지 않는다", LogbookAnalysis.bandOf(noTime))
     }
 
+    /** 콜 카드의 `약 N분 운행` 도 같은 네 구간으로 나눈다 — 수신 콜 필터가 이 함수를 쓴다. */
+    @Test
+    fun etaMinutesUseTheSameFourBands() {
+        assertEquals(RideBand.BBANG, RideBand.ofMinutes(9))
+        assertEquals(RideBand.BBANG, RideBand.ofMinutes(10))
+        assertEquals(RideBand.SHORT, RideBand.ofMinutes(11))
+        assertEquals(RideBand.SHORT, RideBand.ofMinutes(20))
+        assertEquals(RideBand.MID, RideBand.ofMinutes(21))
+        assertEquals(RideBand.MID, RideBand.ofMinutes(32))
+        assertEquals(RideBand.MID, RideBand.ofMinutes(39))
+        assertEquals(RideBand.LONG, RideBand.ofMinutes(40))
+        assertEquals(RideBand.LONG, RideBand.ofMinutes(87))
+        assertNull(RideBand.ofMinutes(null))
+        assertNull(RideBand.ofMinutes(0))
+    }
+
     /** 사용자 확정(2026-12-11): 10분 이하 콜은 3만원짜리여도 무조건 삥 — 금액은 기준이 아니다. */
     @Test
     fun tenMinuteThirtyThousandWonCallIsBbang() {

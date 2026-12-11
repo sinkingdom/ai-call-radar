@@ -68,7 +68,20 @@ enum class RideBand(val label: String) {
     BBANG("삥"),
     SHORT("단거리"),
     MID("중거리"),
-    LONG("장거리")
+    LONG("장거리");
+
+    companion object {
+        /** 운행 시간(분)만으로 구간을 정한다 — 10분 이하 삥 · 21~39분 중거리 · 40분 이상 장거리. */
+        fun ofMinutes(minutes: Int?): RideBand? {
+            if (minutes == null || minutes <= 0) return null
+            return when {
+                minutes <= 10 -> BBANG
+                minutes <= 20 -> SHORT
+                minutes < 40 -> MID
+                else -> LONG
+            }
+        }
+    }
 }
 
 /** 표 아래 AI 분석 칸 왼쪽의 상태 배지. kind 는 색을 고르는 키. */
@@ -198,12 +211,7 @@ object LogbookAnalysis {
      */
     fun bandOf(e: RideEntry): RideBand? {
         val t = runOrTotal(e)?.takeIf { it > 0 } ?: return null
-        return when {
-            t <= 10 -> RideBand.BBANG
-            t <= 20 -> RideBand.SHORT
-            t < 40 -> RideBand.MID
-            else -> RideBand.LONG
-        }
+        return RideBand.ofMinutes(t)
     }
 
     /** 출발·도착이 같은 동네인가 — 청담동→청담동 같은 회전 콜. */

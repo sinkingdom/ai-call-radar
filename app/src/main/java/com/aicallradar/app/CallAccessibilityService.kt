@@ -217,7 +217,8 @@ class CallAccessibilityService : AccessibilityService() {
         badges = parsed.badges,
         fp = parsed.fp,
         zoneId = zoneId,
-        raw = texts.joinToString(" | ").take(400)
+        raw = texts.joinToString(" | ").take(400),
+        etaMin = parsed.etaMin
     )
 
     /** 이 화면이 콜 생애주기의 어디인가 — 콜 화면이 아니거나 콜 뜨는 화면이면 null. */
@@ -308,7 +309,8 @@ class CallAccessibilityService : AccessibilityService() {
             badges = ride.badges,
             fp = ride.fp,
             zoneId = zone?.id ?: "unknown",
-            raw = texts.joinToString(" | ").take(400)
+            raw = texts.joinToString(" | ").take(400),
+            etaMin = CallParser.etaOf(texts.joinToString(" "))
         )
         // 받지 않기로 한 등급(기본: 제휴(070))은 배정 완료 화면에서도 수신 콜로 남기지 않는다(v1.0.19).
         if (!Prefs.wantsCallType(this, record.type)) return

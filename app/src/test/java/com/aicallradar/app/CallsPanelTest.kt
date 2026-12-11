@@ -42,7 +42,8 @@ class CallsPanelTest {
         destination: String,
         fare: Int,
         cash: Boolean = false,
-        badges: List<String> = emptyList()
+        badges: List<String> = emptyList(),
+        eta: Int? = null
     ) = CallRecord(
         id = "call-$at",
         receivedAt = at,
@@ -58,7 +59,8 @@ class CallsPanelTest {
         badges = badges,
         fp = "fp-$at",
         zoneId = "yeoksam",
-        raw = ""
+        raw = "",
+        etaMin = eta
     )
 
     private fun launch(): Activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -183,6 +185,18 @@ class CallsPanelTest {
         assertTrue(text(activity, R.id.tvCallsSummary).contains("전체 3건"))
     }
 
+    private fun clickEtaChip(activity: Activity, label: String) {
+        val filter = activity.findViewById<ViewGroup>(R.id.callsEtaFilter)
+        for (i in 0 until filter.childCount) {
+            val child = filter.getChildAt(i)
+            if (child is TextView && child.text.toString() == label) {
+                child.performClick()
+                return
+            }
+        }
+        throw AssertionError("$label 운행 시간 칩이 없습니다")
+    }
+
     private fun clickChip(activity: Activity, label: String) {
         val filter = activity.findViewById<ViewGroup>(R.id.callsFilter)
         for (i in 0 until filter.childCount) {
@@ -200,5 +214,38 @@ class CallsPanelTest {
         if (root is ViewGroup) {
             for (i in 0 until root.childCount) collectText(root.getChildAt(i), out)
         }
+    }
+
+    /** v1.0.24 — 콜 카드의 `약 32분 운행` 을 줄에 보여 주고, 운행 시간 칩으로 그 구간만 거른다. */
+    @Test
+    fun etaChipsFilterByRunMinutesAndTheRowShowsTheEta() {
+        val now = System.currentTimeMillis()
+        CallLogStore.append(app, record(now - 20 * 60_000L, "normal", "역삼역", "강남역", 9000, eta = 9))
+        CallLogStore.append(app, record(now - 10 * 60_000L, "normal", "삼성역", "판교", 32000, eta = 32))
+        CallLogStore.append(app, record(now - 2 * 60_000L, "normal", "선릉역", "수원", 87000, eta = 87))
+
+        val activity = launch()
+        activity.findViewById<View>(R.id.tabCalls).performClick()
+
+        val cats = activity.findViewById<ViewGroup>(R.id.callsEtaFilter)
+        val labels = (0 until cats.childCount).map { (cats.getChildAt(it) as TextView).text.toString() }
+        assertEquals(listOf("전체", "⚡삥 10분↓", "🏃단거리 11~20", "🚗중거리 21~39", "🛣장거리 40+"), labels)
+
+        // 줄에 약 32분 운행 · 중거리가 보인다
+        val list = activity.findViewById<LinearLayout>(R.id.callsList)
+        assertTrue(hasText(list, "약 32분 운행 · 중거리"))
+
+        clickEtaChip(activity, "⚡삥 10분↓")
+        assertTrue("삥 콜", hasText(list, "역삼역 → 강남역"))
+        assertFalse("삥 밖", hasText(list, "삼성역 → 판교"))
+        assertFalse("삥 밖", hasText(list, "선릉역 → 수원"))
+
+        clickEtaChip(activity, "🛣장거리 40+")
+        assertTrue("장거리 콜", hasText(list, "선릉역 → 수원"))
+        assertFalse("장거리 밖", hasText(list, "역삼역 → 강남역"))
+        assertTrue("장거리 표시", hasText(list, "약 87분 운행 · 장거리"))
+
+        clickEtaChip(activity, "전체")
+        assertTrue("전체로 돌아오면 삥도 보인다", hasText(list, "역삼역 → 강남역"))
     }
 }
