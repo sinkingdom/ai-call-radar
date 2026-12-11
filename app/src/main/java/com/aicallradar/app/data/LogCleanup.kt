@@ -22,6 +22,10 @@ import android.util.Log
  * 남긴 0분 운행 줄과 8,000원 미만의 가짜 금액(`4,888원`)을 지운다
  * (사용자 제보 2026-12-12: 일지 24건 · 실제 운행 14건).
  *
+ * v1.0.31 도 **또 따로** 돈다([Prefs.dedupeMigrationDoneV31]) — v1.0.30 이 표시를 올린 뒤에도
+ * 운행 시작·완료 중 **한쪽 시각만 찍혀 `운행 —` 로 보이는 `제휴(070)` 줄**이 남았다
+ * (사용자 스크린샷 2026-12-12 `IMG_8964`: `#9~#14` 6건). 실제 운행 시간이 없는 제휴 줄을 지운다.
+ *
  * 표시를 먼저 올리지 않고, 정리가 끝난 뒤에 올린다 — 중간에 앱이 죽으면 다음에 다시 시도한다.
  */
 object LogCleanup {
@@ -34,7 +38,8 @@ object LogCleanup {
         val needV22 = !Prefs.dedupeMigrationDoneV22(c)
         val needV28 = !Prefs.dedupeMigrationDoneV28(c)
         val needV30 = !Prefs.dedupeMigrationDoneV30(c)
-        if (!needV20 && !needV22 && !needV28 && !needV30) return 0
+        val needV31 = !Prefs.dedupeMigrationDoneV31(c)
+        if (!needV20 && !needV22 && !needV28 && !needV30 && !needV31) return 0
         val rides = try {
             DrivingLogRepository.migrateDuplicates(c)
         } catch (t: Throwable) {
@@ -76,8 +81,9 @@ object LogCleanup {
             0
         }
         // v1.0.30 — 제휴(070) 콜 제안 화면이 남긴 0분 운행·비정상 소액 줄을 지운다.
+        // v1.0.31 — 운행 시작·완료 중 한쪽 시각만 찍힌 `운행 —` 제휴(070) 줄까지 지운다.
         // 운행 시간이 있는 줄과 손으로 넣은 줄은 [RideMerge.isOfferFakeRow] 가 걸러 낸다.
-        val offers = if (needV30) {
+        val offers = if (needV30 || needV31) {
             try {
                 DrivingLogRepository.purgeOfferFakeRows(c)
             } catch (t: Throwable) {
@@ -91,6 +97,7 @@ object LogCleanup {
         Prefs.setDedupeMigrationDoneV22(c)
         if (needV28 && fakes >= 0) Prefs.setDedupeMigrationDoneV28(c)
         if (needV30 && offers >= 0) Prefs.setDedupeMigrationDoneV30(c)
+        if (needV31 && offers >= 0) Prefs.setDedupeMigrationDoneV31(c)
         if (rides > 0 || calls > 0 || fakes > 0 || offers > 0) {
             Log.i(TAG, "duplicate rows cleaned — rides=$rides calls=$calls fake=$fakes offer=$offers")
         }
@@ -104,5 +111,6 @@ object LogCleanup {
         Prefs.setDedupeMigrationDoneV22(c, false)
         Prefs.setDedupeMigrationDoneV28(c, false)
         Prefs.setDedupeMigrationDoneV30(c, false)
+        Prefs.setDedupeMigrationDoneV31(c, false)
     }
 }

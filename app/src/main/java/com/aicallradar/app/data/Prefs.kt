@@ -229,6 +229,21 @@ object Prefs {
 
     private const val KEY_MIGRATED_DEDUPE_V30 = "migrated_dedupe_v30"
 
+    /**
+     * v1.0.31 정리(운행 시간이 남지 않은 `제휴(070)` 줄 삭제)를 이미 했는가 — 또 다른 판당 한 번짜리 표시다.
+     *
+     * v1.0.30이 표시를 이미 올려 버린 기기에서는 그때 빠진 줄(운행 시작·완료 중 한쪽 시각만 찍힌
+     * `운행 —` 제휴(070) 줄)이 그대로 남았다(사용자 스크린샷 2026-12-12 `IMG_8964`: `#9~#14` 6건).
+     * 업데이트 뒤 한 번 더 훑어 지워야 매출 합계가 바로잡힌다.
+     */
+    fun dedupeMigrationDoneV31(c: Context): Boolean = sp(c).getBoolean(KEY_MIGRATED_DEDUPE_V31, false)
+
+    fun setDedupeMigrationDoneV31(c: Context, done: Boolean = true) {
+        sp(c).edit().putBoolean(KEY_MIGRATED_DEDUPE_V31, done).apply()
+    }
+
+    private const val KEY_MIGRATED_DEDUPE_V31 = "migrated_dedupe_v31"
+
     fun proTier(c: Context): Boolean = sp(c).getBoolean("pro_tier", true)
 
     /**

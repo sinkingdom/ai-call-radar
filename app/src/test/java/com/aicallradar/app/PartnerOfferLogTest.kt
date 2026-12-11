@@ -136,6 +136,77 @@ class PartnerOfferLogTest {
         assertEquals(1, DrivingLogRepository.entries(ctx).size)
     }
 
+    // ------------------------------------- 운행 — (한쪽 시각만) 제휴 줄 = 가짜 줄 (v1.0.31)
+
+    /**
+     * `운행 —` 로 보이는 제휴(070) 줄 — **완료 시각만** 있고 운행 시작이 없는 줄도 지운다.
+     *
+     * 사용자 스크린샷(2026-12-12 `IMG_8964`)의 `#9~#14` 6건. v1.0.30 은 `completedAt > 0L` 하나만으로
+     * 지키도록 막아서 이 줄들이 그대로 남았다.
+     */
+    @Test
+    fun partnerRowWithOnlyCompletionTimeIsPurged() {
+        val t = at(22, 46)
+        val row = ride(
+            "p9", t, 31280, CallType.PARTNER.id,
+            origin = "청담동", destination = "하남시 망월동 1062 5-14",
+            completedAt = t + 60_000L, waitMin = 0
+        )
+        assertEquals(null, row.rideMin) // 화면에는 `운행 —`
+        DrivingLogRepository.appendIfNew(ctx, row)
+
+        assertEquals(1, DrivingLogRepository.purgeOfferFakeRows(ctx))
+        assertEquals(0, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 운행 **시작 시각만** 있고 완료가 없는 제휴(070) 줄도 지운다. */
+    @Test
+    fun partnerRowWithOnlyStartTimeIsPurged() {
+        val t = at(23, 5)
+        DrivingLogRepository.appendIfNew(
+            ctx,
+            ride(
+                "p13", t, 35000, CallType.PARTNER.id,
+                origin = "신사동", destination = "서초 청담로 139-1",
+                startedAt = t + 60_000L, waitMin = 1
+            )
+        )
+
+        assertEquals(1, DrivingLogRepository.purgeOfferFakeRows(ctx))
+        assertEquals(0, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 완료가 시작보다 앞선(0분) 제휴 줄도 `운행 —` 이므로 지운다. */
+    @Test
+    fun partnerRowWithZeroMinuteRunIsPurged() {
+        val t = at(23, 20)
+        DrivingLogRepository.appendIfNew(
+            ctx,
+            ride(
+                "p14", t, 32640, CallType.PARTNER.id,
+                startedAt = t + 5 * 60_000L, completedAt = t + 4 * 60_000L
+            )
+        )
+
+        assertEquals(1, DrivingLogRepository.purgeOfferFakeRows(ctx))
+        assertEquals(0, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /** 1분이라도 실제로 달린 제휴 운행은 `운행 1분` 으로 남으므로 지키다. */
+    @Test
+    fun partnerRideOfOneMinuteIsKept() {
+        val t = at(23, 25)
+        val row = ride(
+            "partner-1min", t, 31280, CallType.PARTNER.id,
+            startedAt = t + 2 * 60_000L, completedAt = t + 3 * 60_000L
+        )
+        assertEquals(1, row.durationMin())
+        DrivingLogRepository.appendIfNew(ctx, row)
+
+        assertEquals(0, DrivingLogRepository.purgeOfferFakeRows(ctx))
+        assertEquals(1, DrivingLogRepository.entries(ctx).size)
+    }
+
     /** 손으로 넣은 줄·제외 표시한 줄은 사용자의 기록이므로 지우지 않는다. */
     @Test
     fun manualAndExcludedRowsAreNeverPurged() {
@@ -177,5 +248,31 @@ class PartnerOfferLogTest {
         DrivingLogRepository.appendIfNew(ctx, ride("p10", at(17, 49), 39040, CallType.PARTNER.id))
         assertEquals(0, LogCleanup.ensureMigrated(ctx))
         assertEquals(1, DrivingLogRepository.entries(ctx).size)
+    }
+
+    /**
+     * `v1.0.30` 을 이미 깐 기기(V30 표시 켜짐)에서도 `v1.0.31` 정리가 **한 번 더** 돈다.
+     *
+     * 동생 폰이 바로 그 상태였다 — v1.0.30 이 `4,888원` 1건만 지우고 표시를 올려서,
+     * `#9~#14` 6건은 다시 손대지 못했다.
+     */
+    @Test
+    fun v31CleanupRunsAgainOnV30Device() {
+        Prefs.setDedupeMigrationDoneV30(ctx) // v1.0.30 을 이미 한 번 연 기기
+        val t = at(22, 46)
+        DrivingLogRepository.appendIfNew(
+            ctx,
+            ride(
+                "p9", t, 31280, CallType.PARTNER.id,
+                origin = "청담동", destination = "하남시 망월동 1062 5-14",
+                completedAt = t + 60_000L, waitMin = 0
+            )
+        )
+        assertFalse(Prefs.dedupeMigrationDoneV31(ctx))
+
+        assertTrue(LogCleanup.ensureMigrated(ctx) > 0)
+
+        assertTrue(Prefs.dedupeMigrationDoneV31(ctx))
+        assertEquals(0, DrivingLogRepository.entries(ctx).size)
     }
 }

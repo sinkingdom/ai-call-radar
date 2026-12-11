@@ -8,6 +8,7 @@ import android.widget.TextView
 import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.CallRecord
 import com.aicallradar.app.data.Money
+import com.aicallradar.app.data.ShiftClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -102,8 +103,11 @@ class CallsPanelTest {
     @Test
     fun receivedCallsAreListedNewestFirstWithRouteFareAndRankSlot() {
         val now = System.currentTimeMillis()
+        // 근무일은 08:00 에 바뀐다 — 08:00~08:40 사이에 돌리면 `now - 40분` 이 전날 근무일로 넘어가
+        // `이번 근무일 3건` 이 2건이 된다(실행 시각에 따라 깨지는 테스트). 가장 오래된 콜을 근무일 안으로 당긴다.
+        val oldest = maxOf(now - 40 * 60_000L, ShiftClock.shiftStartMs(ShiftClock.shiftDate(now)) + 60_000L)
         // 오래된 것부터 넣는다 — 화면은 최신이 위로 와야 한다.
-        CallLogStore.append(app, record(now - 40 * 60_000L, "normal", "역삼역", "강남역", 13000, cash = true))
+        CallLogStore.append(app, record(oldest, "normal", "역삼역", "강남역", 13000, cash = true))
         CallLogStore.append(app, record(now - 12 * 60_000L, "vip", "삼성역", "판교", 35000))
         CallLogStore.append(app, record(now - 2 * 60_000L, "rec", "선릉역", "잠실", 22000))
 

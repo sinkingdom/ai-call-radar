@@ -522,6 +522,24 @@ v1.0.27 까지 수신 콜과 운행일지가 **서로 다른 규칙**을 들고 
 - 테스트: `IMG_8957`·`IMG_8956`·배정되지 않음·소액 금액 회귀와 제휴 가짜 줄 정리(`PartnerOfferLogTest`)를 넣어
   전체 **438건 통과**.
 
+## 🧹 `운행 —` 제휴(070) 줄 완전 정리 (v1.0.31)
+
+`v1.0.30` 업데이트 뒤에도 동생 폰 운행일지(2026-12-12 `IMG_8964`, 08:17)에 `#9~#14`
+(`제휴(070)` 6건 · `22:46~23:31` · `운행 —`)가 그대로 남았습니다. 같은 캡처에서 `#12` 의 `4,888원`
+1건은 지워졌으니 v1.0.30 청소 자체는 돌았는데, **`운행 —` 인 제휴 줄만 조건에서 빠진** 것입니다.
+
+- **원인** — v1.0.30 의 `RideMerge.isOfferFakeRow` 가 `startedAt > 0L || completedAt > 0L` 이면
+  무조건 지키도록 막았습니다. 제안/전화연결 화면에서 **한쪽 시각만** 찍히거나 완료가 시작보다 앞선
+  (0분) 줄은 화면에 `운행 —` 로 보이는데도 `> 0L` 조건에 걸려 삭제되지 않았습니다.
+- **고침** — `RideEntry.durationMin()` (운행 시작·완료가 **둘 다** 있고 완료가 시작보다 뒤일 때만 값)을
+  만들고, `isOfferFakeRow` 는 **실제 운행 시간이 있을 때만** 지킵니다. `운행 —` 인 제휴(070) 줄은
+  한쪽 시각만 있어도 가짜 줄로 지웁니다. 손 입력(`auto=false`)·제외 표시·이동/운행 거리·팁/경유비 보호는
+  그대로 둡니다.
+- **한 번 더 도는 정리** — `Prefs.dedupeMigrationDoneV31` + `LogCleanup` 연결. v1.0.30 이 이미 표시를
+  올린 기기에서도 업데이트 후 앱을 한 번 열면 `purgeOfferFakeRows` 가 다시 돌아 `#9~#14` 6건을 지웁니다.
+- 테스트: 완료 시각만 / 시작 시각만 / 0분(완료 < 시작) 제휴 줄 삭제, 1분이라도 달린 제휴 운행 유지,
+  v1.0.30 기기에서 v1.0.31 정리 재실행(`PartnerOfferLogTest` 11건).
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -559,7 +577,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 32 · versionName 1.0.30)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 33 · versionName 1.0.31)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

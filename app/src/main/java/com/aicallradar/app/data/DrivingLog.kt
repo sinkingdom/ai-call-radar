@@ -222,6 +222,16 @@ data class RideEntry(
     val rideMin: Int?
         get() = minuteGap(startedAt, completedAt)
 
+    /**
+     * 실제로 달린 운행 시간(분) — 운행 시작·완료가 **둘 다** 있고 완료가 시작보다 뒤일 때만 값이 있다.
+     *
+     * 화면의 `운행` 칸은 [rideMin] 이 null 이면 `—` 로 보이는데, 한쪽 시각만 찍혔거나
+     * 완료가 시작보다 앞선 0분 운행도 `—` 다. 그런 줄은 실제 운행으로 볼 수 없으므로
+     * 가짜 줄 판정([RideMerge.isOfferFakeRow])에서 운행 시간이 **없는** 줄로 다룬다(v1.0.31).
+     */
+    fun durationMin(): Int? =
+        if (startedAt > 0L && completedAt > startedAt) ((completedAt - startedAt) / 60_000L).toInt() else null
+
     /** 총소요(분) = 완료 − 배정. */
     val totalMin: Int?
         get() = minuteGap(acceptedAt, completedAt)
