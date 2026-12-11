@@ -160,6 +160,76 @@ class LogbookPanelTest {
         assertTrue("삥 기준 표: $table", table.any { it.contains("삥") })
     }
 
+    /**
+     * 고른 스타일 칩만 파란 강조(bg_style_on·파란 글자)로 남아야 한다.
+     * 예전에는 칩을 한 번만 만들어 두고 강조를 다시 칠하지 않아, 눌러도 처음 고른 칩에 파란 테두리가
+     * 그대로 붙어 있었다(사용자 제보 2026-12-11 "파란색 쳐져 있는 게 안 넘어가고 고정돼 있다").
+     */
+    @Test
+    fun styleChipHighlightMovesWithEveryTap() {
+        seedTwoRides()
+        val activity = launch()
+        val host = activity.findViewById<LinearLayout>(R.id.logStyleHost)
+
+        // 처음에는 기본값 믹스 한 칩만 켜져 있다
+        assertEquals("처음 강조", listOf("믹스"), selectedStyleNames(host))
+
+        val accent = activity.getColor(R.color.accent)
+        val muted = activity.getColor(R.color.muted)
+
+        for (name in listOf("삥", "중거리", "장거리", "믹스")) {
+            findRowWith(host, name)!!.performClick()
+            shadowOf(activity.mainLooper).idle()
+
+            assertEquals("$name 누른 뒤 강조", listOf(name), selectedStyleNames(host))
+            // 켜진 칩은 파란 글자, 꺼진 칩은 회색 글자 — 배경(bg_style_on/off)과 같은 상태를 따라간다
+            for (other in listOf("삥", "중거리", "장거리", "믹스")) {
+                val label = chipNameView(host, other)
+                assertEquals(
+                    "$name 누른 뒤 '$other' 글자색",
+                    if (other == name) accent else muted,
+                    label.currentTextColor
+                )
+                assertEquals(
+                    "$name 누른 뒤 '$other' 선택 상태",
+                    other == name,
+                    findRowWith(host, other)!!.isSelected
+                )
+            }
+            // 분석 기준 안내문도 같이 따라온다
+            val cut = texts(activity.findViewById(R.id.logStyleCut)).first()
+            assertTrue("$name 분석 기준문: $cut", cut.startsWith("$name 기준"))
+            assertEquals(
+                "$name 기기에 저장된 스타일",
+                RunStyle.values().first { it.shortName == name },
+                Prefs.runStyle(ctx())
+            )
+        }
+
+        // 이미 고른 칩을 다시 눌러도 강조는 그 칩에 남는다(예전엔 아무 일도 안 일어났다)
+        findRowWith(host, "믹스")!!.performClick()
+        shadowOf(activity.mainLooper).idle()
+        assertEquals("같은 칩 다시 누르기", listOf("믹스"), selectedStyleNames(host))
+    }
+
+    /** 강조된(파란) 칩의 이름 — isSelected 가 켜진 칩에 적힌 스타일 이름. */
+    private fun selectedStyleNames(host: LinearLayout): List<String> {
+        val names = listOf("삥", "중거리", "장거리", "믹스")
+        val out = mutableListOf<String>()
+        for (i in 0 until host.childCount) {
+            val chip = host.getChildAt(i)
+            if (!chip.isSelected) continue
+            texts(chip).firstOrNull { names.contains(it) }?.let { out.add(it) }
+        }
+        return out
+    }
+
+    /** 칩 안의 스타일 이름 TextView(굵은 글씨 줄). */
+    private fun chipNameView(host: LinearLayout, name: String): TextView {
+        val chip = findRowWith(host, name)!!
+        return findText(chip, name)!!
+    }
+
     @Test
     fun tappingACallRowOpensTheEditDialog() {
         seedTwoRides()

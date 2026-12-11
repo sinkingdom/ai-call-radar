@@ -124,6 +124,24 @@
 `CallParser` 는 `출발` 다음 줄의 `바로 길안내` 버튼과 `도착지 확인 중`·`동 수집 대기` 같은 상태 문구를 주소로 읽지 않고,
 `내 반경 500m · 중랑구 묵동` 에서는 머리말을 떼고 `중랑구 묵동` 만 남깁니다.
 
+## 운행일지 스타일 칩 강조 이동 (v1.0.23)
+
+사용자 제보(2026-12-11): 운행 표 · AI 분석 위의 `⚡ 삥 · 🚗 중거리 · 🛣 장거리 · 🔀 믹스` 칩을 눌러도
+**파란 테두리(선택 강조)가 처음 고른 칩에 그대로 붙어** 옮겨 가지 않았습니다.
+
+원인: 그 칩은 `LogbookPanel.buildStyleChips()` 에서 `setup()` 한 번으로만 만들어지고,
+누를 때 도는 `refreshAll()` 은 분석·표만 다시 그리고 **칩의 배경(`bg_style_on`/`bg_style_off`)과 글자색을 다시 철하는 곳이 없었습니다.**
+그래서 계산은 새 기준으로 돌았지만 어떤 칩이 골라졌는지는 화면에 그대로였습니다(웹 `index.html` 은 `renderLog()` 마다 칩을 다시 그려 문제 없음).
+
+수정 —
+- 칩을 만들 때 `StyleChipView`(스타일·뿌리 뷰·이름·설명)로 들고 있고, `syncStyleChips()` 가 지금 고른 스타일만
+  `bg_style_on` + `accent` 글자로, 나머지는 `bg_style_off` + `muted` 글자로 칠합니다(`isSelected`·`contentDescription` 도 함께).
+- `selectStyle(st)` 한 곳으로 모았습니다: 고르기 → `Prefs.setRunStyle` → `syncStyleChips()` → `refreshAll(force = true)`.
+  이미 고른 칩을 다시 눌러도 강조는 그 칩에 남습니다.
+- `refreshAll()` 에서도 `syncStyleChips()` 를 불러, 분석과 칩 상태가 어긋나지 않게 했습니다.
+- 회귀 테스트 `LogbookPanelTest.styleChipHighlightMovesWithEveryTap` — 4칩을 차례로 눌러 강조·글자색·저장 스타일·기준 문구가 따라오는지,
+  같은 칩을 두 번 눌러도 한 칩만 켜져 있는지 봅니다.
+
 ## 운행일지 중복·가짜 줄 정리 (v1.0.22)
 
 사용자 제보(2026-12-11, 스크린샷 `IMG_8923`): 하루 **23건 · 859,360원**으로 매출이 부풀었고, 표 안에
@@ -399,7 +417,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 23 · versionName 1.0.22)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 24 · versionName 1.0.23)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

@@ -148,6 +148,7 @@ class LogbookPanel(private val activity: Activity) {
         lastAnalysis = analysis
 
         renderHero(all, view, rides, analysis)
+        syncStyleChips()
         renderStyleCut()
         renderTable(rides, analysis)
         renderSummaryTable(view, analysis)
@@ -268,46 +269,81 @@ class LogbookPanel(private val activity: Activity) {
 
     // --------------------------------------------------------- style chips
 
+    /** 칩 하나를 이루는 뷰 — 강조를 다시 칠하려고 들고 있는다. */
+    private class StyleChipView(
+        val style: RunStyle,
+        val root: LinearLayout,
+        val name: TextView,
+        val desc: TextView
+    )
+
+    private val styleChips = mutableListOf<StyleChipView>()
+
     private fun buildStyleChips() {
         logStyleHost.removeAllViews()
+        styleChips.clear()
         for (st in RunStyle.values()) {
-            val on = st == style
             val chip = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = activity.getDrawable(if (on) R.drawable.bg_style_on else R.drawable.bg_style_off)
                 setPadding(dp(2), dp(6), dp(2), dp(5))
                 isClickable = true
-                setOnClickListener {
-                    if (style != st) {
-                        style = st
-                        Prefs.setRunStyle(ctx, st)
-                        refreshAll(force = true)
-                    }
-                }
+                setOnClickListener { selectStyle(st) }
             }
             chip.addView(TextView(ctx).apply {
                 text = st.emoji
                 textSize = 14f
                 gravity = Gravity.CENTER
             })
-            chip.addView(TextView(ctx).apply {
+            val name = TextView(ctx).apply {
                 text = st.shortName
                 textSize = 10f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(color(if (on) R.color.accent else R.color.muted))
-            })
-            chip.addView(TextView(ctx).apply {
+            }
+            val desc = TextView(ctx).apply {
                 text = st.desc
                 textSize = 8.5f
                 gravity = Gravity.CENTER
-                setTextColor(color(if (on) R.color.accent else R.color.muted))
-                alpha = 0.8f
-            })
+            }
+            chip.addView(name)
+            chip.addView(desc)
             val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             if (st != RunStyle.values().first()) lp.marginStart = dp(5)
             logStyleHost.addView(chip, lp)
+            styleChips.add(StyleChipView(st, chip, name, desc))
+        }
+        syncStyleChips()
+    }
+
+    /**
+     * 스타일을 고른다 — 기기에 저장하고, 강조를 이 칩으로 옮긴 뒤 분석을 다시 계산한다.
+     * 칩을 눌러도 파란 테두리가 처음 고른 칩에 붙어 있던 원인은, 칩을 setup() 에서 한 번만 만들고
+     * 강조를 다시 칠하는 곳이 없었기 때문이다(v1.0.23 수정).
+     */
+    private fun selectStyle(st: RunStyle) {
+        if (style == st) {
+            syncStyleChips()
+            return
+        }
+        style = st
+        Prefs.setRunStyle(ctx, st)
+        syncStyleChips()
+        refreshAll(force = true)
+    }
+
+    /** 지금 고른 스타일만 파란 테두리(bg_style_on)·파란 글자로 칠한다. */
+    private fun syncStyleChips() {
+        if (styleChips.isEmpty()) return
+        for (chip in styleChips) {
+            val on = chip.style == style
+            chip.root.background = activity.getDrawable(if (on) R.drawable.bg_style_on else R.drawable.bg_style_off)
+            chip.root.isSelected = on
+            chip.root.contentDescription = chip.style.full + " 기준" + if (on) ", 선택됨" else ""
+            val tint = color(if (on) R.color.accent else R.color.muted)
+            chip.name.setTextColor(tint)
+            chip.desc.setTextColor(tint)
+            chip.desc.alpha = if (on) 1f else 0.8f
         }
     }
 
