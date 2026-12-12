@@ -167,6 +167,9 @@ class ReservedCallLogTest {
         assertTrue("배정 화면에는 등급 배지가 없다", !parsed!!.gradeFromScreen)
 
         RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.ASSIGNED, parsed, t, null, null)
+        // v1.0.32 — 운행일지는 완료해야 한 줄이 생긴다.
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.STARTED, null, t + 5 * 60_000L, null, null)
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.COMPLETED, null, t + 30 * 60_000L, null, null)
 
         val e = DrivingLogRepository.entries(ctx).single()
         assertEquals("vip", e.grade)
@@ -185,6 +188,8 @@ class ReservedCallLogTest {
         )
         val parsed = RideParser.parse(screen, CallApp.KAKAO.id, t)!!
         RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.ASSIGNED, parsed, t, null, null)
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.STARTED, null, t + 5 * 60_000L, null, null)
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.COMPLETED, null, t + 30 * 60_000L, null, null)
 
         assertEquals("vip", DrivingLogRepository.entries(ctx).single().grade)
     }
@@ -202,6 +207,8 @@ class ReservedCallLogTest {
         )
         val parsed = RideParser.parse(screen, CallApp.KAKAO.id, t)!!
         RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.ASSIGNED, parsed, t, null, null)
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.STARTED, null, t + 5 * 60_000L, null, null)
+        RideTracker.onScreen(ctx, CallApp.KAKAO.id, RideParser.Stage.COMPLETED, null, t + 30 * 60_000L, null, null)
 
         assertEquals("normal", DrivingLogRepository.entries(ctx).single().grade)
     }

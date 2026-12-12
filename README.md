@@ -540,6 +540,30 @@ v1.0.27 까지 수신 콜과 운행일지가 **서로 다른 규칙**을 들고 
 - 테스트: 완료 시각만 / 시작 시각만 / 0분(완료 < 시작) 제휴 줄 삭제, 1분이라도 달린 제휴 운행 유지,
   v1.0.30 기기에서 v1.0.31 정리 재실행(`PartnerOfferLogTest` 11건).
 
+## ⚡ 운행 시작·운행 완료 순간 포착 + 운행일지는 완료한 콜만 (v1.0.32)
+
+사용자 확정(2026-12-12 08:40~08:43): *"운행 시작을 누르는 순간 잡아줘야지."*, *"아니, 운행 완료."*,
+*"운행 일지에 들어가는 건 운행 완료가 돼야 들어가는 거야. 왜냐면 중간에 운행하다가도 취소할 수 있고,
+뭐 잡았다가도 손님이 빼서 취소할 수도 있거든."*
+
+- **클릭 이벤트로 즉시 포착** — 접근성 설정에 `typeViewClicked` 를 넣고 `notificationTimeout` 을
+  150ms → 50ms 로 줄였습니다. `운행 시작` 을 누르자마자 내비로 넘어가 `운행중` 화면을 한 번도 못 봐도
+  누른 버튼 글자로 시각을 찍습니다(`RideTap`). 완료 버튼(`운행 완료`·`운행 종료`·`완료처리`)도 같습니다.
+  판정은 **누른 노드의 글자로만** 하고, `도착알림`·`배정 완료` 같은 화면 글자와 섞지 않습니다.
+- **보조 안전망 두 가지** — ① `밀어서 운행시작` 처럼 슬라이드 버튼이라 클릭이 안 올 때,
+  `도착알림` 을 거친 콜에서 내비 앱(`KimGiSa`·`tmap.ku`·`nmap`·`kakao.navi`)이 앞으로 나오면 운행 시작으로
+  봅니다(배정 직후 `바로 길안내` 는 제외). ② 운행 중에 콜 대기(콜 받기) 화면으로 돌아오면 `운행 완료` 화면을
+  못 보고 닫았더라도 운행을 마무리합니다.
+- **운행일지는 완료한 콜만** — 배정·운행 시작은 `RideTracker` 의 **임시 추적 한 칸**(`active_ride.json`)일 뿐이고,
+  `DrivingLogRepository` 에는 **운행 완료 순간 한 줄**만 들어갑니다. 진행 중인 콜은 일지·달력·합계에 안 보입니다.
+- **취소는 남기지 않음** — `취소되었습니다`·`배정이 취소` 안내, 운행 시작 전 콜 대기 화면 복귀,
+  운행 시작 전 새 콜 배정은 임시 추적을 버립니다. (`배정취소` 는 배정 완료 화면에 늘 떠 있는 **버튼**이라
+  그 글자만으로는 취소로 보지 않습니다.)
+- **앱 재시작 이어 가기** — 운행 중 앱이 다시 떠도 임시 추적을 파일에서 되살려 완료 때 마무리합니다(12시간 이내).
+- 테스트: 배정·시작만으로 0건 / 완료에 1건, 취소·시작 전 대기 복귀 0건, 운행 중 대기 복귀 1건,
+  시작·완료 클릭 즉시 기록, 도착 후 내비 = 시작 / 배정 직후 내비 = 아님, 버튼 글자 판정, 재시작 이어 가기 등
+  (`RideTrackerTest` 28건). 전체 **458건 통과**.
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -577,7 +601,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 33 · versionName 1.0.31)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 34 · versionName 1.0.32)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

@@ -163,6 +163,75 @@ object ScreenLabels {
     )
 
     /** 이 화면이 `배정되지 않음` 안내인가 — 콜을 잡은 화면도, 새로 뜬 콜도 아니다. */
+    /**
+     * **출발지 도착알림** 화면인가 (v1.0.32).
+     *
+     * 카카오 T 대리는 콜수락 → `도착알림` → `운행시작` → `운행종료` 4단계다. `도착알림` 화면을 거쳤다는 것은
+     * 곧 운행 시작 버튼을 누를 차례라는 뜻이라, 그 뒤 내비 앱이 앞으로 나오면 운행 시작으로 본다
+     * ([RideTap.isNavApp], [com.aicallradar.app.data.RideTracker.onNavOpened]).
+     */
+    private val ARRIVAL_WORDS = listOf(
+        "도착알림", "도착 알림", "고객에게도착", "고객에게 도착", "고객도착", "고객 도착",
+        "출발지도착", "출발지 도착"
+    )
+
+    fun isArrivalNotice(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t.isEmpty()) continue
+            // `밀어서 고객에게 도착알림` 은 **배정 완료 화면에도 떠 있는 다음 단계 버튼**이다.
+            // 그것까지 도착으로 읽으면 배정 직후 `바로 길안내` 내비 전환이 운행 시작으로 오인된다.
+            if (t.contains("밀어서")) continue
+            if (ARRIVAL_WORDS.any { t.contains(it.replace(" ", "")) }) return true
+        }
+        return false
+    }
+
+    /**
+     * **콜이 취소됐다**는 안내인가 (v1.0.32).
+     *
+     * 배정 완료 화면에는 `배정취소` **버튼이 늘 떠 있어서** 그 글자만으로는 취소로 볼 수 없다
+     * (2026-12-12 실기기 캡처: `배정 완료`, `배정취소`, `메뉴`). 그래서 끝난 일을 알리는
+     * 어미(`취소되었습니다`·`취소됐습니다`·`취소 완료`)가 붙은 줄만 취소로 본다.
+     * `배정취소가능` 배지도 여기에 걸리지 않는다.
+     */
+    private val CANCEL_WORDS = listOf(
+        "취소되었", "취소됐", "취소했", "취소하셨", "배정이취소", "배차가취소", "콜이취소", "고객이취소", "고객취소",
+        "취소완료", "취소처리", "취소 처리"
+    )
+
+    fun isCancellationNotice(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t.isEmpty()) continue
+            if (t == "배정취소" || t == "배차취소") continue // 버튼 글자 그대로 — 아직 취소된 것이 아니다
+            if (CANCEL_WORDS.any { t.contains(it.replace(" ", "")) }) return true
+        }
+        return false
+    }
+
+    /**
+     * **콜 대기(콜 받기) 화면**인가 (v1.0.32).
+     *
+     * 2026-12-12 실기기 캡처 `IMG_8956` 의 콜 대기 화면에는 `콜 찾기 종료`(왼쪽 위),
+     * `프로 단독배정 적용중...`, `콜 리스트` 탭이 함께 떠 있다. 그중 **대기 화면에만 있는**
+     * `콜 찾기 종료`·`프로 단독배정` 만 본다 — `콜 리스트` 는 다른 화면에도 탭으로 깔려서 쓰지 않는다.
+     *
+     * 운행 중(`startedAt > 0`)에 이 화면으로 돌아왔다는 것은 `운행 완료` 를 누르고 일지 화면이 아니라
+     * 콜 받기 화면으로 나왔다는 뜻이라, 그때 운행을 마무리한다
+     * ([com.aicallradar.app.data.RideTracker.onCallWaitingScreen]).
+     */
+    private val WAITING_WORDS = listOf("콜찾기종료", "프로단독배정")
+
+    fun isCallWaitingScreen(lines: List<String>): Boolean {
+        for (raw in lines) {
+            val t = raw.replace(" ", "").replace("\u00A0", "")
+            if (t.isEmpty()) continue
+            if (WAITING_WORDS.any { t.contains(it) }) return true
+        }
+        return false
+    }
+
     fun isUnassignedNotice(lines: List<String>): Boolean {
         for (raw in lines) {
             val t = raw.replace(" ", "").replace("\u00A0", "")

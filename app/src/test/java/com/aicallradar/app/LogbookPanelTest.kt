@@ -11,6 +11,7 @@ import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideEntry
 import com.aicallradar.app.data.RunStyle
+import com.aicallradar.app.data.ShiftClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -50,31 +51,33 @@ class LogbookPanelTest {
 
     /** 오늘(근무일 안) 콜 두 건 — 1번 완료 19:25 → 2번 배정 19:47(대기 22분). */
     private fun seedTwoRides() {
-        val now = System.currentTimeMillis()
+        // 근무일(08:00) 안의 고정 시각으로 잡는다 — 아침 8~9시에 테스트를 돌려도
+        // 1번 콜(09:00)이 전날 근무일로 넘어가지 않는다(시간 의존 실패 방지).
+        val base = ShiftClock.shiftStartMs(ShiftClock.shiftDate(System.currentTimeMillis()))
         val first = RideEntry(
             id = "ui-1",
-            acceptedAt = now - 90 * 60_000L,
+            acceptedAt = base + 60 * 60_000L,          // 09:00
             app = "kakao",
             origin = "역삼동",
             destination = "삼성동",
             fare = 18000,
             pickupDistM = 400,
             rideDistKm = 4.2,
-            startedAt = now - 85 * 60_000L,
-            completedAt = now - 65 * 60_000L,
+            startedAt = base + 65 * 60_000L,           // 09:05
+            completedAt = base + 80 * 60_000L,         // 09:20
             grade = "normal"
         )
         val second = RideEntry(
             id = "ui-2",
-            acceptedAt = now - 43 * 60_000L,
+            acceptedAt = base + 102 * 60_000L,         // 09:42 — 앞 콜 완료에서 22분
             app = "kakao",
             origin = "청담동",
             destination = "청담동",
             fare = 9000,
             pickupDistM = 200,
             rideDistKm = 1.8,
-            startedAt = now - 40 * 60_000L,
-            completedAt = now - 30 * 60_000L,
+            startedAt = base + 105 * 60_000L,          // 09:45
+            completedAt = base + 120 * 60_000L,        // 10:00
             grade = "vip"
         )
         DrivingLogRepository.appendIfNew(ctx(), first)

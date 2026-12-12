@@ -13,6 +13,7 @@ import com.aicallradar.app.data.LogCleanup
 import com.aicallradar.app.data.PingClient
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RidePayment
+import com.aicallradar.app.data.RideTap
 import com.aicallradar.app.data.RideTracker
 import com.aicallradar.app.data.ScreenLabels
 import com.aicallradar.app.data.ZoneLocator
@@ -28,6 +29,10 @@ import com.aicallradar.app.parse.RideParser
  * ① 수락된 콜의 화면(배정 완료·운행 중·완료)은 새 수신 콜로 세지 않고 운행일지만 갱신하며,
  * ② 그 밖의 화면 전환은 [CallDedupe] 로 같은 콜인지 가려 한 건으로 합친다.
  * 내가 잡은 콜도 처음 잡았을 때 1건으로 `수신 콜`·`레이더`에 들어간다(빼는 것이 아니다).
+ *
+ * **운행일지는 운행을 마친 콜만**(v1.0.32) — 배정·운행 시작은 [RideTracker] 의 임시 추적일 뿐이고,
+ * `운행 완료`(버튼 클릭·정산 화면·운행 중 대기 화면 복귀)를 확인한 순간 한 줄이 생긴다. 취소된 콜은
+ * 일지에 남지 않는다.
  */
 class CallAccessibilityService : AccessibilityService() {
 
@@ -76,13 +81,33 @@ class CallAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         val eventType = e.eventType
+        val pkg = e.packageName?.toString() ?: return
+
+        // ── 버튼 클릭 — `운행 시작`·`운행 완료` 순간 (v1.0.32) ─────────────────
+        // 화면을 700ms 마다 긁어 읽는 방식은 `운행 시작` 을 누르자마자 내비로 넘어가면 `운행중` 화면을
+        // 한 번도 못 본다(사용자 제보: 운행일지 `운행 —`). 그래서 누른 버튼의 글자를 클릭 이벤트로
+        // 직접 받아 즉시 시각을 찍는다. 클릭은 화면 읽기 제한(쓰로틀)에 걸리지 않게 먼저 처리한다.
+        if (eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            onButtonClicked(e, pkg)
+            return
+        }
+
+        // ── 내비 앱이 앞으로 나옴 — 운행 시작 보조 안전망 (v1.0.32) ──────────────
+        // `밀어서 운행시작` 처럼 슬라이드 버튼은 클릭 이벤트가 오지 않는다. `도착알림` 을 거친 콜에서만
+        // 내비 전환을 운행 시작으로 본다(배정 직후 `바로 길안내` 는 제외, [RideTracker.onNavOpened]).
+        if (RideTap.isNavApp(pkg)) {
+            if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                RideTracker.onNavOpened(this, System.currentTimeMillis())
+            }
+            return
+        }
+
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
         ) {
             return
         }
-        val pkg = e.packageName?.toString() ?: return
         if (!isWatchedPackage(pkg)) return
         // ⚙️ 설정에서 끈 앱은 화면을 읽지도, 기록·알림하지도 않는다.
         val watchedApp = CallApp.ofPackage(pkg)
@@ -115,11 +140,41 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
 
+        // ── 취소된 콜 · 출발지 도착알림 (v1.0.32) ────────────────────────────
+        val logbook = Prefs.logbookEnabled(this)
+        if (logbook && !ScreenLabels.looksLikeLiveOffer(texts)) {
+            if (ScreenLabels.isCancellationNotice(texts)) {
+                // 잡았다가 손님이 빼거나 기사가 취소한 콜 — 운행일지에 넣지 않고 임시 추적을 버린다.
+                RideTracker.onCancelled(this, now)
+                visibleFp = null
+                visibleRecord = null
+                visibleAt = 0L
+                Log.i(TAG, "cancellation notice — draft dropped")
+                return
+            }
+            if (ScreenLabels.isArrivalNotice(texts)) {
+                // 도착알림을 거친 콜은 다음 내비 전환을 운행 시작으로 본다(보조 안전망).
+                RideTracker.onArrivedPickup(this, RideParser.appForPackage(pkg), now)
+            }
+        }
+
         // ── 수락된 콜의 화면(배정 완료 → 운행 중 → 완료) ─────────────────────────
         // 운행일지 시각·거리만 갱신하고, 새 수신 콜로는 세지 않는다.
         val stage = rideStageOf(texts)
         if (stage != null) {
             onRideScreen(stage, texts, pkg, now)
+            return
+        }
+
+        // ── 콜 대기(콜 받기) 화면으로 복귀 (v1.0.32) ─────────────────────────
+        // 운행 중이던 콜이면 `운행 완료` 화면을 못 보고 닫았더라도 여기서 일지를 마무리하고,
+        // 운행 시작 전이던 콜이면 취소된 것으로 보고 버린다.
+        if (logbook && !looksLikeOffer(texts) && ScreenLabels.isCallWaitingScreen(texts)) {
+            RideTracker.onCallWaitingScreen(this, now)
+            visibleFp = null
+            visibleRecord = null
+            visibleAt = 0L
+            Log.i(TAG, "call waiting screen — ride bookkeeping done")
             return
         }
 
@@ -379,6 +434,69 @@ class CallAccessibilityService : AccessibilityService() {
             lng = null,
             tsMs = now
         )
+    }
+
+    /**
+     * 기사 앱에서 버튼을 누른 순간 — **누른 노드의 글자로만** 판정한다 (v1.0.32).
+     *
+     * 화면에 깔린 다른 글자(`도착알림`, `배정 완료`)와 헷갈리지 않게 하려고 [event.text] 와
+     * 누른 노드(자식 포함)의 text·contentDescription 만 본다. 읽기만 하고 누르지는 않는다.
+     */
+    private fun onButtonClicked(e: AccessibilityEvent, pkg: String) {
+        val app = CallApp.ofPackage(pkg) ?: return
+        if (!Prefs.isAppEnabled(this, app.id)) return
+        if (!Prefs.logbookEnabled(this)) return
+        val labels = clickedLabels(e)
+        if (labels.isEmpty()) return
+        val kind = RideTap.kindOfAll(labels) ?: return
+        val now = System.currentTimeMillis()
+        when (kind) {
+            RideTap.Kind.ARRIVED -> RideTracker.onArrivedPickup(this, app.id, now)
+            RideTap.Kind.STARTED -> RideTracker.onStartTap(this, app.id, now)
+            RideTap.Kind.COMPLETED -> {
+                // 로지 `상세배차정보` 의 `완료처리` 버튼은 배정 직후 화면에도 떠 있다 — 운행을 시작한
+                // 콜일 때만 완료로 본다(실수로 스친 탭이 0분 운행 줄을 만들지 않게).
+                if (labels.any { RideTap.isAmbiguousComplete(it) } && !RideTracker.hasStarted()) {
+                    Log.i(TAG, "완료처리 tapped before start — ignored")
+                    return
+                }
+                RideTracker.onCompleteTap(this, app.id, now)
+            }
+        }
+        Log.i(TAG, "button click → $kind ($pkg)")
+    }
+
+    /**
+     * 클릭 이벤트에서 누른 버튼의 글자를 모은다.
+     *
+     * 버튼 컨테이너를 누르면 글자가 자식 TextView 에 있는 경우가 있어, 이벤트 글자 + 누른 노드의
+     * text·contentDescription + 자식 몇 개까지만 본다(화면 전체를 훑지 않는다).
+     */
+    private fun clickedLabels(e: AccessibilityEvent): List<String> {
+        val out = ArrayList<String>(6)
+        fun add(s: CharSequence?) {
+            val t = s?.toString()?.trim() ?: return
+            if (t.isNotEmpty() && out.size < 8 && !out.contains(t)) out.add(t)
+        }
+        try {
+            for (t in e.text) add(t)
+            val src = e.source ?: return out
+            add(src.text)
+            add(src.contentDescription)
+            val n = src.childCount
+            for (i in 0 until minOf(n, 6)) {
+                val child = try {
+                    src.getChild(i)
+                } catch (t: Throwable) {
+                    null
+                } ?: continue
+                add(child.text)
+                add(child.contentDescription)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "clicked labels read failed", t)
+        }
+        return out
     }
 
     override fun onInterrupt() {
