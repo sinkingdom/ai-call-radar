@@ -579,6 +579,32 @@ v1.0.27 까지 수신 콜과 운행일지가 **서로 다른 규칙**을 들고 
 - 테스트: 도착알림 화면을 거친 뒤 내비가 앞으로 나와도 `startedAt` 이 찍히지 않고 `운행 시작` 버튼을
   눌러야 찍히는 회귀 — 접근성 서비스에 내비 앱 창 이벤트를 직접 넣어 확인(`RideTrackerTest`). 전체 **457건 통과**.
 
+## 🔒 접근성은 대리 앱 4종만 읽는다 — OS 잠금 (v1.0.34)
+
+접근성 서비스는 지금까지 **모든 앱**의 접근성 이벤트를 받았습니다(서비스가 안에서 걸러 내는 구조).
+v1.0.34 부터는 `accessibility_service_config.xml` 의 `android:packageNames` 로 잠가, 안드로이드 OS 가
+**대리 기사용 앱 4종 패키지의 이벤트만** 서비스에 전달합니다 — 카카오톡·금융 앱 같은 다른 앱의 화면 내용은
+서비스가 애초에 받지 않습니다.
+
+잠금 목록(2026-12-12 플레이 스토어에서 앱마다 확인):
+
+| 앱 | 패키지 | 스토어 표기 |
+|---|---|---|
+| 카카오T 대리 | `com.kakao.wheel.driver` | 카카오 T 대리 기사용 |
+| 티맵 대리 | `com.tmapmobility.drive.driver` | 티맵 대리 기사님 (3.8.3) |
+| 로지 | `com.logisoft.Logi4`·`Logi5`·`SmartDual1` | 로지D1 · 로지D2 · 로지분할 |
+| 콜마너 | `com.callmanerdriver2sharp1`~`4` | 콜마너 · 콜마너2 · 콜마너3 · 콜마너4 |
+
+- **콜마너4(`com.callmanerdriver2sharp4`) 추가** — 스토어에 기사용으로 올라와 있는데 감시 목록에 없었습니다.
+- **카카오 T 택시(`com.kakao.taxi.driver`) 제외** — 스토어에서 확인한 이 패키지는 **카카오 T 택시 기사용**이라,
+  들어오면 택시 콜이 대리 콜로 운행일지에 쌓입니다. v1.0.33 까지 기본 감시 목록에 있었습니다.
+- **두 목록은 같아야 합니다** — `Prefs.DEFAULT_PACKAGES` 와 설정 XML 의 `packageNames` 가 어긋나면 한쪽에만
+  있는 앱의 콜이 조용히 안 잡힙니다. `AccessibilityPackageLockTest` 7건이 두 목록의 일치·중복 없음·
+  모든 이름이 4종으로 판정되는지·내비/택시/픽커가 빠졌는지·이벤트 종류(창 상태·내용·글자·클릭)가 남았는지를 검사합니다.
+- **업데이트 뒤 한 번 껐다 켜기** — 접근성 서비스 설정은 서비스가 다시 붙을 때 읽힙니다. 앱 업데이트로 서비스가
+  재시작되지만, 잠금이 바로 적용되지 않으면 설정 > 접근성 > AI 콜레이더를 껐다 켜면 됩니다.
+- 전체 **464건 통과**(v1.0.33 457건 + 잠금 테스트 7건).
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -616,7 +642,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 35 · versionName 1.0.33)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 36 · versionName 1.0.34)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)

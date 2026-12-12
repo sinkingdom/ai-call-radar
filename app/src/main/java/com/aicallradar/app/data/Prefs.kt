@@ -9,16 +9,28 @@ object Prefs {
     const val DEFAULT_SERVER = "http://175.45.201.150:8082"
 
     /**
-     * 감시할 기사 앱 패키지 — 판올림에 따라 이름이 늘어나는 계열도 있다(아래 CallApp.ofPackage 가 보충한다).
+     * 감시할 기사 앱 패키지 — **접근성 서비스가 OS 차원에서 받아 주는 목록과 같아야 한다**(v1.0.34).
      *
-     * 카카오 대리는 `com.kakao.wheel.driver`(대리 기사용)이고, `com.kakao.taxi.driver` 는 예전 드라이버 앱이다.
-     * 둘 다 기본으로 감시한다(v1.0.14).
+     * `res/xml/accessibility_service_config.xml` 의 `android:packageNames` 가 이 목록으로 잠겨 있어,
+     * 여기 없는 앱의 접근성 이벤트는 안드로이드가 서비스에 아예 전달하지 않는다. 두 목록이 어긋나면
+     * (한쪽에만 있는 패키지) 그 앱의 콜이 조용히 안 잡히므로, `AccessibilityPackageLockTest` 가
+     * 두 목록이 같은지·모든 이름이 [CallApp] 으로 판정되는지 검사한다.
+     *
+     * 2026-12-12 플레이 스토어에서 기사용 앱 4종의 실제 패키지를 하나씩 확인해 확정했다:
+     *  - 카카오T 대리 기사용 `com.kakao.wheel.driver`
+     *  - 티맵 대리 기사님 `com.tmapmobility.drive.driver` (3.8.3)
+     *  - 로지 `com.logisoft.Logi4`(로지D1) · `com.logisoft.Logi5`(로지D2) · `com.logisoft.SmartDual1`(로지분할)
+     *  - 콜마너 `com.callmanerdriver2sharp1`(콜마너) · `2`(콜마너2) · `3`(콜마너3) · `4`(콜마너4)
+     *
+     * `com.kakao.taxi.driver` 는 **카카오 T 택시 기사용**이라서 뺐다 — 대리 콜이 아니라 택시 콜이
+     * 들어와 운행일지를 오염시킨다(v1.0.33까지는 감시 목록에 있었다).
      * 통합 앱 카카오 T 픽커(`com.kakaomobility.flexer`)는 퀵·배송 콜이 섞여 오므로 넣지 않는다(2026-12-10 사용자 지정).
      */
     const val DEFAULT_PACKAGES =
-        "com.kakao.wheel.driver,com.kakao.taxi.driver," +
+        "com.kakao.wheel.driver," +
             "com.tmapmobility.drive.driver,com.logisoft.Logi4,com.logisoft.Logi5,com.logisoft.SmartDual1," +
-            "com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3"
+            "com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3," +
+            "com.callmanerdriver2sharp4"
 
     val DEFAULT_APPS: Set<String> = setOf("kakao", "tmap", "colma", "logi")
     /**

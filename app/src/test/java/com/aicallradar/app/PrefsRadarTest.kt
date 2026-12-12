@@ -177,12 +177,14 @@ class PrefsRadarTest {
      * 기본 감시 패키지에 카카오 T 대리 실제 패키지가 들어 있어야 한다 —
      * v1.0.13 까지 `com.kakao.taxi.driver` 만 있어 대리 콜·운행일지가 0건으로 남았다(2026-12-10 실기기 확인).
      * 카카오 T 픽커(`com.kakaomobility.flexer`)는 퀵·배송 콜이 섞여 기본값에 넣지 않는다.
+     * v1.0.34 부터 `com.kakao.taxi.driver` 는 기본값에서 뺐다 — 플레이 스토어에서 확인한 그 패키지는
+     * **카카오 T 택시 기사용**이라 택시 콜이 대리 콜로 들어온다(접근성 잠금 목록에서도 제외).
      */
     @Test
     fun defaultPackagesCoverKakaoWheelDriverOnly() {
         val defaults = Prefs.packages(ctx)
         assertTrue(defaults.contains("com.kakao.wheel.driver"))
-        assertTrue(defaults.contains("com.kakao.taxi.driver"))
+        assertFalse(defaults.contains("com.kakao.taxi.driver"))
         assertTrue(defaults.contains("com.logisoft.SmartDual1"))
         assertFalse(defaults.contains("com.kakaomobility.flexer"))
         assertEquals(CallApp.KAKAO, CallApp.ofPackage("com.kakao.wheel.driver"))

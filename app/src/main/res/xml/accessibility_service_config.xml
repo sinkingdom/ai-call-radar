@@ -1,8 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  android:packageNames — 감시할 대리 기사용 앱 4종의 패키지만 남긴다(v1.0.34).
+
+  이 속성이 없으면 안드로이드는 **모든 앱**의 접근성 이벤트를 서비스로 보낸다. 여기에 목록을 적으면
+  OS 가 그 패키지들의 이벤트만 전달하고, 카카오톡·금융 앱 같은 다른 앱의 화면 내용은 서비스가
+  애초에 받지 않는다.
+
+  목록은 app/src/main/java/com/aicallradar/app/data/Prefs.kt 의 DEFAULT_PACKAGES 와 **글자 하나까지
+  같아야 한다** — 한쪽에만 있는 패키지는 그 앱의 콜이 조용히 안 잡힌다.
+  AccessibilityPackageLockTest 가 두 목록의 일치를 검사한다.
+
+  2026-12-12 플레이 스토어에서 확인한 실제 패키지:
+    카카오T 대리 기사용  com.kakao.wheel.driver
+    티맵 대리 기사님     com.tmapmobility.drive.driver
+    로지                com.logisoft.Logi4 (로지D1) · com.logisoft.Logi5 (로지D2) · com.logisoft.SmartDual1 (로지분할)
+    콜마너              com.callmanerdriver2sharp1 (콜마너) · 2 · 3 · 4
+  카카오 T 택시 기사용(com.kakao.taxi.driver)은 대리 앱이 아니라 넣지 않는다.
+  카카오 T 픽커(com.kakaomobility.flexer)는 퀵·배송 콜이 섞여 오므로 넣지 않는다.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewTextChanged|typeViewClicked"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
-    android:notificationTimeout="50" />
+    android:notificationTimeout="50"
+    android:packageNames="com.kakao.wheel.driver,com.tmapmobility.drive.driver,com.logisoft.Logi4,com.logisoft.Logi5,com.logisoft.SmartDual1,com.callmanerdriver2sharp1,com.callmanerdriver2sharp2,com.callmanerdriver2sharp3,com.callmanerdriver2sharp4" />
