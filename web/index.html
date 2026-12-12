@@ -1339,6 +1339,7 @@
   .hb-tip { transform: translate(-50%, calc(-100% - 13px)); min-width: 176px; max-width: 258px; padding: 8px 9px;
     border-radius: 11px; background: rgba(11, 15, 23, 0.97); border: 1px solid var(--accent); color: var(--text);
     font-size: 11px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6); z-index: 9; }
+  .hb-tip.below { transform: translate(-50%, 13px); }
   .hb-tip-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
     font-weight: 900; margin-bottom: 4px; }
   .hb-tip-h button { border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800;
@@ -6419,7 +6420,15 @@ function showHomeTip(c) {
   closeHomeTip();
   if (!hbKMap || !window.kakao) return;
   const box = document.createElement('div');
-  box.className = 'hb-tip';
+  /* 핀이 지도 위쪽에 있으면 툴팁을 아래로 편다 — 위로 띄우면 지도 밖으로 잘린다. */
+  let below = false;
+  try {
+    const proj = hbKMap.getProjection();
+    const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(c.lat, c.lng));
+    const el = document.getElementById('hbMap');
+    below = pt.y < (el ? el.clientHeight / 2 : 150);
+  } catch (e) {}
+  box.className = 'hb-tip' + (below ? ' below' : '');
   const head = document.createElement('div');
   head.className = 'hb-tip-h';
   const title = document.createElement('b');
@@ -6455,7 +6464,7 @@ function showHomeTip(c) {
   hbTipOverlay = new kakao.maps.CustomOverlay({
     position: new kakao.maps.LatLng(c.lat, c.lng),
     content: box,
-    yAnchor: 1.0,
+    yAnchor: below ? 0 : 1.0,
     zIndex: 20
   });
   hbTipOverlay.setMap(hbKMap);
