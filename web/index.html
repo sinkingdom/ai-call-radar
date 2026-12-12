@@ -1329,6 +1329,17 @@
   .hb-input::placeholder { color: var(--muted); font-weight: 600; }
   .hb-go { flex: 0 0 auto; border: 1px solid var(--accent); background: var(--accent); color: #06131f; border-radius: 10px;
     padding: 9px 13px; font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer; }
+  /* 권역 탭 7개 + 그 권역의 도착지 칩(가나다 순) — 복귀 교통편과 같은 묶음(v1.0.36) */
+  .hb-regions { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 9px 1px 0; }
+  .hb-regions::-webkit-scrollbar { display: none; }
+  .hb-region { flex-shrink: 0; white-space: nowrap; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); border-radius: 9px; padding: 6px 9px; font-family: inherit; font-size: 11px; font-weight: 800;
+    cursor: pointer; }
+  .hb-region em { font-style: normal; margin-left: 4px; font-size: 9.5px; font-weight: 800; color: var(--muted); opacity: .85; }
+  .hb-region.on { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
+  .hb-region.on em { color: #bae6fd; opacity: 1; }
+  .hb-chips { flex-wrap: wrap; overflow: visible; }
+  .hb-chips .z-chip { min-width: 56px; text-align: center; }
   .hb-pin { transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900;
     background: rgba(11, 15, 23, 0.9); border: 2px solid #34d399; color: #eafff6; cursor: pointer;
@@ -1917,7 +1928,8 @@
                  aria-label="목표 도착지" onkeydown="if(event.key==='Enter'){event.preventDefault();setHomeDest(this.value);}">
           <button class="hb-go" type="button" onclick="setHomeDest(document.getElementById('hbInput').value)">찾기</button>
         </div>
-        <div class="z-chips" id="hbChips"></div>
+        <div class="hb-regions" id="hbRegions" role="tablist" aria-label="귀가 콜 권역"></div>
+        <div class="z-chips hb-chips" id="hbChips" role="group" aria-label="귀가 콜 도착지"></div>
 
         <div class="z-map-box" style="margin-top:9px;">
           <div id="hbMap" role="region" aria-label="귀가 콜 출발지 지도"></div>
@@ -2332,7 +2344,7 @@ function showTab(id, el) {
   if (id === 'log') { renderLog(); retRender(true); }
   if (id === 'zones') {
     ensureZoneMap();
-    if (zoneViewMode === 'home') { ensureHomeMap(); loadHomebound(true); }
+    if (zoneViewMode === 'home') { ensureHomeMap(); renderHomeChips(); loadHomebound(true); }
     else loadZoneAnalysis(true);
   }
 }
@@ -5991,6 +6003,32 @@ function zoneVerifyRender() {
    서버 `/api/analysis/homebound` 가 구·동 단위로 집계하고, 서버에 못 닿으면
    앱(WebView)의 기기 기록(`AICallRadarNative.homebound`)로 같은 모양을 만들어 보여 준다. */
 const HB_CHIP_DEFAULT = ['오산', '동탄', '수원', '인천', '분당', '일산', '강남', '평택'];
+/* 🏠 귀가 콜 빠른 칩 — 복귀 교통편과 **같은 7개 권역**(서울·인천·부천·경기 남부·중부·서부·북부)으로
+   묶고, 권역 안은 **가나다 순**으로 보여 준다(v1.0.36). 칩 값은 서버 `dest` 부분일치 검색어라
+   `수지`는 `수지구 성복동`도, `광주`는 `광주시 신현동`도 잡는다(공백·기호 무시).
+   `인기`는 서버가 내려 주는 자주 간 도착지(d.chips)를 그대로 쓰고, 경기·인천은 2026-12 현재
+   기초자치단체 이름(인천 2군 9구: 제물포·영종·서해·검단구)에 맞춰 두었다. */
+const HB_REGIONS = [
+  { n: '인기',    hint: '자주 가는 곳', chips: null },
+  { n: '서울',    hint: '25개 구', chips: ['강남', '강동', '강북', '강서', '관악', '광진', '구로', '금천', '노원',
+    '도봉', '동대문', '동작', '마포', '서대문', '서초', '성동', '성북', '송파', '양천', '영등포', '용산', '은평',
+    '종로', '중구', '중랑'] },
+  { n: '인천',    hint: '2군 9구', chips: ['강화', '계양', '검단', '남동', '미추홀', '부평', '서해', '연수', '영종',
+    '옹진', '제물포'] },
+  { n: '부천',    hint: '3개 구', chips: ['부천', '소사', '오정', '원미'] },
+  { n: '경기 남부', hint: '수원·성남·용인', chips: ['광주', '기흥', '동탄', '분당', '성남', '수원', '수지', '안성',
+    '여주', '영통', '오산', '용인', '이천', '정자', '평택', '하남', '화성'] },
+  { n: '경기 중부', hint: '안양·군포·의왕', chips: ['과천', '군포', '금정', '산본', '안양', '의왕', '평촌'] },
+  { n: '경기 서부', hint: '안산·시흥·광명', chips: ['고잔', '광명', '김포', '시흥', '안산'] },
+  { n: '경기 북부', hint: '고양·의정부·남양주', chips: ['가평', '고양', '구리', '남양주', '동두천', '양주', '양평',
+    '연천', '의정부', '일산', '파주', '포천'] }
+];
+let hbRegion = (function () {
+  try {
+    const v = localStorage.getItem('aicall_hb_region') || '';
+    return HB_REGIONS.some(g => g.n === v) ? v : '인기';
+  } catch (e) { return '인기'; }
+})();
 let zoneViewMode = (function () {
   try { return localStorage.getItem('aicall_zone_mode') === 'home' ? 'home' : 'zones'; } catch (e) { return 'zones'; }
 })();
@@ -6049,6 +6087,7 @@ function setZoneView(mode) {
   applyZoneViewMode();
   if (m === 'home') {
     ensureHomeMap();
+    renderHomeChips();
     loadHomebound(true);
   } else {
     ensureZoneMap();
@@ -6153,10 +6192,42 @@ function renderHomeView(reset) {
   drawHomeMap(reset);
 }
 
+/* 권역 탭 + 그 권역의 도착지 칩 — 두 곳 모두 가나다 순. 인기 탭만 서버 칩을 쓴다. */
+function hbRegionGroup(name) {
+  return HB_REGIONS.find(g => g.n === name) || HB_REGIONS[0];
+}
+function hbRegionChips(name) {
+  const g = hbRegionGroup(name);
+  if (!g.chips) return null;
+  return g.chips.slice().sort((a, b) => a.localeCompare(b, 'ko'));
+}
+function hbPopularChips() {
+  return (hbData && hbData.chips && hbData.chips.length) ? hbData.chips : HB_CHIP_DEFAULT;
+}
+function setHomeRegion(name) {
+  if (!HB_REGIONS.some(g => g.n === name)) return;
+  if (name === hbRegion) return;
+  hbRegion = name;
+  try { localStorage.setItem('aicall_hb_region', name); } catch (e) {}
+  renderHomeChips();
+}
 function renderHomeChips() {
+  if (!HB_REGIONS.some(g => g.n === hbRegion)) hbRegion = '인기';
+  const tabs = document.getElementById('hbRegions');
+  if (tabs) {
+    tabs.innerHTML = HB_REGIONS.map(function (g) {
+      const n = (hbRegionChips(g.n) || hbPopularChips()).length;
+      const on = g.n === hbRegion;
+      return '<button type="button" class="hb-region' + (on ? ' on' : '') + '" role="tab"' +
+        ' aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="hbChips"' +
+        ' title="' + hbEscAttr(g.hint) + '" onclick="setHomeRegion(\'' + hbEscAttr(g.n) + '\')">' +
+        escHtml(g.n) + '<em>' + n + '</em></button>';
+    }).join('');
+  }
   const el = document.getElementById('hbChips');
   if (!el) return;
-  const chips = (hbData && hbData.chips && hbData.chips.length) ? hbData.chips : HB_CHIP_DEFAULT;
+  const chips = hbRegionChips(hbRegion) || hbPopularChips();
+  el.setAttribute('aria-label', hbRegion + ' 도착지');
   el.innerHTML = chips.map(c =>
     '<button type="button" class="z-chip' + (c === hbDest ? ' on' : '') + '" onclick="setHomeDest(\'' +
     hbEscAttr(c) + '\')">' + escHtml(c) + '</button>').join('');
