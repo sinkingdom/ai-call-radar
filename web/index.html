@@ -1352,6 +1352,15 @@
     border-radius: 11px; background: rgba(11, 15, 23, 0.97); border: 1px solid var(--accent); color: var(--text);
     font-size: 11px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6); z-index: 9; }
   .hb-tip.below { transform: translate(-50%, 13px); }
+  /* 핀 상세 박스는 핀 옆이 아니라 지금 보이는 지도 한가운데에 (v1.0.37)
+     — CustomOverlay로 핀에 붙이면 위·옆으로 밀리거나 가장자리에서 잘린다. */
+  .hb-tip.centered { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(280px, calc(100% - 28px)); min-width: 0; max-width: none; max-height: calc(100% - 28px);
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; z-index: 30;
+    background: rgba(11, 15, 23, 0.985); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62); }
+  .hb-tip[hidden] { display: none; }
+  .hb-svg-pin { cursor: pointer; }
+  .hb-svg-pin.sel { stroke: #ffffff; stroke-width: 3.5; fill-opacity: 0.62; }
   .hb-tip-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
     font-weight: 900; margin-bottom: 4px; }
   .hb-tip-h button { border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800;
@@ -1931,10 +1940,11 @@
         <div class="hb-regions" id="hbRegions" role="tablist" aria-label="귀가 콜 권역"></div>
         <div class="z-chips hb-chips" id="hbChips" role="group" aria-label="귀가 콜 도착지"></div>
 
-        <div class="z-map-box" style="margin-top:9px;">
+        <div class="z-map-box" id="hbMapBox" style="margin-top:9px;">
           <div id="hbMap" role="region" aria-label="귀가 콜 출발지 지도"></div>
           <div class="z-fallback" id="hbFallback" hidden></div>
           <div class="z-map-empty" id="hbMapEmpty" hidden></div>
+          <div class="hb-tip centered" id="hbTipBox" role="dialog" aria-label="귀가 콜 상세" hidden></div>
           <div class="z-map-note">핀 = 그 콜이 뜬 자리 · 누르면 출발·도착·요금</div>
         </div>
         <div class="z-foot" id="hbLead"></div>
@@ -6047,7 +6057,7 @@ let hbSelOrigin = '';
 let hbShowAll = false;
 let hbKMap = null;
 let hbKLayers = [];
-let hbTipOverlay = null;
+let hbSel = null;             // 마지막으로 누른 핀 { lat, lng, n } — 다시 그려도 강조를 유지한다
 let hbMapReady = false;
 let hbMapFailed = false;
 let hbPts = [];
@@ -6166,6 +6176,7 @@ function hbFetchFailed() {
 function renderHomeView(reset) {
   const d = hbData;
   if (!d) return;
+  closeHomeTip();   /* 다른 도착지·기간으로 바뀌면 이전 핀 상세는 닫는다 */
   const totalEl = document.getElementById('hbTotal');
   if (totalEl) totalEl.textContent = Number(d.count || 0).toLocaleString('ko-KR');
   const range = document.getElementById('hbRange');
@@ -6392,6 +6403,7 @@ function setHomeBucket(b) {
 
 function selectHomeOrigin(name) {
   hbSelOrigin = (name || '') === hbSelOrigin ? '' : name;
+  closeHomeTip();   /* 다른 동네로 지도를 옴기면 핀 상세는 닫는다 */
   renderHomeOrigins();
   if (hbSelOrigin && hbKMap) {
     const o = ((hbData && hbData.origins) || []).find(x => x.name === hbSelOrigin);
@@ -6428,6 +6440,8 @@ function ensureHomeMap() {
           clearTimeout(hbIdleT);
           hbIdleT = setTimeout(hbDrawPins, 140);
         });
+        /* 지도 빈 곳을 누르면 상세 박스를 닫는다. */
+        kakao.maps.event.addListener(hbKMap, 'click', function () { closeHomeTip(); });
         hbMapReady = true;
         drawHomeMap(true);
       } catch (e) {
@@ -6444,14 +6458,21 @@ function ensureHomeMap() {
 function clearHomeLayers() {
   hbKLayers.forEach(l => { try { l.setMap(null); } catch (e) {} });
   hbKLayers = [];
-  closeHomeTip();
+}
+
+function hbTipBoxEl() { return document.getElementById('hbTipBox'); }
+
+/** 지도 위 핀 강조를 한 개만 남긴다(카카오 CustomOverlay 핀·폴백 SVG 핀 공통). */
+function hbMarkSel(el) {
+  document.querySelectorAll('.hb-pin.sel, .hb-svg-pin.sel').forEach(n => n.classList.remove('sel'));
+  if (el) el.classList.add('sel');
 }
 
 function closeHomeTip() {
-  if (hbTipOverlay) {
-    try { hbTipOverlay.setMap(null); } catch (e) {}
-    hbTipOverlay = null;
-  }
+  const box = hbTipBoxEl();
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  hbSel = null;
+  document.querySelectorAll('.hb-pin.sel, .hb-svg-pin.sel').forEach(n => n.classList.remove('sel'));
 }
 
 /** 좌표를 약 250m 칸으로 묶는다 — 같은 자리에서 뜬 콜 수십 개를 핀 하나로. */
@@ -6489,19 +6510,18 @@ function hbPinClass(c) {
   return '';
 }
 
-function showHomeTip(c) {
+/* 핀을 누르면 핀 옆이 아니라 **지금 보고 있는 지도 한가운데**에 상세 박스를 띄운다 (v1.0.37).
+   카카오 CustomOverlay로 핀에 붙이면 transform이 겹쳐 위·옆으로 밀리고 가장자리에서 잘리므로,
+   `.z-map-box` 안의 절대 위치 오버레이(#hbTipBox)에 그린다 — 지도도 스크롤도 움직이지 않는다. */
+function showHomeTip(c, pinEl) {
+  const box = hbTipBoxEl();
+  if (!c) return;
+  if (!box) return;
   closeHomeTip();
-  if (!hbKMap || !window.kakao) return;
-  const box = document.createElement('div');
-  /* 핀이 지도 위쪽에 있으면 툴팁을 아래로 편다 — 위로 띄우면 지도 밖으로 잘린다. */
-  let below = false;
-  try {
-    const proj = hbKMap.getProjection();
-    const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(c.lat, c.lng));
-    const el = document.getElementById('hbMap');
-    below = pt.y < (el ? el.clientHeight / 2 : 150);
-  } catch (e) {}
-  box.className = 'hb-tip' + (below ? ' below' : '');
+  hbSel = { lat: c.lat, lng: c.lng, n: c.n || (c.pts ? c.pts.length : 1) };
+  hbMarkSel(pinEl);
+  box.innerHTML = '';
+  box.className = 'hb-tip centered';
   const head = document.createElement('div');
   head.className = 'hb-tip-h';
   const title = document.createElement('b');
@@ -6511,11 +6531,11 @@ function showHomeTip(c) {
   x.type = 'button';
   x.setAttribute('aria-label', '닫기');
   x.textContent = '×';
-  x.onclick = closeHomeTip;
+  x.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); closeHomeTip(); };
   head.appendChild(title);
   head.appendChild(x);
   box.appendChild(head);
-  const rows = c.pts.slice().sort((a, b) => String(b.d + b.t).localeCompare(String(a.d + a.t)));
+  const rows = (c.pts || []).slice().sort((a, b) => String(b.d + b.t).localeCompare(String(a.d + a.t)));
   rows.slice(0, 5).forEach(p => {
     const row = document.createElement('div');
     row.className = 'hb-tip-row';
@@ -6534,13 +6554,8 @@ function showHomeTip(c) {
     more.textContent = '외 ' + (rows.length - 5) + '건';
     box.appendChild(more);
   }
-  hbTipOverlay = new kakao.maps.CustomOverlay({
-    position: new kakao.maps.LatLng(c.lat, c.lng),
-    content: box,
-    yAnchor: below ? 0 : 1.0,
-    zIndex: 20
-  });
-  hbTipOverlay.setMap(hbKMap);
+  box.hidden = false;
+  box.scrollTop = 0;
 }
 
 function drawHomeMap(reset) {
@@ -6623,9 +6638,14 @@ function hbDrawPins() {
   clusters.sort((a, b) => a.n - b.n).forEach(c => {
     const el = document.createElement('div');
     el.className = 'hb-pin ' + hbPinClass(c) + (c.n === 1 ? ' one' : '');
+    /* 지도가 다시 그려져도 방금 누른 핀의 강조는 그대로 */
+    if (hbSel && Math.abs(hbSel.lat - c.lat) < 1e-9 && Math.abs(hbSel.lng - c.lng) < 1e-9) el.classList.add('sel');
     el.textContent = c.n > 1 ? String(c.n) : '•';
     el.title = c.multi ? (c.n + '건 · 눌러서 보기') : (c.n + '건 · ' + (c.top || ''));
-    el.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); showHomeTip(c); };
+    el.onclick = function (ev) {
+      if (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (ev.preventDefault) ev.preventDefault(); }
+      showHomeTip(c, el);
+    };
     const ov = new kakao.maps.CustomOverlay({
       position: new kakao.maps.LatLng(c.lat, c.lng),
       content: el,
@@ -6662,19 +6682,33 @@ function drawHomeFallback() {
     svg += '<line x1="0" y1="' + (i * H / 5) + '" x2="' + W + '" y2="' + (i * H / 5) + '"/>';
   }
   svg += '</g>';
-  clusters.forEach(c => {
+  clusters.forEach((c, ci) => {
     const color = c.avg >= 40000 ? '#f87171' : (c.avg >= 20000 ? '#fb923c' : '#34d399');
     const r = Math.max(7, Math.min(26, 7 + Math.sqrt(c.n) * 4));
     const x = px(c), y = py(c);
-    svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + color +
+    const sel = (hbSel && Math.abs(hbSel.lat - c.lat) < 1e-9 && Math.abs(hbSel.lng - c.lng) < 1e-9) ? ' sel' : '';
+    svg += '<circle class="hb-svg-pin' + sel + '" data-i="' + ci + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) +
+      '" r="' + r.toFixed(1) + '" fill="' + color +
       '" fill-opacity="0.35" stroke="' + color + '" stroke-width="2"/>';
     if (c.n > 1) {
-      svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">' + c.n + '</text>';
+      svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle" pointer-events="none">' + c.n + '</text>';
     }
   });
   svg += '</svg>';
   box.innerHTML = svg;
   box.hidden = false;
+  /* 폴백 지도에서도 핀을 누르면 같은 한가운데 박스가 뜨고, 빈 곳을 누르면 닫힌다. */
+  if (!box.dataset.tipClose) {
+    box.dataset.tipClose = '1';
+    box.addEventListener('click', function () { closeHomeTip(); });
+  }
+  box.querySelectorAll('circle.hb-svg-pin').forEach(ci => {
+    ci.addEventListener('click', function (ev) {
+      if (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (ev.preventDefault) ev.preventDefault(); }
+      const c = clusters[Number(ci.getAttribute('data-i'))];
+      if (c) showHomeTip(c, ci);
+    });
+  });
 }
 
 /* 열어 둔 동안 1분마다 새 콜을 반영한다(탭이 보일 때만). */
