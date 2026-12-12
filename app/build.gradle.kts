@@ -59,8 +59,8 @@ android {
         applicationId = "com.aicallradar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.0.32"
+        versionCode = 35
+        versionName = "1.0.33"
     }
 
     signingConfigs {

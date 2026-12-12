@@ -92,15 +92,12 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
 
-        // ── 내비 앱이 앞으로 나옴 — 운행 시작 보조 안전망 (v1.0.32) ──────────────
-        // `밀어서 운행시작` 처럼 슬라이드 버튼은 클릭 이벤트가 오지 않는다. `도착알림` 을 거친 콜에서만
-        // 내비 전환을 운행 시작으로 본다(배정 직후 `바로 길안내` 는 제외, [RideTracker.onNavOpened]).
-        if (RideTap.isNavApp(pkg)) {
-            if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                RideTracker.onNavOpened(this, System.currentTimeMillis())
-            }
-            return
-        }
+        // ── 내비 앱 화면은 읽지 않고 지나간다 (v1.0.33) ───────────────────────────
+        // 내비 앱이 앞으로 나온 것은 **운행 시작이 아니다**. 기사는 콜을 잡고 손님에게 가는 길에
+        // 도착지·경로를 보려고 `운행 시작` 전에 내비를 먼저 켤 수 있다(사용자 확정 2026-12-12 09:11:
+        // "근데 내비는 먼저 켤 수도 있어, 운행 시작하기 전에."). v1.0.32 는 `도착알림` 뒤의 내비 전환을
+        // 운행 시작으로 봤는데, 그러면 아직 손님을 태우지도 않았는데 운행 시각이 찍혔다.
+        if (RideTap.isNavApp(pkg)) return
 
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
@@ -140,22 +137,16 @@ class CallAccessibilityService : AccessibilityService() {
             return
         }
 
-        // ── 취소된 콜 · 출발지 도착알림 (v1.0.32) ────────────────────────────
+        // ── 콜이 취소된 화면 (v1.0.32) ───────────────────────────────────
+        // 잡았다가 손님이 빼거나 기사가 취소한 콜 — 운행일지에 넣지 않고 임시 추적을 버린다.
         val logbook = Prefs.logbookEnabled(this)
-        if (logbook && !ScreenLabels.looksLikeLiveOffer(texts)) {
-            if (ScreenLabels.isCancellationNotice(texts)) {
-                // 잡았다가 손님이 빼거나 기사가 취소한 콜 — 운행일지에 넣지 않고 임시 추적을 버린다.
-                RideTracker.onCancelled(this, now)
-                visibleFp = null
-                visibleRecord = null
-                visibleAt = 0L
-                Log.i(TAG, "cancellation notice — draft dropped")
-                return
-            }
-            if (ScreenLabels.isArrivalNotice(texts)) {
-                // 도착알림을 거친 콜은 다음 내비 전환을 운행 시작으로 본다(보조 안전망).
-                RideTracker.onArrivedPickup(this, RideParser.appForPackage(pkg), now)
-            }
+        if (logbook && !ScreenLabels.looksLikeLiveOffer(texts) && ScreenLabels.isCancellationNotice(texts)) {
+            RideTracker.onCancelled(this, now)
+            visibleFp = null
+            visibleRecord = null
+            visibleAt = 0L
+            Log.i(TAG, "cancellation notice — draft dropped")
+            return
         }
 
         // ── 수락된 콜의 화면(배정 완료 → 운행 중 → 완료) ─────────────────────────
@@ -451,7 +442,8 @@ class CallAccessibilityService : AccessibilityService() {
         val kind = RideTap.kindOfAll(labels) ?: return
         val now = System.currentTimeMillis()
         when (kind) {
-            RideTap.Kind.ARRIVED -> RideTracker.onArrivedPickup(this, app.id, now)
+            // `도착알림` 은 운행 시작 전 단계다 — 시각을 찍지 않는다(v1.0.33).
+            RideTap.Kind.ARRIVED -> Unit
             RideTap.Kind.STARTED -> RideTracker.onStartTap(this, app.id, now)
             RideTap.Kind.COMPLETED -> {
                 // 로지 `상세배차정보` 의 `완료처리` 버튼은 배정 직후 화면에도 떠 있다 — 운행을 시작한

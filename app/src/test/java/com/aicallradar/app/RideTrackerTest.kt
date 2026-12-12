@@ -1,6 +1,7 @@
 package com.aicallradar.app
 
 import android.content.Context
+import android.view.accessibility.AccessibilityEvent
 import com.aicallradar.app.data.DrivingLogRepository
 import com.aicallradar.app.data.Prefs
 import com.aicallradar.app.data.RideEntry
@@ -16,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -173,7 +175,7 @@ class RideTrackerTest {
         assertEquals(t0 + 3 * 60_000L, e.acceptedAt)
     }
 
-    // ------------------------------------------------ 버튼 클릭·내비 보조 (v1.0.32)
+    // ----------------------------- 버튼 클릭 (v1.0.32) · 내비 전환은 시작 아님 (v1.0.33)
 
     @Test
     fun rideStartTapRecordsStartedAtImmediately() {
@@ -208,26 +210,41 @@ class RideTrackerTest {
         assertEquals(1, DrivingLogRepository.entries(ctx).size)
     }
 
+    /**
+     * 내비 앱이 화면 앞으로 나와도 운행 시작이 아니다 (v1.0.33).
+     *
+     * 사용자 확정(2026-12-12 09:11): *"근데 내비는 먼저 켤 수도 있어, 운행 시작하기 전에. 콜 잡고 가면서
+     * 손님의 거기 도착지 나오잖아. 그러면 먼저 하거든. 내비를."* — `도착알림` 을 거친콜도 마찬가지다.
+     * 운행 시작은 `운행 시작` 버튼을 누르거나 `운행중` 화면을 본 순간에만 찍힌다.
+     */
     @Test
-    fun navAfterArrivalStartsTheRide() {
+    fun navAppInFrontIsNeverARideStart() {
         val t0 = at(19, 30)
         RideTracker.onScreen(ctx, "kakao", RideParser.Stage.ASSIGNED, parsed(), t0, null, null)
-        RideTracker.onArrivedPickup(ctx, "kakao", t0 + 8 * 60_000L)
-        // 슬라이드 버튼이라 클릭 이벤트가 없었고, 화면은 곧바로 내비로 넘어갔다.
-        RideTracker.onNavOpened(ctx, t0 + 9 * 60_000L)
-        assertEquals(t0 + 9 * 60_000L, RideTracker.activeEntry()!!.startedAt)
+        // 배정 직후 `바로 길안내` 로 내비를 열었다.
+        navToFront("com.kakao.navi")
+        assertEquals(0L, RideTracker.activeEntry()!!.startedAt)
 
-        RideTracker.onCompleteTap(ctx, "kakao", t0 + 39 * 60_000L)
-        assertEquals(t0 + 9 * 60_000L, DrivingLogRepository.entries(ctx).single().startedAt)
+        // 손님에게 가는 길에 도착알림을 보내고 다시 내비로 돌아갔다 — 아직 태우지 않았다.
+        RideTracker.onScreen(ctx, "kakao", RideParser.Stage.ASSIGNED, parsed(), t0 + 8 * 60_000L, null, null)
+        navToFront("com.skt.tmap.ku")
+        assertEquals("내비 전환은 운행 시작이 아니다", 0L, RideTracker.activeEntry()!!.startedAt)
+        assertFalse(RideTracker.hasStarted())
+        assertTrue(DrivingLogRepository.entries(ctx).isEmpty())
+
+        // `운행 시작` 버튼을 누른 순간에만 찍힌다.
+        RideTracker.onStartTap(ctx, "kakao", t0 + 10 * 60_000L)
+        assertEquals(t0 + 10 * 60_000L, RideTracker.activeEntry()!!.startedAt)
+        assertTrue(RideTracker.hasStarted())
     }
 
-    @Test
-    fun navRightAfterAssignmentIsNotRideStart() {
-        val t0 = at(19, 40)
-        RideTracker.onScreen(ctx, "kakao", RideParser.Stage.ASSIGNED, parsed(), t0, null, null)
-        // 배정 직후 `바로 길안내` 로 내비를 열었다 — 운행 시작이 아니다.
-        RideTracker.onNavOpened(ctx, t0 + 60_000L)
-        assertEquals(0L, RideTracker.activeEntry()!!.startedAt)
+    /** 접근성 서비스가 받는 그 이벤트 — 내비 앱 창이 앞으로 나온 순간. */
+    private fun navToFront(pkg: String) {
+        val service = Robolectric.buildService(CallAccessibilityService::class.java).create().get()
+        val ev = AccessibilityEvent.obtain()
+        ev.eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ev.packageName = pkg
+        service.onAccessibilityEvent(ev)
     }
 
     @Test
@@ -288,16 +305,13 @@ class RideTrackerTest {
     }
 
     @Test
-    fun arrivalNoticeIsRecognised() {
-        assertTrue(ScreenLabels.isArrivalNotice(listOf("도착알림 완료", "출발지 도착", "대기중")))
-        assertTrue(ScreenLabels.isArrivalNotice(listOf("도착알림 완료")))
-        // `밀어서 고객에게 도착알림` 은 배정 완료 화면에도 떠 있는 다음 단계 **버튼**이다.
-        assertFalse(ScreenLabels.isArrivalNotice(listOf("밀어서 고객에게 도착알림")))
-        assertFalse(
-            ScreenLabels.isArrivalNotice(
-                listOf("배정 완료", "묵동", "소망어린이공원", "밀어서 고객에게 도착알림", "출발지에 도착하시면 도착완료 해주세요.")
-            )
-        )
+    fun arrivalNoticeScreenIsNotRideStart() {
+        // `도착알림` 화면은 배정 화면이다 — 운행 시작도 완료도 아니다.
+        val t0 = at(18, 0)
+        track(rideScreen(), "kakao", RideParser.Stage.ASSIGNED, t0)
+        track(rideScreen("도착알림 완료", "출발지 도착", "대기중"), "kakao", RideParser.Stage.ASSIGNED, t0 + 8 * 60_000L)
+        assertEquals(0L, RideTracker.activeEntry()!!.startedAt)
+        assertFalse(RideTracker.hasStarted())
     }
 
     // ------------------------------------------------ 거리·대기

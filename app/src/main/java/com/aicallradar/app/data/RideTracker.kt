@@ -17,7 +17,9 @@ import kotlin.math.roundToInt
  * 완료를 확인했을 때 한 번에 저장한다. 배정만 하고 취소된 콜은 일지에 흔적을 남기지 않는다.
  *
  * - **배정**: 잡힌 화면을 처음 본 시각 = 배정시각. 그때의 GPS 도 같이 들고 있는다.
- * - **운행 시작**: `운행중` 화면, `운행 시작` **버튼 클릭**, 도착알림 뒤 내비 전환 중 먼저 온 것.
+ * - **운행 시작**: `운행중`·`운행시작`·`탑승완료`·`픽업완료` 화면, 또는 `운행 시작`·`탑승완료`·`픽업완료`
+ *   **버튼 클릭**. **내비 앱 전환은 운행 시작이 아니다** — 기사는 콜을 잡고 손님에게 가는 길에
+ *   도착지를 보려고 `운행 시작` 전에 내비를 먼저 켤 수 있다(사용자 확정 2026-12-12 09:11, v1.0.33).
  * - **운행 완료**: `운행완료`·`운행종료`·`완료처리` 버튼 클릭, `정산` 화면, 또는 운행 중에 콜 대기 화면 복귀.
  * - **취소**: `배정취소` 안내·시작 전 대기 화면 복귀·시작 전 새 콜 배정 → 임시 추적을 버린다.
  *
@@ -46,9 +48,7 @@ object RideTracker {
         /** 배정 순간의 누적 주행거리(m) — 배정후이동 계산 기준. -1 이면 모름(앱 재시작). */
         val pathAtAssign: Double,
         /** 운행 시작 순간의 누적 주행거리(m). -1 이면 아직 시작 전. */
-        var pathAtStart: Double,
-        /** `도착알림` 을 거쳤는가 — 배정 직후 `바로 길안내` 내비와 구분하는 표시. */
-        var arrivedAtPickup: Boolean = false
+        var pathAtStart: Double
     )
 
     private val lock = Any()
@@ -136,7 +136,7 @@ object RideTracker {
         }
     }
 
-    // ------------------------------------------------- 버튼 클릭·화면 전환 (v1.0.32)
+    // --------------------------------------------------------- 버튼 클릭 (v1.0.32)
 
     /**
      * `운행 시작` 버튼을 누른 순간 ([com.aicallradar.app.data.RideTap.Kind.STARTED]).
@@ -156,46 +156,6 @@ object RideTracker {
     fun onCompleteTap(c: Context, appId: String, nowMs: Long) {
         val loc = ZoneLocator.lastLocation(c)
         onScreen(c, appId, RideParser.Stage.COMPLETED, null, nowMs, loc?.first, loc?.second)
-    }
-
-    /**
-     * 출발지 `도착알림` 을 보낸 화면 — 다음에 내비가 열리면 운행 시작으로 본다.
-     * 운행 시각을 찍지는 않는다.
-     */
-    fun onArrivedPickup(c: Context, appId: String, nowMs: Long) {
-        synchronized(lock) {
-            ensureLoaded(c)
-            val cur = active ?: return
-            if (cur.entry.app != appId || cur.entry.completedAt > 0L) return
-            cur.arrivedAtPickup = true
-            if (nowMs > cur.lastSeen) cur.lastSeen = nowMs
-            saveDraft(c)
-        }
-    }
-
-    /**
-     * 내비 앱이 화면 앞으로 나왔다 ([RideTap.isNavApp]).
-     *
-     * **보조 안전망**: `운행 시작` 이 밀어서(슬라이드) 작동하는 버튼이라 클릭 이벤트가 오지 않을 때,
-     * `도착알림` 을 거친 콜에서 내비로 넘어갔으면 운행 시작으로 본다.
-     * 배정 직후 `바로 길안내` 로 내비를 연 경우(`arrivedAtPickup == false`)는 제외한다.
-     */
-    fun onNavOpened(c: Context, nowMs: Long) {
-        synchronized(lock) {
-            ensureLoaded(c)
-            val cur = active ?: return
-            if (cur.entry.completedAt > 0L) return
-            if (cur.entry.startedAt > 0L) {
-                if (nowMs > cur.lastSeen) cur.lastSeen = nowMs
-                return
-            }
-            if (!cur.arrivedAtPickup) {
-                Log.i(TAG, "nav opened before arrival notice — not a ride start")
-                return
-            }
-            Log.i(TAG, "nav opened after arrival notice — ride started")
-            onStarted(c, cur.entry.app, nowMs, null, null)
-        }
     }
 
     /**
@@ -550,7 +510,6 @@ object RideTracker {
             val o = JSONObject()
             o.put("entry", cur.entry.toJson())
             o.put("last_seen", cur.lastSeen)
-            o.put("arrived", cur.arrivedAtPickup)
             File(c.filesDir, DRAFT_FILE).writeText(o.toString())
         } catch (t: Throwable) {
             Log.w(TAG, "draft save failed", t)
@@ -579,8 +538,7 @@ object RideTracker {
                     e,
                     o.optLong("last_seen", e.acceptedAt),
                     -1.0,
-                    -1.0,
-                    o.optBoolean("arrived", false)
+                    -1.0
                 )
                 ZoneLocator.holdForRide(c)
                 Log.i(TAG, "draft resumed: ${e.origin} → ${e.destination} (시작 ${if (e.startedAt > 0) "O" else "X"})")

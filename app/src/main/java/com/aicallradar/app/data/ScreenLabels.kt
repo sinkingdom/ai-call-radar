@@ -164,30 +164,6 @@ object ScreenLabels {
 
     /** 이 화면이 `배정되지 않음` 안내인가 — 콜을 잡은 화면도, 새로 뜬 콜도 아니다. */
     /**
-     * **출발지 도착알림** 화면인가 (v1.0.32).
-     *
-     * 카카오 T 대리는 콜수락 → `도착알림` → `운행시작` → `운행종료` 4단계다. `도착알림` 화면을 거쳤다는 것은
-     * 곧 운행 시작 버튼을 누를 차례라는 뜻이라, 그 뒤 내비 앱이 앞으로 나오면 운행 시작으로 본다
-     * ([RideTap.isNavApp], [com.aicallradar.app.data.RideTracker.onNavOpened]).
-     */
-    private val ARRIVAL_WORDS = listOf(
-        "도착알림", "도착 알림", "고객에게도착", "고객에게 도착", "고객도착", "고객 도착",
-        "출발지도착", "출발지 도착"
-    )
-
-    fun isArrivalNotice(lines: List<String>): Boolean {
-        for (raw in lines) {
-            val t = raw.replace(" ", "").replace("\u00A0", "")
-            if (t.isEmpty()) continue
-            // `밀어서 고객에게 도착알림` 은 **배정 완료 화면에도 떠 있는 다음 단계 버튼**이다.
-            // 그것까지 도착으로 읽으면 배정 직후 `바로 길안내` 내비 전환이 운행 시작으로 오인된다.
-            if (t.contains("밀어서")) continue
-            if (ARRIVAL_WORDS.any { t.contains(it.replace(" ", "")) }) return true
-        }
-        return false
-    }
-
-    /**
      * **콜이 취소됐다**는 안내인가 (v1.0.32).
      *
      * 배정 완료 화면에는 `배정취소` **버튼이 늘 떠 있어서** 그 글자만으로는 취소로 볼 수 없다

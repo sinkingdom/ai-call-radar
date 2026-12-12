@@ -564,6 +564,21 @@ v1.0.27 까지 수신 콜과 운행일지가 **서로 다른 규칙**을 들고 
   시작·완료 클릭 즉시 기록, 도착 후 내비 = 시작 / 배정 직후 내비 = 아님, 버튼 글자 판정, 재시작 이어 가기 등
   (`RideTrackerTest` 28건). 전체 **458건 통과**.
 
+## ✂️ 내비 전환은 운행 시작이 아니다 (v1.0.33)
+
+사용자 확정(2026-12-12 09:11): *"근데 내비는 먼저 켤 수도 있어, 운행 시작하기 전에. 콜 잡고 가면서
+손님의 거기 도착지 나오잖아. 그러면 먼저 하거든. 내비를."*
+
+- **v1.0.32 의 내비 보조 안전망 제거** — `도착알림` 뒤에 내비 앱(`KimGiSa`·`tmap.ku`·`nmap`·`kakao.navi`)이
+  앞으로 나오면 운행 시작으로 보던 규칙을 없앴습니다. 손님에게 가는 길에 도착지를 보려고 내비를 먼저 켜면
+  아직 태우지도 않았는데 `운행 시작` 시각이 찍혔습니다(`RideTracker.onNavOpened`·`arrivedAtPickup` 삭제).
+- **운행 시작은 두 가지로만** — ① `운행 시작`·`탑승완료`·`픽업완료` **버튼 클릭**(`TYPE_VIEW_CLICKED`),
+  ② `운행중`·`운행시작`·`탑승완료`·`픽업완료` **화면 포착**. 접근성 서비스는 내비 앱 화면을 읽지 않고 지나갑니다.
+- **그대로 두는 것** — 운행 중에 콜 대기(콜 받기) 화면으로 돌아오면 운행을 마무리하는 보조 안전망,
+  `운행 완료` 버튼·정산 화면·취소 처리는 v1.0.32 그대로입니다.
+- 테스트: 도착알림 화면을 거친 뒤 내비가 앞으로 나와도 `startedAt` 이 찍히지 않고 `운행 시작` 버튼을
+  눌러야 찍히는 회귀 — 접근성 서비스에 내비 앱 창 이벤트를 직접 넣어 확인(`RideTrackerTest`). 전체 **457건 통과**.
+
 ## 빌드
 
 **지금 받을 수 있는 APK**: [Releases · v0.1-test · AI-Call-Radar-v1010.apk](https://github.com/sinkingdom/ai-call-radar/releases/download/v0.1-test/AI-Call-Radar-v1010.apk)
@@ -601,7 +616,7 @@ gradle :app:assembleDebug
 export JAVA_HOME=/workspace/.toolchain/jdk-17.0.21.1+2
 export GRADLE_USER_HOME=/workspace/.toolchain/gradle-home
 /workspace/.toolchain/gradle-8.7/bin/gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
-# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 34 · versionName 1.0.32)
+# 결과: app/build/outputs/bundle/release/app-release.aab (versionCode 35 · versionName 1.0.33)
 ```
 
 ### 알림 문구 (v1.0.5 ~ v1.0.6)
