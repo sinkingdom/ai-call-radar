@@ -4,6 +4,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -19,8 +23,13 @@ import com.aicallradar.app.data.CallLogStore
 import com.aicallradar.app.data.DongGeocoder
 import com.aicallradar.app.data.FloatingBarText
 import com.aicallradar.app.data.Prefs
+import com.aicallradar.app.data.RankTier
 import com.aicallradar.app.data.TrialManager
 import com.aicallradar.app.data.ZoneLocator
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /** 화면 위에 얇은 레이더 바를 띄우는 포그라운드 서비스. */
@@ -63,6 +72,15 @@ class FloatingBarService : Service() {
         }
     }
 
+    /** AI 예상 순위(4단계) — 서버 요약을 60초에 한 번만 받아 둔다. */
+    @Volatile
+    private var rankTier: RankTier? = null
+    @Volatile
+    private var rankAt = 0L
+    private val net = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "float-rank").also { it.isDaemon = true }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Notifier.ensureChannels(this)
@@ -91,6 +109,10 @@ class FloatingBarService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        try {
+            net.shutdownNow()
+        } catch (_: Exception) {
+        }
         removeBar()
         isRunning = false
         super.onDestroy()
@@ -203,13 +225,90 @@ class FloatingBarService : Service() {
         val enabled = Prefs.enabledApps(this)
         val counts = FloatingBarText.counts(records, enabled, now, FloatingBarText.WINDOW_MS)
         val dong = FloatingBarText.dongOrDefault(currentDong(), Prefs.lastDong(this))
-        label?.text = FloatingBarText.label(
+        refreshRank()
+        val tier = rankTier
+        val text = FloatingBarText.label(
             dong = dong,
             enabled = enabled,
             counts = counts,
             radius = Prefs.radiusLabel(this),
-            tier = compactTier()
+            tier = compactTier(),
+            rankTier = RankTier.labelOf(tier)
         )
+        val tv = label ?: return
+        if (tier == null) {
+            tv.text = text
+        } else {
+            // 순위 단계만 그 단계 색으로 — 나머지는 기본 글자색.
+            val sp = SpannableString(text)
+            val i = text.lastIndexOf(tier.label)
+            if (i >= 0) {
+                sp.setSpan(
+                    ForegroundColorSpan(tier.color), i, i + tier.label.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+            tv.text = sp
+        }
+    }
+
+    /**
+     * 서버 `/api/summary` 의 내 반경 집계로 AI 예상 순위 단계를 갱신한다(60초에 한 번).
+     *
+     * 순번 숫자는 화면에 쓰지 않는다 — [RankTier] 가 4단계 말로 바꿔 준다.
+     * 서버에 못 닿으면 마지막으로 받은 단계를 그대로 둔다.
+     */
+    private fun refreshRank() {
+        val now = System.currentTimeMillis()
+        if (now - rankAt < 60_000L) return
+        val loc = try {
+            ZoneLocator.lastLocation(this)
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val base = Prefs.serverUrl(this).trim().trimEnd('/')
+        if (base.isEmpty()) return
+        rankAt = now
+        val url = base + "/api/summary?lat=" + loc.first + "&lng=" + loc.second +
+            "&radius=" + Prefs.distLimitMeters(this)
+        net.execute {
+            val text = httpGet(url)
+            if (text != null) {
+                val tier = try {
+                    RankTier.fromSummary(JSONObject(text).optJSONObject("near"))
+                } catch (_: Exception) {
+                    null
+                }
+                if (tier != null && tier != rankTier) {
+                    rankTier = tier
+                    handler.post { refresh() }
+                }
+            }
+        }
+    }
+
+    private fun httpGet(url: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 3000
+                readTimeout = 3000
+                setRequestProperty("Accept", "application/json")
+            }
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** 바에 넣을 짧은 등급 이름 — 긴 배지(`PRO 무료 체험 D-6`)는 앱별 건수를 밀어낸다. */

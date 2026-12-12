@@ -214,7 +214,9 @@ class CallAccessibilityService : AccessibilityService() {
         )
         if (known != null) {
             val zone = ZoneLocator.currentZone(this)
-            val fresh = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts)
+            val here = ZoneLocator.lastLocation(this)
+            val fresh = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts,
+                lat = here?.first, lng = here?.second)
             val merged = CallDedupe.enrich(known, fresh)
             if (merged != known) CallLogStore.update(this, merged)
             visibleFp = parsed.fp
@@ -231,7 +233,8 @@ class CallAccessibilityService : AccessibilityService() {
         ZoneLocator.bumpForCall(this)
         val zone = ZoneLocator.currentZone(this)
         val loc = ZoneLocator.lastLocation(this)
-        val record = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts)
+        val record = buildRecord(now, e.eventTime, pkg, parsed, zone?.id ?: "unknown", texts,
+            lat = loc?.first, lng = loc?.second)
 
         visibleFp = parsed.fp
         visibleRecord = record
@@ -262,7 +265,9 @@ class CallAccessibilityService : AccessibilityService() {
         pkg: String,
         parsed: CallParser.Parsed,
         zoneId: String,
-        texts: List<String>
+        texts: List<String>,
+        lat: Double? = null,
+        lng: Double? = null
     ): CallRecord = CallRecord(
         id = now.toString() + "-" + parsed.fp,
         receivedAt = now,
@@ -279,7 +284,9 @@ class CallAccessibilityService : AccessibilityService() {
         fp = parsed.fp,
         zoneId = zoneId,
         raw = texts.joinToString(" | ").take(400),
-        etaMin = parsed.etaMin
+        etaMin = parsed.etaMin,
+        lat = lat,
+        lng = lng
     )
 
     /** 이 화면이 콜 생애주기의 어디인가 — 콜 화면이 아니거나 콜 뜨는 화면이면 null. */
@@ -365,7 +372,9 @@ class CallAccessibilityService : AccessibilityService() {
             fp = ride.fp,
             zoneId = zone?.id ?: "unknown",
             raw = texts.joinToString(" | ").take(400),
-            etaMin = CallParser.etaOf(texts.joinToString(" "))
+            etaMin = CallParser.etaOf(texts.joinToString(" ")),
+            lat = loc?.first,
+            lng = loc?.second
         )
         // 받지 않기로 한 등급(기본: 제휴(070))은 배정 완료 화면에서도 수신 콜로 남기지 않는다(v1.0.19).
         if (!Prefs.wantsCallType(this, record.type)) return

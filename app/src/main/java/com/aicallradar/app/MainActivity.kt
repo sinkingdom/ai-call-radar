@@ -748,6 +748,8 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             s.safeBrowsingEnabled = true
         }
+        // 서버에 못 닿을 때 기기 기록(최근 30일)으로 `🏠 귀가 콜 찾기`를 그리는 다리 (v1.0.35).
+        w.addJavascriptInterface(HomeboundBridge(this), HomeboundBridge.NAME)
         w.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
                 origin: String?,

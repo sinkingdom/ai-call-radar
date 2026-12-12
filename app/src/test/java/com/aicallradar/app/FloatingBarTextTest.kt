@@ -129,6 +129,21 @@ class FloatingBarTextTest {
     }
 
     @Test
+    fun `AI 예상 순위 단계는 앱별 건수 뒤 등급 앞에 들어간다`() {
+        val counts = FloatingBarText.counts(listOf(call("kakao")), setOf("kakao"), now)
+        assertEquals(
+            "📍 대치4동 · 🔥 500m 최근 30분 카 1 · 최상위권 · 무료 체험",
+            FloatingBarText.label("대치4동", setOf("kakao"), counts, radius = "500m",
+                tier = "무료 체험", rankTier = "최상위권")
+        )
+        // 단계를 아직 모르면 그 자리만 빠진다(숫자로 대신 채우지 않는다).
+        assertEquals(
+            "📍 대치4동 · 🔥 500m 최근 30분 카 1 · 무료 체험",
+            FloatingBarText.label("대치4동", setOf("kakao"), counts, radius = "500m", tier = "무료 체험")
+        )
+    }
+
+    @Test
     fun `반경과 등급이 없으면 그 자리만 빠진다`() {
         val counts = FloatingBarText.counts(listOf(call("logi")), setOf("logi"), now)
         assertEquals("📍 현위치 최근 30분 로 1", FloatingBarText.label(null, setOf("logi"), counts))

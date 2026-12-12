@@ -92,7 +92,10 @@ data class CallRecord(
     val zoneId: String,
     val raw: String,
     /** 콜 카드에 찍힌 `약 32분 운행` 의 분(分) — 없으면 null. */
-    val etaMin: Int? = null
+    val etaMin: Int? = null,
+    /** 콜이 뜬 순간의 내 좌표 — 귀가 콜 찾기 지도 핀(v1.0.35). 옛 기록은 null. */
+    val lat: Double? = null,
+    val lng: Double? = null
 ) {
     fun typeLabel(): String = CallType.fromId(type).labelFor(app)
 
@@ -115,6 +118,8 @@ data class CallRecord(
         o.put("zone", zoneId)
         o.put("raw", raw)
         etaMin?.let { o.put("eta", it) }
+        lat?.let { o.put("la", it) }
+        lng?.let { o.put("ln", it) }
         val arr = JSONArray()
         for (b in badges) arr.put(b)
         o.put("badges", arr)
@@ -147,7 +152,9 @@ data class CallRecord(
                 fp = o.optString("fp", ""),
                 zoneId = o.optString("zone", "unknown"),
                 raw = o.optString("raw", ""),
-                etaMin = if (o.has("eta") && !o.isNull("eta")) o.optInt("eta").takeIf { it > 0 } else null
+                etaMin = if (o.has("eta") && !o.isNull("eta")) o.optInt("eta").takeIf { it > 0 } else null,
+                lat = if (o.has("la") && !o.isNull("la")) o.optDouble("la").takeIf { !it.isNaN() } else null,
+                lng = if (o.has("ln") && !o.isNull("ln")) o.optDouble("ln").takeIf { !it.isNaN() } else null
             )
         }
     }

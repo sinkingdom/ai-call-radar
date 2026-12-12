@@ -259,6 +259,18 @@
     border: 1px solid var(--border);
   }
   .rank-num { font-size: 24px; font-weight: 800; color: var(--warn); line-height: 1.05; }
+  /* AI 예상 순위 4단계 (v1.0.35) — 숫자 대신 말+색. 24px 자리에 네 글자가 들어가게 줄인다. */
+  .rank-num.rank-word { font-size: 16px; letter-spacing: -0.3px; }
+  .rank-word.top { color: var(--good); }
+  .rank-word.high { color: #38bdf8; }
+  .rank-word.mid { color: var(--warn); }
+  .rank-word.low { color: var(--muted); }
+  .rank-pill { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 1px 7px;
+    font-size: 10px; font-weight: 900; border: 1px solid currentColor; }
+  .rank-pill.top { color: #34d399; background: rgba(52, 211, 153, 0.14); }
+  .rank-pill.high { color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+  .rank-pill.mid { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+  .rank-pill.low { color: #94a3b8; background: rgba(148, 163, 184, 0.14); }
   .rank-label { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
   /* 켜 둔 앱별 AI 분석 순번 — 앱마다 테두리 박스를 한 칸씩(2개면 2칸, 4개면 4칸).
      앱이 하나뿐이면 위 큰 순번과 같은 값이라 줄 자체를 숨긴다(render 에서 display:none). */
@@ -1255,6 +1267,7 @@
   .z-map-box { position: relative; height: 300px; border-radius: 14px; overflow: hidden;
     border: 1px solid var(--border); background: radial-gradient(circle at 50% 45%, #162235 0%, #0b1019 100%); }
   #zoneMap { width: 100%; height: 100%; }
+  #hbMap { width: 100%; height: 100%; }
   .z-fallback { position: absolute; inset: 0; }
   .z-fallback[hidden] { display: none; }
   .z-fallback svg { display: block; width: 100%; height: 100%; }
@@ -1304,6 +1317,63 @@
   .z-empty { padding: 18px 6px 14px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
   .z-empty b { color: var(--text); }
   .z-foot { margin-top: 8px; font-size: 10px; color: var(--muted); line-height: 1.5; }
+  /* ===== 🏠 귀가 콜 찾기 (v1.0.35) — 도착지 → 출발지 역분석 ===== */
+  .z-modes { display: flex; gap: 6px; margin: 0 0 10px; }
+  .z-mode { flex: 1; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    border-radius: 11px; padding: 9px 6px; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .z-mode.on { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
+  .hb-search { display: flex; gap: 6px; margin: 9px 0 2px; }
+  .hb-input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 10px; padding: 9px 11px; font-family: inherit; font-size: 13px; font-weight: 700; }
+  .hb-input::placeholder { color: var(--muted); font-weight: 600; }
+  .hb-go { flex: 0 0 auto; border: 1px solid var(--accent); background: var(--accent); color: #06131f; border-radius: 10px;
+    padding: 9px 13px; font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer; }
+  .hb-pin { transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900;
+    background: rgba(11, 15, 23, 0.9); border: 2px solid #34d399; color: #eafff6; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+  .hb-pin.orange { border-color: #fb923c; }
+  .hb-pin.red { border-color: #f87171; }
+  .hb-pin.one { min-width: 16px; height: 16px; padding: 0; font-size: 0; }
+  .hb-pin.sel { background: var(--accent); color: #06131f; border-color: #fff; }
+  .hb-tip { transform: translate(-50%, calc(-100% - 13px)); min-width: 176px; max-width: 258px; padding: 8px 9px;
+    border-radius: 11px; background: rgba(11, 15, 23, 0.97); border: 1px solid var(--accent); color: var(--text);
+    font-size: 11px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6); z-index: 9; }
+  .hb-tip-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
+    font-weight: 900; margin-bottom: 4px; }
+  .hb-tip-h button { border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800;
+    cursor: pointer; line-height: 1; padding: 0 2px; }
+  .hb-tip-row { display: flex; align-items: baseline; gap: 5px; padding: 2px 0; border-top: 1px solid rgba(148, 163, 184, 0.16); }
+  .hb-tip-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #dbeafe; }
+  .hb-tip-row em { font-style: normal; font-weight: 800; color: #fbbf24; }
+  .hb-tip-row i { font-style: normal; font-size: 9.5px; color: var(--muted); font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .hb-tip-more { margin-top: 4px; font-size: 9.5px; color: var(--muted); }
+  .hb-origins { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .hb-origin { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 7px; padding: 7px 8px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: pointer; }
+  .hb-origin.sel { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+  .hb-rank { font-size: 11px; font-weight: 900; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .hb-origin .nm { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-origin .meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .hb-bar { height: 3px; border-radius: 2px; background: var(--accent); margin-top: 4px; opacity: 0.7; }
+  .hb-cnt { text-align: right; font-size: 13px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+  .hb-cnt em { display: block; font-style: normal; font-size: 9.5px; color: var(--muted); font-weight: 700; }
+  .hb-more { margin-top: 7px; text-align: center; }
+  .hb-more button { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  table.hb-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+  table.hb-t th { font-size: 9.5px; font-weight: 800; color: var(--muted); padding: 5px 2px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.28); text-align: center; }
+  table.hb-t th:first-child { text-align: left; padding-left: 4px; }
+  table.hb-t td { padding: 5px 2px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); text-align: center;
+    color: var(--muted); font-variant-numeric: tabular-nums; }
+  table.hb-t td:first-child { text-align: left; padding-left: 4px; color: var(--text); font-size: 10px;
+    font-family: "JetBrains Mono", ui-monospace, monospace; white-space: nowrap; }
+  table.hb-t td.n { font-weight: 800; color: var(--text); }
+  table.hb-t tr.alt td { background: rgba(148, 163, 184, 0.04); }
+  table.hb-t tr.total td { border-top: 1px solid rgba(148, 163, 184, 0.3); border-bottom: 0; font-weight: 800; color: var(--text); }
+  .hb-tbar { width: 100%; height: 8px; border-radius: 3px; background: rgba(148, 163, 184, 0.12); overflow: hidden; }
+  .hb-tbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #38bdf8, #22d3ee); }
 
 </style>
 </head>
@@ -1352,7 +1422,7 @@
         </div>
         <div class="rank-badge">
           <div class="rank-num mono" id="myRankNum">—</div>
-          <div class="rank-label">AI 분석 순번 <span id="myRankApp" style="opacity:.85"></span></div>
+          <div class="rank-label">AI 예상 순위 <span id="myRankApp" style="opacity:.85"></span></div>
           <div class="rank-label" id="myRankSample" style="opacity:.75">표본 없음</div>
           <div class="rank-tier" id="myRankTier">일반 기사 기준</div>
         </div>
@@ -1462,7 +1532,7 @@
       </div>
     </div>
 
-    <div class="rank-note"><span id="rankNoteTier">일반 기사 기준</span> AI 분석 순번(추정) · 받을 수 없는 콜(카카오 프리미엄·로지·콜마너 법인)은 순위에서 제외 · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
+    <div class="rank-note"><span id="rankNoteTier">일반 기사 기준</span> AI 예상 순위(추정) · 받을 수 없는 콜(카카오 프리미엄·로지·콜마너 법인)은 순위에서 제외 · 카카오T·티맵 금액 P · 콜마너·로지 금액 원 · 현금콜 -20% 실수령 환산</div>
 
     <div class="card call-log-card">
       <div class="call-log-head">
@@ -1487,7 +1557,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">표시 및 알림 받을 콜 앱</div>
-          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 AI 분석 순번만 집계됩니다</div>
+          <div class="setting-desc">내가 쓰는 앱만 켜 두면 해당 앱 콜 건수와 AI 예상 순위만 집계됩니다</div>
         </div>
       </div>
       <div class="chips" id="settingsAppChips" style="padding-top:4px;margin-bottom:10px;"></div>
@@ -1523,7 +1593,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">카카오T 프로 기사 <span style="color:var(--warn);font-size:11px;">프리미엄</span></div>
-          <div class="setting-desc">끄면(기본) 프리미엄 콜을 빼고 일반·추천가·귀가지원·저단가 콜로만 AI 분석 순번을 계산합니다. 켜면 프리미엄까지 포함합니다.</div>
+          <div class="setting-desc">끄면(기본) 프리미엄 콜을 빼고 일반·추천가·귀가지원·저단가 콜로만 AI 예상 순위를 계산합니다. 켜면 프리미엄까지 포함합니다.</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="tierProSwitch" onchange="setTier('pro', this.checked)">
@@ -1533,7 +1603,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">로지·콜마너 법인 기사 <span style="color:var(--warn);font-size:11px;">법인</span></div>
-          <div class="setting-desc">끄면(기본) 법인 콜을 빼고 일반 콜로만 순번을 계산합니다. 켜면 법인 콜까지 포함합니다.</div>
+          <div class="setting-desc">끄면(기본) 법인 콜을 빼고 일반 콜로만 순위를 계산합니다. 켜면 법인 콜까지 포함합니다.</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="tierCorpSwitch" onchange="setTier('corp', this.checked)">
@@ -1543,7 +1613,7 @@
       <div class="setting-row" style="border-bottom:0;padding-bottom:0;">
         <div>
           <div class="setting-label">티맵 대리</div>
-          <div class="setting-desc">등급 구분 없이 받은 콜 전체로 순번을 계산합니다.</div>
+          <div class="setting-desc">등급 구분 없이 받은 콜 전체로 순위를 계산합니다.</div>
         </div>
         <span class="chip on" style="cursor:default;">전체 포함</span>
       </div>
@@ -1561,7 +1631,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">PRO 구독 전용 알림 <span style="color:var(--hot);font-size:11px;">★ 핵심</span></div>
-          <div class="setting-desc">기사 0명 즉시 공백 푸시 · 순번 밀림 탈출 · 고단가 콜 몰림 포착</div>
+          <div class="setting-desc">기사 0명 즉시 공백 푸시 · 순위 밀림 탈출 · 고단가 콜 몰림 포착</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="optPro" checked onchange="saveOpt('pro_tier', this.checked)">
@@ -1769,6 +1839,11 @@
 
   <!-- TAB 4: 📊 구역별 콜 분석 — 지도 위 구역 원 + 아래 시간대별 표 -->
   <section id="tab-zones" class="panel">
+    <div class="z-modes" id="zModes" role="tablist" aria-label="구역 분석 모드">
+      <button class="z-mode on" type="button" data-zm="zones" onclick="setZoneView('zones')" role="tab">📍 구역별 시간표</button>
+      <button class="z-mode" type="button" data-zm="home" onclick="setZoneView('home')" role="tab">🏠 귀가 콜 찾기</button>
+    </div>
+    <div id="zPaneZones">
     <div class="card z-card">
       <div class="z-head">
         <div style="min-width:0;">
@@ -1812,6 +1887,62 @@
       <div id="zTable"></div>
       <div class="z-foot" id="zFoot">삥 = 운행 10분 이하 · 단거리 11~20분 · 중거리 21~39분 · 장거리 40분 이상. 구·동 단위 집계만 보관합니다(상세 주소·기기 식별자 없음).</div>
     </div>
+    </div><!-- /zPaneZones -->
+
+    <!-- 🏠 귀가 콜 찾기 (v1.0.35) — 도착지 하나로 어느 동네에서·언제 떴는지 거꾸로 본다 -->
+    <div id="zPaneHome" hidden>
+      <div class="card z-card">
+        <div class="z-head">
+          <div style="min-width:0;">
+            <div class="z-title">🏠 귀가 콜 찾기</div>
+            <div class="z-sub" id="hbRange">도착지를 고르면 그 도착지행 콜이 어디서·언제 떴는지 거꾸로 보여 줍니다.</div>
+          </div>
+          <div class="z-total"><b id="hbTotal">0</b><span>건</span></div>
+        </div>
+
+        <div class="z-dates" id="hbDates">
+          <button class="z-date" type="button" data-hd="today" onclick="setHomeDate('today')">오늘</button>
+          <button class="z-date" type="button" data-hd="yesterday" onclick="setHomeDate('yesterday')">어제</button>
+          <button class="z-date" type="button" data-hd="lastweek" onclick="setHomeDate('lastweek')">지난주 오늘</button>
+          <button class="z-date on" type="button" data-hd="week" onclick="setHomeDate('week')">최근 7일</button>
+          <label class="z-date z-cal" title="달력에서 근무일 고르기">📅<span id="hbCalText">달력</span>
+            <input type="date" id="hbDateInput" onchange="setHomeDateInput(this.value)" aria-label="귀가 콜 근무일 선택">
+          </label>
+        </div>
+
+        <div class="hb-search">
+          <input class="hb-input" id="hbInput" type="search" placeholder="도착지 검색 · 예: 오산, 분당"
+                 aria-label="목표 도착지" onkeydown="if(event.key==='Enter'){event.preventDefault();setHomeDest(this.value);}">
+          <button class="hb-go" type="button" onclick="setHomeDest(document.getElementById('hbInput').value)">찾기</button>
+        </div>
+        <div class="z-chips" id="hbChips"></div>
+
+        <div class="z-map-box" style="margin-top:9px;">
+          <div id="hbMap" role="region" aria-label="귀가 콜 출발지 지도"></div>
+          <div class="z-fallback" id="hbFallback" hidden></div>
+          <div class="z-map-empty" id="hbMapEmpty" hidden></div>
+          <div class="z-map-note">핀 = 그 콜이 뜬 자리 · 누르면 출발·도착·요금</div>
+        </div>
+        <div class="z-foot" id="hbLead"></div>
+      </div>
+
+      <div class="card">
+        <div class="z-sel">
+          <div class="z-sel-name" id="hbOriginTitle">출발 동네 TOP</div>
+          <div class="z-sel-meta" id="hbOriginMeta">—</div>
+        </div>
+        <div class="hb-origins" id="hbOrigins"></div>
+        <div class="hb-more" id="hbMore" hidden><button type="button" onclick="toggleHomeAll()" id="hbMoreBtn">더 보기</button></div>
+        <div class="z-peak" id="hbPeak">—</div>
+        <div class="z-bucket">
+          <button class="z-b on" type="button" data-hb="30" onclick="setHomeBucket(30)">30분</button>
+          <button class="z-b" type="button" data-hb="60" onclick="setHomeBucket(60)">1시간</button>
+          <span class="z-bucket-note">콜이 뜬 시간대만</span>
+        </div>
+        <div id="hbTable"></div>
+        <div class="z-foot" id="hbFoot">도착지·출발지 모두 구·동 단위 집계입니다(상세 주소·기기 식별자 없음, 최대 30일).</div>
+      </div>
+    </div><!-- /zPaneHome -->
   </section>
 </div>
 
@@ -1965,6 +2096,37 @@ function renderTierUI() {
 const APP_BOX_LABEL = { kakao: '카카오', tmap: '티맵', logi: '로지', colma: '콜마너' };
 /* 아래 줄에 놓는 앱 — 카카오T는 위 큰 박스가 맡는다. */
 const APP_BOX_IDS = ['tmap', 'logi', 'colma'];
+/* ===== AI 예상 순위 4단계 (v1.0.35) =====
+   숫자(`1번째`·`3위`) 대신 말과 색으로만 보여 준다 — 화면을 옆에서 봐도 내 순번이 드러나지 않게.
+     최상위권(초록) · 상위권(하늘) · 중위권(노랑) · 하위권(회색)
+   구간은 ① 추정 순번(1~2 / 3~4 / 5~7 / 8~) ② 내가 앞서는 비율((기기 - 순번 + 1) / 기기)
+   두 가지로 보고, 둘 중 **더 보수적인(낮은)** 쪽을 쓴다. 한쪽만 알면 아는 쪽만 따른다.
+   기준값은 여기 한 곳에 모아 두었다 — 바꾸려면 이 표만 고치면 된다. */
+const RANK_TIERS = [
+  { id: 'top',  label: '최상위권', color: '#34d399', maxRank: 2,  minShare: 0.70 },
+  { id: 'high', label: '상위권',   color: '#38bdf8', maxRank: 4,  minShare: 0.40 },
+  { id: 'mid',  label: '중위권',   color: '#fbbf24', maxRank: 7,  minShare: 0.15 },
+  { id: 'low',  label: '하위권',   color: '#94a3b8', maxRank: 99, minShare: 0 }
+];
+function rankSharePct(rank, drivers) {
+  const r = Number(rank) || 0, d = Number(drivers) || 0;
+  if (r <= 0 || d <= 0) return null;
+  return Math.max(0, (d - r + 1) / d);
+}
+function rankTierIndex(rank, drivers) {
+  const r = Number(rank) || 0;
+  const byRank = r <= 0 ? 3 : (r <= 2 ? 0 : r <= 4 ? 1 : r <= 7 ? 2 : 3);
+  const share = rankSharePct(r, drivers);
+  if (share == null) return byRank;
+  const byShare = share >= 0.70 ? 0 : share >= 0.40 ? 1 : share >= 0.15 ? 2 : 3;
+  return Math.max(byRank, byShare);   // 보수적인 쪽
+}
+function rankTierOf(rank, drivers) { return RANK_TIERS[rankTierIndex(rank, drivers)]; }
+function rankTierWord(rank, drivers) { return rankTierOf(rank, drivers).label; }
+function rankShareText(rank, drivers) {
+  const s = rankSharePct(rank, drivers);
+  return s == null ? '' : '앞선 비율 ' + Math.round(s * 100) + '%';
+}
 /* 맨 위 큰 AI 분석 순번의 기준 앱 — 카카오T를 켜 두면 언제나 카카오T, 아니면 켜 둔 첫 번째 앱. */
 function primaryAppId() {
   if (selectedApps.includes('kakao')) return 'kakao';
@@ -1991,11 +2153,13 @@ function appRankLine(z) {
   return list.map(id => {
     const a = APPS.find(x => x.id === id) || { id: id, label: APP_BOX_LABEL[id] };
     const row = apps[id] || null;
-    const rk = row && row.rank ? row.rank + '위' : '-';
-    const cls = (row && row.rank) ? (row.rank <= 1 ? 'arl top' : 'arl') : 'arl off';
-    const tip = `${a.label} 콜 ${row ? (row.calls_10m || row.calls_15m || 0) : 0}건 · 기기 ${row ? (row.drivers_10m || row.drivers_15m || 0) : 0}대`;
+    const rkRank = row && row.rank ? row.rank : null;
+    const rkDrivers = row ? (row.drivers_10m || row.drivers_15m || 0) : 0;
+    const t = rankTierOf(rkRank, rkDrivers);
+    const cls = rkRank ? ('arl ' + (t.id === 'top' ? 'top' : 't-' + t.id)) : 'arl off';
+    const tip = `${a.label} 콜 ${row ? (row.calls_10m || row.calls_15m || 0) : 0}건 · 기기 ${rkDrivers}대 · AI 예상 순위 ${t.label}`;
     return `<div class="${cls}" title="${tip}"><span class="arl-n">${APP_BOX_LABEL[id] || a.label}</span>` +
-      `<span class="arl-r">${rk}</span></div>`;
+      `<span class="arl-r rank-word ${t.id}" style="color:${t.color}">${t.label}</span></div>`;
   }).join('');
 }
 let bestZoneId = 'posco';
@@ -2164,7 +2328,11 @@ function showTab(id, el) {
   var panel = document.getElementById('tab-' + id);
   if (panel) panel.classList.add('active');
   if (id === 'log') { renderLog(); retRender(true); }
-  if (id === 'zones') { ensureZoneMap(); loadZoneAnalysis(true); }
+  if (id === 'zones') {
+    ensureZoneMap();
+    if (zoneViewMode === 'home') { ensureHomeMap(); loadHomebound(true); }
+    else loadZoneAnalysis(true);
+  }
 }
 
 function openTab(id) { showTab(id, null); }
@@ -2257,7 +2425,8 @@ function render() {
   const mainEl = document.getElementById('myStatusMain');
   const subEl = document.getElementById('myStatusSub');
   if (cs.hasData) {
-    mainEl.textContent = cs.ahead > 0 ? `AI 분석 기준 앞 순서 약 ${cs.ahead}명` : 'AI 분석 기준 앞 순서 없음(실수신 기준)';
+    const csTier = rankTierOf(cs.rank, cs.drivers);
+    mainEl.innerHTML = `AI 예상 순위 <b class="rank-word ${csTier.id}" style="color:${csTier.color}">${csTier.label}</b>`;
     subEl.textContent = `${WIN_TXT} 콜 ${cs.calls}건 · 기기 ${cs.drivers}대 · 대기 ${cs.wait}`;
   } else {
     // 0건일 때도 어느 창의 숫자인지 보이게 — `최근 10분 실수신 0건` / `수집 대기 중`
@@ -2272,8 +2441,13 @@ function render() {
   const rankSampleEl = document.getElementById('myRankSample');
   /* 큰 순번은 기준 앱 하나로 고정 — 카카오T가 켜져 있으면 카카오T 값. */
   const bigRank = primaryAppRank(cur);
-  rankEl.textContent = bigRank ? `${bigRank}번째` : '—';
-  rankEl.style.color = bigRank === 1 ? 'var(--good)' : (bigRank && bigRank <= 2) ? 'var(--accent)' : bigRank ? 'var(--warn)' : 'var(--muted)';
+  const bigTier = rankTierOf(bigRank, cs.drivers);
+  rankEl.textContent = bigTier.label;
+  rankEl.className = 'rank-num rank-word ' + bigTier.id;
+  rankEl.style.color = '';
+  rankEl.title = bigRank
+    ? `AI 예상 순위 ${bigTier.label} · ${rankShareText(bigRank, cs.drivers)}`
+    : 'AI 예상 순위 · 수집 대기 중(하위권)';
   const pa = primaryAppId();
   const rankAppEl = document.getElementById('myRankApp');
   if (rankAppEl) rankAppEl.textContent = pa ? `· ${APP_BOX_LABEL[pa] || pa}` : '';
@@ -2294,7 +2468,7 @@ function render() {
     const gone = [];
     if (!tierPro && ex.vip) gone.push(`프리미엄 ${ex.vip}건`);
     if (!tierCorp && ex.corp) gone.push(`법인 ${ex.corp}건`);
-    hintEl.textContent = gone.length ? `${gone.join(' · ')}은 순번에서 뺐습니다 — 프로·법인 기사면 ⚙️ 설정에서 켜면 포함됩니다` : '';
+    hintEl.textContent = gone.length ? `${gone.join(' · ')}은 순위에서 뺐습니다 — 프로·법인 기사면 ⚙️ 설정에서 켜면 포함됩니다` : '';
     hintEl.hidden = !gone.length;
   }
 
@@ -2354,15 +2528,16 @@ function render() {
     const counts = st.hasData
       ? (ringMode ? `콜${st.calls}·기기${st.drivers}` : `콜 ${st.calls} · 기기 ${st.drivers}`)
       : (z.id === '__me' && !refIsMe() ? '내 자리로' : '수집 대기');
-    const rank = st.rank ? `${st.rank}번째` : '';
-    const tip = `${label} · ${WIN_TXT} ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '실수신 0건'}${rank ? ' · ' + rank : ''}`;
+    const rankTier = st.hasData ? rankTierOf(st.rank, st.drivers) : null;
+    const rank = rankTier ? rankTier.label : '';
+    const tip = `${label} · ${WIN_TXT} ${st.hasData ? `콜 ${st.calls} · 기기 ${st.drivers}` : '실수신 0건'}${rankTier ? ' · AI 예상 순위 ' + rankTier.label + (st.rank ? ' (' + rankShareText(st.rank, st.drivers) + ')' : '') : ''}`;
     if (ringMode) {
       return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
         <b>${name}</b><span>${counts}</span>
       </button>`;
     }
     return `<button class="zone-chip ${isMe ? 'on' : ''}" onclick="moveToZone('${z.id}')" title="${tip}">
-        <b>${name}</b><span>${counts}</span>${rank ? `<span>${rank}</span>` : ''}
+        <b>${name}</b><span>${counts}</span>${rank ? `<span class="rank-word ${rankTier.id}" style="color:${rankTier.color}">${rank}</span>` : ''}
       </button>`;
   }).join('');
 
@@ -2399,7 +2574,8 @@ function render() {
   const fb = document.getElementById('floatBarText');
   if (fb) {
     if (cs.hasData) {
-      fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short} ${cs.rank}번째(추정)</strong>`
+      const fbTier = rankTierOf(cs.rank, cs.drivers);
+      fb.innerHTML = `<strong style="color:${fbTier.color}">📍 ${cur.short} ${fbTier.label}</strong>`
         + (best ? ` · <strong style="color:var(--hot)">🔥 ${best.z.short}</strong>(콜${best.st.calls}/기기${best.st.drivers})` : '');
     } else {
       fb.innerHTML = `<strong style="color:var(--accent)">📍 ${cur.short}</strong> · ${NO_DATA_LABEL_SHORT}`;
@@ -5807,17 +5983,638 @@ function zoneVerifyRender() {
   }, 2600);
 }
 
+/* ======================= 🏠 귀가 콜 찾기 (v1.0.35) =======================
+   도착지(예: 오산·분당·강남)를 고르면 그 도착지행 콜을 거꾸로 본다 —
+   ① 어느 동네에서 떴나(지도 핀·출발 동네 TOP) ② 몇 시에 몰리나(30분/1시간 표).
+   서버 `/api/analysis/homebound` 가 구·동 단위로 집계하고, 서버에 못 닿으면
+   앱(WebView)의 기기 기록(`AICallRadarNative.homebound`)로 같은 모양을 만들어 보여 준다. */
+const HB_CHIP_DEFAULT = ['오산', '동탄', '수원', '인천', '분당', '일산', '강남', '평택'];
+let zoneViewMode = (function () {
+  try { return localStorage.getItem('aicall_zone_mode') === 'home' ? 'home' : 'zones'; } catch (e) { return 'zones'; }
+})();
+let hbDest = (function () {
+  try { return localStorage.getItem('aicall_hb_dest') || '오산'; } catch (e) { return '오산'; }
+})();
+let hbMode = 'week';          // today | yesterday | lastweek | week | date
+let hbPickDate = '';
+let hbBucket = 30;            // 30 | 60
+let hbData = null;
+let hbLoading = false;
+let hbFetchedAt = 0;
+let hbFitted = false;
+let hbSelOrigin = '';
+let hbShowAll = false;
+let hbKMap = null;
+let hbKLayers = [];
+let hbTipOverlay = null;
+let hbMapReady = false;
+let hbMapFailed = false;
+let hbPts = [];
+let hbFitting = false;
+let hbIdleT = null;
+
+function hbToday() { return (hbData && hbData.today) || kstShiftDate(0); }
+function hbDateMinus(n) {
+  const d = new Date(hbToday() + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+function hbFare(n) {
+  if (!n) return '';
+  const v = Number(n);
+  if (v >= 10000) return (Math.round(v / 1000) / 10).toFixed(1) + '만';
+  return v.toLocaleString('ko-KR') + '원';
+}
+function hbEscAttr(s) { return String(s || '').replace(/['"<>&\\]/g, ''); }
+
+function applyZoneViewMode() {
+  document.querySelectorAll('.z-mode').forEach(b => b.classList.toggle('on', b.getAttribute('data-zm') === zoneViewMode));
+  const pz = document.getElementById('zPaneZones');
+  const ph = document.getElementById('zPaneHome');
+  if (pz) pz.hidden = zoneViewMode !== 'zones';
+  if (ph) ph.hidden = zoneViewMode !== 'home';
+}
+
+function setZoneView(mode) {
+  const m = mode === 'home' ? 'home' : 'zones';
+  if (m === zoneViewMode) {
+    if (m === 'home') loadHomebound(true); else loadZoneAnalysis(true);
+    return;
+  }
+  zoneViewMode = m;
+  try { localStorage.setItem('aicall_zone_mode', m); } catch (e) {}
+  applyZoneViewMode();
+  if (m === 'home') {
+    ensureHomeMap();
+    loadHomebound(true);
+  } else {
+    ensureZoneMap();
+    loadZoneAnalysis(false);
+  }
+}
+
+function hbQueryString() {
+  const q = new URLSearchParams();
+  q.set('dest', hbDest);
+  if (hbMode === 'week') q.set('days', '7');
+  else if (hbMode === 'today') q.set('date', hbToday());
+  else if (hbMode === 'yesterday') q.set('date', hbDateMinus(1));
+  else if (hbMode === 'lastweek') q.set('date', hbDateMinus(7));
+  else if (hbMode === 'date' && hbPickDate) q.set('date', hbPickDate);
+  return q.toString();
+}
+
+function hbFromTo() {
+  if (hbMode === 'today') { const t = hbToday(); return { from: t, to: t }; }
+  if (hbMode === 'yesterday') { const y = hbDateMinus(1); return { from: y, to: y }; }
+  if (hbMode === 'lastweek') { const w = hbDateMinus(7); return { from: w, to: w }; }
+  if (hbMode === 'date' && hbPickDate) return { from: hbPickDate, to: hbPickDate };
+  return { from: hbDateMinus(6), to: hbToday() };
+}
+
+async function loadHomebound(force) {
+  if (!hbDest) return;
+  if (hbLoading) return;
+  if (!force && Date.now() - hbFetchedAt < 60000) return;
+  hbLoading = true;
+  try {
+    const r = await fetch('/api/analysis/homebound?' + hbQueryString(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    if (!d || !d.ok) throw new Error('bad payload');
+    hbData = d;
+    hbFetchedAt = Date.now();
+    renderHomeView(true);
+  } catch (e) {
+    if (!hbLocalFallback()) hbFetchFailed();
+  } finally {
+    hbLoading = false;
+  }
+}
+
+/** 서버에 못 닿을 때 — 앱 안 기기 기록(최근 30일)으로 같은 집계를 만든다. */
+function hbLocalFallback() {
+  try {
+    const b = window.AICallRadarNative;
+    if (!b || typeof b.homebound !== 'function') return false;
+    const ft = hbFromTo();
+    const raw = b.homebound(JSON.stringify({ dest: hbDest, from: ft.from, to: ft.to }));
+    const d = JSON.parse(raw || 'null');
+    if (!d || !d.ok) return false;
+    d.local = true;
+    hbData = d;
+    hbFetchedAt = Date.now();
+    renderHomeView(true);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function hbFetchFailed() {
+  const box = document.getElementById('hbMapEmpty');
+  if (box) {
+    box.innerHTML = '<b>귀가 콜 기록을 불러오지 못했습니다</b><span>서버 연결을 확인하고 잠시 뒤 다시 열어 주세요.</span>';
+    box.hidden = false;
+  }
+  const lead = document.getElementById('hbLead');
+  if (lead) lead.textContent = '서버 연결 실패 — 다시 시도 중';
+}
+
+function renderHomeView(reset) {
+  const d = hbData;
+  if (!d) return;
+  const totalEl = document.getElementById('hbTotal');
+  if (totalEl) totalEl.textContent = Number(d.count || 0).toLocaleString('ko-KR');
+  const range = document.getElementById('hbRange');
+  if (range) range.textContent = (d.label || '') + ((d.note || '') ? ' · ' + d.note : '') +
+    (d.local ? ' · 기기 기록' : '');
+  const inp = document.getElementById('hbDateInput');
+  if (inp) {
+    if (d.oldest) inp.min = d.oldest;
+    if (d.today) inp.max = d.today;
+    if (hbMode === 'date' && (d.date || hbPickDate)) inp.value = d.date || hbPickDate;
+  }
+  const cal = document.getElementById('hbCalText');
+  if (cal) cal.textContent = (hbMode === 'date' && (d.date || hbPickDate)) ? zoneMd(d.date || hbPickDate) : '달력';
+  document.querySelectorAll('.z-date[data-hd]').forEach(b =>
+    b.classList.toggle('on', b.getAttribute('data-hd') === hbMode));
+  document.querySelectorAll('.z-b[data-hb]').forEach(b =>
+    b.classList.toggle('on', Number(b.getAttribute('data-hb')) === hbBucket));
+  if (hbSelOrigin && !(d.origins || []).some(o => o.name === hbSelOrigin)) hbSelOrigin = '';
+  renderHomeChips();
+  renderHomeLead();
+  renderHomeOrigins();
+  renderHomeTable();
+  renderHomeEmpty();
+  drawHomeMap(reset);
+}
+
+function renderHomeChips() {
+  const el = document.getElementById('hbChips');
+  if (!el) return;
+  const chips = (hbData && hbData.chips && hbData.chips.length) ? hbData.chips : HB_CHIP_DEFAULT;
+  el.innerHTML = chips.map(c =>
+    '<button type="button" class="z-chip' + (c === hbDest ? ' on' : '') + '" onclick="setHomeDest(\'' +
+    hbEscAttr(c) + '\')">' + escHtml(c) + '</button>').join('');
+}
+
+function renderHomeLead() {
+  const el = document.getElementById('hbLead');
+  if (!el) return;
+  const d = hbData || {};
+  const pct = Math.round((d.share || 0) * 100);
+  const tops = (d.top_dests || []).slice(0, 6);
+  if ((d.count || 0) > 0) {
+    let t = '전체 ' + Number(d.scanned || 0).toLocaleString('ko-KR') + '건 중 <b>' +
+      Number(d.count).toLocaleString('ko-KR') + '건(' + pct + '%)</b>';
+    if (d.with_dest) t += ' · 도착지가 기록된 콜 ' + d.with_dest + '건';
+    if (d.avg_fare) t += ' · 평균 ' + hbFare(d.avg_fare) + ' · 최고 ' + hbFare(d.max_fare);
+    if (d.origin_unknown) t += ' · 출발지 미상 ' + d.origin_unknown + '건';
+    el.innerHTML = t;
+    return;
+  }
+  if (!d.with_dest) {
+    el.innerHTML = '이 기간에는 <b>도착지가 기록된 콜이 없습니다</b> — 앱이 콜의 도착지를 읽어야 쌓입니다';
+    return;
+  }
+  let t = '이 기간 콜 ' + Number(d.scanned || 0).toLocaleString('ko-KR') + '건 중 ‘' + escHtml(hbDest) +
+    '’이(가) 들어간 도착지가 없습니다';
+  if (tops.length) {
+    t += '<br>이 기간 많이 간 곳: ' + tops.map(x =>
+      '<a href="#" onclick="setHomeDest(\'' + hbEscAttr(x.name) + '\');return false" ' +
+      'style="color:#7dd3fc;font-weight:800;text-decoration:none">' + escHtml(x.name) + ' ' + x.count + '</a>').join(' · ');
+  }
+  el.innerHTML = t;
+}
+
+function renderHomeOrigins() {
+  const box = document.getElementById('hbOrigins');
+  const nameEl = document.getElementById('hbOriginTitle');
+  const metaEl = document.getElementById('hbOriginMeta');
+  const more = document.getElementById('hbMore');
+  const moreBtn = document.getElementById('hbMoreBtn');
+  if (!box) return;
+  const d = hbData || {};
+  const all = d.origins || [];
+  if (nameEl) nameEl.textContent = '출발 동네 TOP';
+  if (metaEl) metaEl.textContent = all.length ? all.length + '곳' : '—';
+  if (!all.length) {
+    box.innerHTML = '<div class="z-empty">이 기간에는 출발 동네를 알 수 있는 콜이 없습니다.</div>';
+    if (more) more.hidden = true;
+    return;
+  }
+  const shown = hbShowAll ? all : all.slice(0, 8);
+  const max = Math.max.apply(null, all.map(o => o.count || 0)) || 1;
+  box.innerHTML = shown.map((o, i) => {
+    const w = Math.max(4, Math.round((o.count || 0) / max * 100));
+    const peak = o.peak ? ' · 🔥 ' + o.peak.start + '~' + o.peak.end : '';
+    const fare = o.avg_fare ? ' · 평균 ' + hbFare(o.avg_fare) : '';
+    return '<div class="hb-origin' + (hbSelOrigin === o.name ? ' sel' : '') + '" onclick="selectHomeOrigin(\'' +
+      hbEscAttr(o.name) + '\')">' +
+      '<div class="hb-rank">' + (i + 1) + '</div>' +
+      '<div style="min-width:0"><div class="nm">' + escHtml(o.name) + '</div>' +
+      '<div class="meta">' + Math.round((o.share || 0) * 100) + '%' + fare + peak + '</div>' +
+      '<div class="hb-bar" style="width:' + w + '%"></div></div>' +
+      '<div class="hb-cnt">' + o.count + '<em>건</em></div></div>';
+  }).join('');
+  if (more) {
+    more.hidden = all.length <= 8;
+    if (moreBtn) moreBtn.textContent = hbShowAll ? '접기' : '더 보기 +' + (all.length - 8);
+  }
+}
+
+function toggleHomeAll() {
+  hbShowAll = !hbShowAll;
+  renderHomeOrigins();
+}
+
+function renderHomeTable() {
+  const el = document.getElementById('hbTable');
+  const peakEl = document.getElementById('hbPeak');
+  if (!el) return;
+  const d = hbData || {};
+  const buckets = (hbBucket === 60 ? d.buckets60 : d.buckets30) || [];
+  const peak = hbBucket === 60 ? d.peak60 : d.peak30;
+  if (peakEl) {
+    peakEl.textContent = peak
+      ? '🔥 피크 ' + peak.start + '~' + peak.end + ' · ' + peak.count + '건'
+      : ((d.count || 0) > 0 ? '이 기간에는 시간대를 알 수 있는 콜이 없습니다' : '콜 기록이 없습니다');
+  }
+  if (!buckets.length) {
+    el.innerHTML = '<div class="z-empty">' + ((d.count || 0) > 0
+      ? '이 기간에는 시간대를 알 수 있는 콜이 없습니다.'
+      : '<b>' + escHtml(hbDest) + '행 콜이 이 기간에 없습니다.</b><br>기간을 <b>최근 7일</b>로 넓히거나 다른 도착지를 골라 보세요.') + '</div>';
+    return;
+  }
+  const max = Math.max.apply(null, buckets.map(b => b.count || 0)) || 1;
+  let html = '<table class="hb-t"><colgroup><col style="width:74px"><col style="width:34px"><col></colgroup>' +
+    '<thead><tr><th>시간</th><th>콜</th><th>몰리는 정도</th></tr></thead><tbody>';
+  buckets.forEach((b, i) => {
+    html += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td>' + b.start + '~' + b.end + '</td>' +
+      '<td class="n">' + b.count + '</td><td><div class="hb-tbar"><i style="width:' +
+      Math.max(3, Math.round((b.count || 0) / max * 100)) + '%"></i></div></td></tr>';
+  });
+  html += '<tr class="total"><td>합계</td><td>' + (d.count || 0) + '</td><td></td></tr></tbody></table>';
+  el.innerHTML = html;
+}
+
+function renderHomeEmpty() {
+  const box = document.getElementById('hbMapEmpty');
+  if (!box) return;
+  const d = hbData || {};
+  if ((d.count || 0) > 0) { box.hidden = true; return; }
+  const noDest = !d.with_dest;
+  box.innerHTML = '<b>‘' + escHtml(hbDest) + '’행 콜이 이 기간에 없습니다</b>' +
+    '<span>' + (noDest
+      ? '이 기간에는 도착지가 기록된 콜이 아직 없습니다. 앱이 콜 도착지를 읽으면 여기서부터 쌓입니다.'
+      : '기간을 <b>최근 7일</b>로 넓히거나 다른 도착지(예: 분당·강남)를 골라 보세요.') + '</span>';
+  box.hidden = false;
+}
+
+function setHomeDest(v) {
+  const next = String(v || '').replace(/[^가-힣0-9]/g, '').slice(0, 12);
+  if (!next) { logFlash('도착지를 입력해 주세요 (예: 오산, 분당)'); return; }
+  if (next === hbDest) { loadHomebound(true); return; }
+  hbDest = next;
+  try { localStorage.setItem('aicall_hb_dest', next); } catch (e) {}
+  const inp = document.getElementById('hbInput');
+  if (inp) inp.value = next;
+  hbFitted = false;
+  hbSelOrigin = '';
+  hbShowAll = false;
+  renderHomeChips();
+  loadHomebound(true);
+}
+
+function setHomeDate(mode) {
+  const m = ['today', 'yesterday', 'lastweek', 'week', 'date'].includes(mode) ? mode : 'week';
+  if (m === 'date' && !hbPickDate) return;
+  if (m === hbMode) { loadHomebound(true); return; }
+  hbMode = m;
+  hbFitted = false;
+  hbSelOrigin = '';
+  hbShowAll = false;
+  loadHomebound(true);
+}
+
+function setHomeDateInput(v) {
+  if (!v) return;
+  hbPickDate = v;
+  hbMode = 'date';
+  hbFitted = false;
+  hbSelOrigin = '';
+  loadHomebound(true);
+}
+
+function setHomeBucket(b) {
+  const v = Number(b) === 60 ? 60 : 30;
+  if (v === hbBucket) return;
+  hbBucket = v;
+  document.querySelectorAll('.z-b[data-hb]').forEach(x =>
+    x.classList.toggle('on', Number(x.getAttribute('data-hb')) === v));
+  renderHomeTable();
+}
+
+function selectHomeOrigin(name) {
+  hbSelOrigin = (name || '') === hbSelOrigin ? '' : name;
+  renderHomeOrigins();
+  if (hbSelOrigin && hbKMap) {
+    const o = ((hbData && hbData.origins) || []).find(x => x.name === hbSelOrigin);
+    if (o && o.lat != null && o.lng != null) {
+      hbKMap.setLevel(5);
+      hbKMap.panTo(new kakao.maps.LatLng(o.lat, o.lng));
+    }
+  }
+}
+
+/* ---- 지도 ---- */
+function ensureHomeMap() {
+  if (hbKMap || hbMapFailed) return;
+  const el = document.getElementById('hbMap');
+  if (!el) return;
+  if (!window.kakao || !kakao.maps || typeof kakao.maps.load !== 'function') {
+    hbMapFailed = true;
+    drawHomeFallback();
+    return;
+  }
+  try {
+    kakao.maps.load(function () {
+      try {
+        hbKMap = new kakao.maps.Map(el, {
+          center: (typeof myLoc !== 'undefined' && myLoc)
+            ? new kakao.maps.LatLng(myLoc.lat, myLoc.lng)
+            : new kakao.maps.LatLng(37.5045, 127.0515),
+          level: 7
+        });
+        hbKMap.setZoomable(true);
+        hbKMap.setDraggable(true);
+        kakao.maps.event.addListener(hbKMap, 'idle', function () {
+          if (hbFitting || zoneViewMode !== 'home') return;
+          clearTimeout(hbIdleT);
+          hbIdleT = setTimeout(hbDrawPins, 140);
+        });
+        hbMapReady = true;
+        drawHomeMap(true);
+      } catch (e) {
+        hbMapFailed = true;
+        drawHomeFallback();
+      }
+    });
+  } catch (e) {
+    hbMapFailed = true;
+    drawHomeFallback();
+  }
+}
+
+function clearHomeLayers() {
+  hbKLayers.forEach(l => { try { l.setMap(null); } catch (e) {} });
+  hbKLayers = [];
+  closeHomeTip();
+}
+
+function closeHomeTip() {
+  if (hbTipOverlay) {
+    try { hbTipOverlay.setMap(null); } catch (e) {}
+    hbTipOverlay = null;
+  }
+}
+
+/** 좌표를 약 250m 칸으로 묶는다 — 같은 자리에서 뜬 콜 수십 개를 핀 하나로. */
+function hbClusters(points, grid) {
+  const cells = {};
+  (points || []).forEach(p => {
+    const gx = Math.round(p.la / grid);
+    const gy = Math.round(p.ln / grid);
+    const k = gx + ':' + gy;
+    let c = cells[k];
+    if (!c) { c = { lat: 0, lng: 0, n: 0, pts: [], top: '', fares: [] }; cells[k] = c; }
+    c.lat += p.la; c.lng += p.ln; c.n++;
+    c.pts.push(p);
+    if (p.f) c.fares.push(p.f);
+  });
+  const out = [];
+  Object.keys(cells).forEach(k => {
+    const c = cells[k];
+    c.lat = c.lat / c.n;
+    c.lng = c.lng / c.n;
+    const names = {};
+    c.pts.forEach(p => { const nm = p.o || '출발지 미상'; names[nm] = (names[nm] || 0) + 1; });
+    let top = '', topN = 0;
+    Object.keys(names).forEach(nm => { if (names[nm] > topN) { topN = names[nm]; top = nm; } });
+    c.top = top;
+    c.avg = c.fares.length ? Math.round(c.fares.reduce((a, b) => a + b, 0) / c.fares.length) : 0;
+    out.push(c);
+  });
+  return out;
+}
+
+function hbPinClass(c) {
+  if (c.avg >= 40000) return 'red';
+  if (c.avg >= 20000) return 'orange';
+  return '';
+}
+
+function showHomeTip(c) {
+  closeHomeTip();
+  if (!hbKMap || !window.kakao) return;
+  const box = document.createElement('div');
+  box.className = 'hb-tip';
+  const head = document.createElement('div');
+  head.className = 'hb-tip-h';
+  const title = document.createElement('b');
+  title.textContent = c.multi ? ('이 근처 ' + c.n + '건')
+    : ((c.n > 1 ? c.n + '건 · ' : '') + (c.top || '콜'));
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.setAttribute('aria-label', '닫기');
+  x.textContent = '×';
+  x.onclick = closeHomeTip;
+  head.appendChild(title);
+  head.appendChild(x);
+  box.appendChild(head);
+  const rows = c.pts.slice().sort((a, b) => String(b.d + b.t).localeCompare(String(a.d + a.t)));
+  rows.slice(0, 5).forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'hb-tip-row';
+    const s = document.createElement('span');
+    s.textContent = (p.o || '출발지 미상') + ' → ' + (p.dz || '도착지 미상');
+    const em = document.createElement('em');
+    em.textContent = p.f ? hbFare(p.f) : '';
+    const i = document.createElement('i');
+    i.textContent = p.t || '';
+    row.appendChild(s); row.appendChild(em); row.appendChild(i);
+    box.appendChild(row);
+  });
+  if (rows.length > 5) {
+    const more = document.createElement('div');
+    more.className = 'hb-tip-more';
+    more.textContent = '외 ' + (rows.length - 5) + '건';
+    box.appendChild(more);
+  }
+  hbTipOverlay = new kakao.maps.CustomOverlay({
+    position: new kakao.maps.LatLng(c.lat, c.lng),
+    content: box,
+    yAnchor: 1.0,
+    zIndex: 20
+  });
+  hbTipOverlay.setMap(hbKMap);
+}
+
+function drawHomeMap(reset) {
+  const d = hbData;
+  if (!d) return;
+  if (!hbMapReady || !hbKMap) {
+    if (hbMapFailed) drawHomeFallback();
+    return;
+  }
+  const fb = document.getElementById('hbFallback');
+  if (fb) fb.hidden = true;
+  hbPts = (d.points || []).filter(p => typeof p.la === 'number' && typeof p.ln === 'number');
+  const first = hbPts.length && (reset || !hbFitted);
+  hbDrawPins();
+  if (first) {
+    if (hbPts.length === 1) {
+      hbKMap.setLevel(6);
+      hbKMap.panTo(new kakao.maps.LatLng(hbPts[0].la, hbPts[0].ln));
+    } else {
+      const bounds = new kakao.maps.LatLngBounds();
+      hbPts.forEach(p => bounds.extend(new kakao.maps.LatLng(p.la, p.ln)));
+      hbFitting = true;
+      hbKMap.setBounds(bounds, 40, 40, 48, 48);
+      setTimeout(function () { hbFitting = false; }, 400);
+    }
+    hbFitted = true;
+  }
+  const empty = document.getElementById('hbMapEmpty');
+  if (empty) empty.hidden = (d.count || 0) > 0;
+}
+
+/** 화면 픽셀 기준으로 가까운 핀을 한 덩어리로 묶는다 — 확대·이동하면 저절로 다시 나뉜다. */
+function hbScreenClusters(points, minPx) {
+  if (!hbKMap || !window.kakao || typeof hbKMap.getProjection !== 'function') {
+    return hbClusters(points, 0.0022);
+  }
+  const proj = hbKMap.getProjection();
+  const groups = [];
+  (points || []).forEach(p => {
+    let pt;
+    try { pt = proj.containerPointFromCoords(new kakao.maps.LatLng(p.la, p.ln)); } catch (e) { pt = null; }
+    if (!pt) return;
+    let hit = null;
+    /* 중심(centroid)에서 minPx 안쪽일 때만 합친다 — 끝점끼리 이어 붙는 줄줄이 묶임을 막는다. */
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i];
+      const dx = g.px - pt.x, dy = g.py - pt.y;
+      if (Math.sqrt(dx * dx + dy * dy) <= minPx) { hit = g; break; }
+    }
+    if (hit) {
+      const n = hit.pts.length;
+      hit.px = (hit.px * n + pt.x) / (n + 1);
+      hit.py = (hit.py * n + pt.y) / (n + 1);
+      hit.pts.push(p);
+    } else {
+      groups.push({ px: pt.x, py: pt.y, pts: [p] });
+    }
+  });
+  return groups.map(g => {
+    const c = { lat: 0, lng: 0, n: g.pts.length, pts: g.pts, top: '', fares: [], avg: 0 };
+    g.pts.forEach(p => { c.lat += p.la; c.lng += p.ln; if (p.f) c.fares.push(p.f); });
+    c.lat = c.lat / c.n;
+    c.lng = c.lng / c.n;
+    const names = {};
+    g.pts.forEach(p => { const nm = p.o || '출발지 미상'; names[nm] = (names[nm] || 0) + 1; });
+    let top = '', topN = 0;
+    Object.keys(names).forEach(nm => { if (names[nm] > topN) { topN = names[nm]; top = nm; } });
+    c.top = top;
+    c.multi = Object.keys(names).length > 1;
+    c.avg = c.fares.length ? Math.round(c.fares.reduce((a, b) => a + b, 0) / c.fares.length) : 0;
+    return c;
+  });
+}
+
+function hbDrawPins() {
+  if (!hbMapReady || !hbKMap) return;
+  clearHomeLayers();
+  const clusters = hbScreenClusters(hbPts, 30);
+  /* 작은 덩어리부터 그려 큰 덩어리가 위에 오게 한다 — 겹칠 때 큰 핀이 눌리게. */
+  clusters.sort((a, b) => a.n - b.n).forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'hb-pin ' + hbPinClass(c) + (c.n === 1 ? ' one' : '');
+    el.textContent = c.n > 1 ? String(c.n) : '•';
+    el.title = c.multi ? (c.n + '건 · 눌러서 보기') : (c.n + '건 · ' + (c.top || ''));
+    el.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); showHomeTip(c); };
+    const ov = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(c.lat, c.lng),
+      content: el,
+      yAnchor: 0.5,
+      zIndex: 8 + Math.min(30, c.n)
+    });
+    ov.setMap(hbKMap);
+    hbKLayers.push(ov);
+  });
+}
+
+function drawHomeFallback() {
+  const box = document.getElementById('hbFallback');
+  const mapEl = document.getElementById('hbMap');
+  if (!box) return;
+  const d = hbData || {};
+  const pts = (d.points || []).filter(p => typeof p.la === 'number' && typeof p.ln === 'number');
+  if (!pts.length) { box.hidden = true; return; }
+  if (mapEl) mapEl.style.opacity = '0';
+  const clusters = hbClusters(pts, 0.0022).sort((a, b) => b.n - a.n).slice(0, 120);
+  const W = 360, H = 300, PAD = 34;
+  const lats = clusters.map(c => c.lat), lngs = clusters.map(c => c.lng);
+  const minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+  const minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+  const spanLat = Math.max(0.002, maxLat - minLat), spanLng = Math.max(0.002, maxLng - minLng);
+  const scale = Math.min((W - PAD * 2) / spanLng, (H - PAD * 2) / spanLat);
+  const offX = (W - spanLng * scale) / 2, offY = (H - spanLat * scale) / 2;
+  const px = c => offX + (c.lng - minLng) * scale;
+  const py = c => H - (offY + (c.lat - minLat) * scale);
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="귀가 콜 출발지 지도">';
+  svg += '<g stroke="rgba(148,163,184,0.10)" stroke-width="1">';
+  for (let i = 1; i < 5; i++) {
+    svg += '<line x1="' + (i * W / 5) + '" y1="0" x2="' + (i * W / 5) + '" y2="' + H + '"/>';
+    svg += '<line x1="0" y1="' + (i * H / 5) + '" x2="' + W + '" y2="' + (i * H / 5) + '"/>';
+  }
+  svg += '</g>';
+  clusters.forEach(c => {
+    const color = c.avg >= 40000 ? '#f87171' : (c.avg >= 20000 ? '#fb923c' : '#34d399');
+    const r = Math.max(7, Math.min(26, 7 + Math.sqrt(c.n) * 4));
+    const x = px(c), y = py(c);
+    svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + color +
+      '" fill-opacity="0.35" stroke="' + color + '" stroke-width="2"/>';
+    if (c.n > 1) {
+      svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">' + c.n + '</text>';
+    }
+  });
+  svg += '</svg>';
+  box.innerHTML = svg;
+  box.hidden = false;
+}
+
 /* 열어 둔 동안 1분마다 새 콜을 반영한다(탭이 보일 때만). */
 setInterval(function () {
   const panel = document.getElementById('tab-zones');
-  if (panel && panel.classList.contains('active')) loadZoneAnalysis(false);
+  if (!panel || !panel.classList.contains('active')) return;
+  if (zoneViewMode === 'home') loadHomebound(false);
+  else loadZoneAnalysis(false);
 }, 60000);
 
-/* 앱(WebView)이 `?view=analysis` 로 열면 4번째 탭을 바로 띄운다 — 네이티브 탭이 따로 있다. */
+/* 앱(WebView)이 `?view=analysis` 로 열면 4번째 탭을 바로 띄운다 — 네이티브 탭이 따로 있다.
+   `&mode=home` 이면 🏠 귀가 콜 찾기를 바로, `&dest=오산` 이면 그 도착지로 연다. */
 (function zoneBootFromQuery() {
   try {
     const q = new URLSearchParams(location.search);
     const v = (q.get('view') || '').toLowerCase();
+    const dest = (q.get('dest') || '').replace(/[^가-힣0-9]/g, '').slice(0, 12);
+    if (dest) hbDest = dest;
+    if ((q.get('mode') || '').toLowerCase() === 'home') zoneViewMode = 'home';
+    applyZoneViewMode();
+    const hbInp = document.getElementById('hbInput');
+    if (hbInp) hbInp.value = hbDest;
     if (v === 'analysis' || v === 'zones') {
       document.documentElement.classList.add('app-mode');
       openTab('zones');

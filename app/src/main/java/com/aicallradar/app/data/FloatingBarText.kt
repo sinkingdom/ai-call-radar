@@ -3,7 +3,7 @@ package com.aicallradar.app.data
 /**
  * 플로팅 바 한 줄 문구 — **켜 둔 콜 앱만** 앱별 최근 건수로 보여 준다.
  *
- * 예) 카카오·티맵·콜마너·로지를 다 켜 두면 `📍 대치4동 · 🔥 500m 최근 30분 카 2 · 티 1 · 콜 0 · 로 0 · 무료 체험`,
+ * 예) 카카오·티맵·콜마너·로지를 다 켜 두면 `📍 대치4동 · 🔥 500m 최근 30분 카 2 · 티 1 · 콜 0 · 로 0 · 최상위권 · 무료 체험`,
  *     카카오만 켜 두면 `카 2`, 카카오·로지만 켜 두면 `카 2 · 로 1`,
  *     아무것도 안 켜져 있으면 `켜진 앱 없음`.
  *
@@ -84,6 +84,7 @@ object FloatingBarText {
         counts: Map<String, Int>,
         radius: String? = null,
         tier: String? = null,
+        rankTier: String? = null,
         windowLabel: String = WINDOW_LABEL
     ): String {
         val sb = StringBuilder("📍 ")
@@ -94,6 +95,9 @@ object FloatingBarText {
         if (win.isNotEmpty()) sb.append(" 최근 ").append(win).append(' ')
         else sb.append(' ')
         sb.append(appCountsText(enabled, counts))
+        // AI 예상 순위는 숫자 대신 4단계 말로만 (v1.0.35) — 앱별 건수 바로 뒤에 붙인다.
+        val rt = rankTier?.trim().orEmpty()
+        if (rt.isNotEmpty()) sb.append(" · ").append(rt)
         val t = tier?.trim().orEmpty()
         if (t.isNotEmpty()) sb.append(" · ").append(t)
         return sb.toString()
