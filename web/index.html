@@ -1271,11 +1271,12 @@
   .z-fallback { position: absolute; inset: 0; }
   .z-fallback[hidden] { display: none; }
   .z-fallback svg { display: block; width: 100%; height: 100%; }
-  .z-map-empty { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 5px; padding: 18px; text-align: center; font-size: 11.5px; color: var(--muted);
-    line-height: 1.6; background: radial-gradient(circle at 50% 45%, rgba(22,34,53,0.96) 0%, rgba(11,16,25,0.98) 100%); }
+  .z-map-empty { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 6px; padding: 18px; text-align: center; font-size: 11.5px; color: #cbd5e1;
+    line-height: 1.6; background: radial-gradient(circle at 50% 45%, #16223a 0%, #0a0f18 100%); }
   .z-map-empty[hidden] { display: none; }
-  .z-map-empty b { color: var(--text); font-size: 13px; }
+  .z-map-empty b { color: #ffffff; font-size: 13.5px; }
+  .z-map-empty span b { color: #e2e8f0; }
   .z-map-note { position: absolute; left: 8px; bottom: 8px; z-index: 5; font-size: 10px; color: #cbd5e1;
     background: rgba(11, 15, 23, 0.82); border: 1px solid var(--border); border-radius: 7px; padding: 3px 7px; }
   .z-label { transform: translate(-50%, -100%); white-space: nowrap; padding: 2px 7px; border-radius: 8px;
@@ -5994,7 +5995,8 @@ let zoneViewMode = (function () {
   try { return localStorage.getItem('aicall_zone_mode') === 'home' ? 'home' : 'zones'; } catch (e) { return 'zones'; }
 })();
 let hbDest = (function () {
-  try { return localStorage.getItem('aicall_hb_dest') || '오산'; } catch (e) { return '오산'; }
+  /* 처음 열면 기록이 있는 도착지(분당)로 — 빈 화면보다 '이 기간 많이 간 곳'이 바로 보이게. */
+  try { return localStorage.getItem('aicall_hb_dest') || '분당'; } catch (e) { return '분당'; }
 })();
 let hbMode = 'week';          // today | yesterday | lastweek | week | date
 let hbPickDate = '';
